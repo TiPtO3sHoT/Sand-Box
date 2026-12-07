@@ -528,6 +528,7 @@ func _open_backpack_menu() -> void:
 	recipe_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	recipe_scroll.add_child(recipe_list)
 	var recipes: Dictionary = survival.call("get_crafting_recipes")
+	var recipe_buttons: Array[Button] = []
 	for recipe_id in recipes.keys():
 		var recipe: Dictionary = recipes[recipe_id]
 		var row := HBoxContainer.new()
@@ -546,16 +547,27 @@ func _open_backpack_menu() -> void:
 		row.add_child(details)
 		var craft_button := Button.new()
 		craft_button.text = "CRAFT"
-		craft_button.custom_minimum_size = Vector2(96, 48)
+		craft_button.custom_minimum_size = Vector2(112, 48)
+		craft_button.set_meta("terra_recipe_cost", recipe.get("cost", {}))
+		craft_button.set_meta("terra_recipe_name", String(recipe.get("name", recipe_id)))
 		craft_button.pressed.connect(func():
-			survival.call("craft_item", String(recipe_id))
+			if not _can_afford_recipe(recipe.get("cost", {})):
+				if is_instance_valid(status_label):
+					status_label.text = "Not enough materials for %s." % String(recipe.get("name", recipe_id))
+				return
+			var crafted = survival.call("craft_item", String(recipe_id))
 			_refresh_backpack_inventory(inventory_grid)
+			_refresh_recipe_availability(recipe_buttons)
+			if is_instance_valid(status_label):
+				status_label.text = "%s crafted." % String(recipe.get("name", recipe_id)) if crafted != false else "Could not craft %s." % String(recipe.get("name", recipe_id))
 		)
+		recipe_buttons.append(craft_button)
 		row.add_child(craft_button)
 		recipe_list.add_child(row)
 		var separator := HSeparator.new()
 		recipe_list.add_child(separator)
 	_refresh_backpack_inventory(inventory_grid)
+	_refresh_recipe_availability(recipe_buttons)
 	var close_button := Button.new()
 	close_button.text = "CLOSE"
 	close_button.pressed.connect(window.queue_free)
@@ -563,6 +575,36 @@ func _open_backpack_menu() -> void:
 	window.close_requested.connect(window.queue_free)
 	window.popup_centered()
 	call_deferred("_focus_first_window_control", window)
+
+func _can_afford_recipe(cost: Dictionary) -> bool:
+	if not is_instance_valid(survival):
+		return false
+	var items: Dictionary = survival.get("inventory")
+	for material in cost.keys():
+		if int(items.get(material, 0)) < int(cost[material]):
+			return false
+	return true
+
+
+func _refresh_recipe_availability(buttons: Array[Button]) -> void:
+	for button in buttons:
+		if not is_instance_valid(button):
+			continue
+		var cost: Dictionary = button.get_meta("terra_recipe_cost", {})
+		var recipe_name := String(button.get_meta("terra_recipe_name", "Recipe"))
+		var can_craft := _can_afford_recipe(cost)
+		button.disabled = not can_craft
+		button.text = "CRAFT" if can_craft else "NEED MATERIALS"
+		var missing: Array[String] = []
+		if is_instance_valid(survival):
+			var items: Dictionary = survival.get("inventory")
+			for material in cost.keys():
+				var required := int(cost[material])
+				var owned := int(items.get(material, 0))
+				if owned < required:
+					missing.append("%s %d/%d" % [String(material).replace("_", " "), owned, required])
+		button.tooltip_text = "Ready to craft %s." % recipe_name if can_craft else "Missing: " + ", ".join(missing)
+
 
 func _sync_backpack_equipment_button(button: Button, item_key: String, state_key: String, ready_text: String, active_text: String) -> void:
 	if not is_instance_valid(button) or not is_instance_valid(survival):
