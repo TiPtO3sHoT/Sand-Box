@@ -148,3 +148,7 @@ The underwater gear strip now also reports an active Glow Kelp Flare, alongside 
 
 ## Depth pressure guidance
 The underwater HUD now provides a non-damaging depth advisory: normal pressure in shallow water, a high-pressure gear recommendation from 12 meters, and an extreme-depth warning from 18 meters. These are exploration warnings only; no pressure damage or equipment gate is currently applied. The oxygen capsule button also displays the available capsule count and safely hides when inventory data is unavailable.
+
+
+## Smart Oxygen Capsule use
+The underwater quick-use control disables itself and displays AIR FULL when the diver is already at maximum oxygen. The use handler independently checks the oxygen reserve before consuming a capsule, preventing accidental waste even if invoked outside the normal button state.
