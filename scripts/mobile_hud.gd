@@ -196,13 +196,13 @@ func set_world_title(world_name: String) -> void:
 
 func _on_inventory_changed(items: Dictionary, status: String) -> void:
 	if inventory_label:
-		inventory_label.text = "BACKPACK\nWood %d  Soil %d\nStone %d  Sand %d\nClay %d  Iron %d\nCoal %d  Gold %d\nCrystal %d\nSea glass %d  Pearls %d\nArtifacts %d" % [
+		inventory_label.text = "BACKPACK\nWood %d  Soil %d\nStone %d  Sand %d\nClay %d  Iron %d\nCoal %d  Gold %d\nCrystal %d\nSea glass %d  Pearls %d\nRelics %d" % [
 			int(items.get("wood", 0)), int(items.get("soil", 0)),
 			int(items.get("stone", 0)), int(items.get("sand", 0)),
 			int(items.get("clay", 0)), int(items.get("iron_ore", 0)),
 			int(items.get("coal", 0)), int(items.get("gold_ore", 0)),
 			int(items.get("crystal", 0)), int(items.get("sea_glass", 0)),
-			int(items.get("pearl", 0)), int(items.get("ancient_artifact", 0))
+			int(items.get("pearl", 0)), int(items.get("relic_compass", 0)) + int(items.get("relic_urn", 0)) + int(items.get("relic_tablet", 0)) + int(items.get("ancient_artifact", 0))
 		]
 	if status_label:
 		status_label.text = status
@@ -409,7 +409,7 @@ func _open_exploration_map() -> void:
 
 func _open_landmark_journal() -> void:
 	var window := Window.new()
-	window.title = "Terra Discovery Journal"
+	window.title = "Terra Discovery & Relic Journal"
 	window.size = Vector2i(520, 560)
 	window.transient = true
 	window.exclusive = true
@@ -422,13 +422,41 @@ func _open_landmark_journal() -> void:
 	layout.add_theme_constant_override("separation", 8)
 	panel.add_child(layout)
 	var heading := Label.new()
-	heading.text = "DISCOVERED LANDMARKS"
+	heading.text = "UNDERWATER RELIC COLLECTION"
 	heading.add_theme_font_size_override("font_size", 20)
 	layout.add_child(heading)
 	var help := Label.new()
-	help.text = "Landmarks appear here after you explore within discovery range. Save any location as a waypoint to navigate back."
+	help.text = "Recover the three ancient relic types from submerged ruin chests. Each relic is unique to your world and remains in your saved backpack."
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	layout.add_child(help)
+	var relic_inventory: Dictionary = survival.get("inventory")
+	var relic_rows := [
+		["relic_compass", "Tidal Compass", "A corroded navigator's instrument."],
+		["relic_urn", "Abyssal Urn", "A small ceremonial vessel from the drowned city."],
+		["relic_tablet", "Stone Tablet", "A carved fragment bearing forgotten markings."]
+	]
+	var collected := 0
+	var relic_total := 0
+	for relic in relic_rows:
+		var count := int(relic_inventory.get(relic[0], 0))
+		relic_total += count
+		if count > 0:
+			collected += 1
+	var collection_progress := Label.new()
+	collection_progress.text = "COLLECTION: %d / 3 RELIC TYPES  •  %d TOTAL" % [collected, relic_total]
+	collection_progress.add_theme_color_override("font_color", Color(0.88, 0.72, 0.36))
+	layout.add_child(collection_progress)
+	for relic in relic_rows:
+		var relic_count := int(relic_inventory.get(relic[0], 0))
+		var relic_label := Label.new()
+		relic_label.text = "%s  %s  ×%d\\n%s" % ["✓" if relic_count > 0 else "◇", relic[1], relic_count, relic[2]]
+		relic_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		layout.add_child(relic_label)
+	layout.add_child(HSeparator.new())
+	var landmark_heading := Label.new()
+	landmark_heading.text = "DISCOVERED LANDMARKS"
+	landmark_heading.add_theme_font_size_override("font_size", 18)
+	layout.add_child(landmark_heading)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_child(scroll)
