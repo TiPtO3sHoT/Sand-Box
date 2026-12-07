@@ -116,3 +116,7 @@ The backpack crafting menu includes reinforced swim fins requiring 3 sea glass, 
 
 ## Abyssal exploration
 Deep seabed deposits can contain rare Abyssal Crystals. These deterministic deposits appear only where the seabed is at least 8 meters below the ocean surface and require a pickaxe. The underwater HUD now shows depth and Shelf, Reef, or Abyss zone; the screen tint stays subtle so the underwater view remains readable. Abyssal Crystal counts are shown in the backpack and persist with the existing inventory save.
+
+
+## Abyssal Rebreather
+The backpack crafting menu includes an Abyssal Rebreather requiring 2 Abyssal Crystals, 2 copper ore, and 2 sea glass. Craft it and equip or remove it from the equipment controls. While equipped, it adds 15 seconds to maximum underwater oxygen. Crafted and equipped state use the existing saved inventory data.
