@@ -35,3 +35,7 @@ Weather selections are saved per world. Existing worlds without a saved weather 
 
 ## World time
 Each world stores its own day/night cycle position. The HUD displays the in-world time, and returning to a saved world resumes its previous lighting phase. Older saves start at the morning default.
+
+
+## Ambient wildlife
+Distant procedural bird flocks add motion to the skyline, follow the player at a large visual distance, animate their wings, and scale in count with Low/Medium/High graphics settings. They rest during night and rain, and are ambient scenery rather than harvestable creatures.
