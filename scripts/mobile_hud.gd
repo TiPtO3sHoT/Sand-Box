@@ -20,8 +20,8 @@ var is_underwater := false
 var oxygen_remaining := 30.0
 var oxygen_depleted_announced := false
 var oxygen_label: Label
-const MAX_OXYGEN_SECONDS := 30.0
-const OXYGEN_RECOVERY_PER_SECOND := 6.0
+const BASE_MAX_OXYGEN_SECONDS := 30.0
+const BASE_OXYGEN_RECOVERY_PER_SECOND := 6.0
 const WATER_SURFACE_LEVEL := -2.0
 
 func _ready() -> void:
@@ -176,6 +176,23 @@ func _ready() -> void:
 	if survival != null:
 		survival.connect("inventory_changed", _on_inventory_changed)
 		_on_inventory_changed(survival.get("inventory"), "Ready. Explore, gather, and shape your world.")
+
+func _get_relic_count(relic_id: String) -> int:
+	if not is_instance_valid(survival):
+		return 0
+	var items: Dictionary = survival.get("inventory")
+	return int(items.get(relic_id, 0))
+
+func _get_max_oxygen_seconds() -> float:
+	var bonus := 5.0 if _get_relic_count("relic_compass") > 0 else 0.0
+	var full_set := _get_relic_count("relic_compass") > 0 and _get_relic_count("relic_urn") > 0 and _get_relic_count("relic_tablet") > 0
+	return BASE_MAX_OXYGEN_SECONDS + bonus + (10.0 if full_set else 0.0)
+
+func _get_oxygen_recovery_rate() -> float:
+	return BASE_OXYGEN_RECOVERY_PER_SECOND + (2.0 if _get_relic_count("relic_urn") > 0 else 0.0)
+
+func _has_stone_tablet() -> bool:
+	return _get_relic_count("relic_tablet") > 0
 
 func _update_world_time_label() -> void:
 	if not is_instance_valid(world_time_label) or not is_instance_valid(main_node):
@@ -426,14 +443,14 @@ func _open_landmark_journal() -> void:
 	heading.add_theme_font_size_override("font_size", 20)
 	layout.add_child(heading)
 	var help := Label.new()
-	help.text = "Recover the three ancient relic types from submerged ruin chests. Each relic is unique to your world and remains in your saved backpack."
+	help.text = "Recover the three ancient relic types from submerged ruin chests. Each relic grants a survival benefit and remains in your saved backpack."
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	layout.add_child(help)
 	var relic_inventory: Dictionary = survival.get("inventory")
 	var relic_rows := [
-		["relic_compass", "Tidal Compass", "A corroded navigator's instrument."],
-		["relic_urn", "Abyssal Urn", "A small ceremonial vessel from the drowned city."],
-		["relic_tablet", "Stone Tablet", "A carved fragment bearing forgotten markings."]
+		["relic_compass", "Tidal Compass", "A corroded navigator's instrument. Adds 5 seconds of oxygen."],
+		["relic_urn", "Abyssal Urn", "A small ceremonial vessel. Speeds surface oxygen recovery by 2 seconds per second."],
+		["relic_tablet", "Stone Tablet", "A carved fragment. Strengthens emergency ascent assistance."]
 	]
 	var collected := 0
 	var relic_total := 0
@@ -787,7 +804,7 @@ func _process(delta: float) -> void:
 	if is_underwater:
 		oxygen_remaining = maxf(oxygen_remaining - delta, 0.0)
 	else:
-		oxygen_remaining = minf(oxygen_remaining + OXYGEN_RECOVERY_PER_SECOND * delta, MAX_OXYGEN_SECONDS)
+		oxygen_remaining = minf(oxygen_remaining + _get_oxygen_recovery_rate() * delta, _get_max_oxygen_seconds())
 		oxygen_depleted_announced = false
 	if is_instance_valid(underwater_overlay):
 		underwater_overlay.visible = is_underwater
@@ -797,7 +814,8 @@ func _process(delta: float) -> void:
 			var depth := maxf(WATER_SURFACE_LEVEL - player.global_position.y, 0.0)
 			underwater_overlay.color = Color(0.035, 0.22, 0.34, lerpf(0.10, 0.27, clampf(depth / 12.0, 0.0, 1.0)))
 			var oxygen_seconds := int(ceil(oxygen_remaining))
-			oxygen_label.text = "OXYGEN  %02d:%02d" % [int(oxygen_seconds / 60), oxygen_seconds % 60]
+			var oxygen_max := int(_get_max_oxygen_seconds())
+			oxygen_label.text = "OXYGEN  %02d:%02d / %02d:%02d" % [int(oxygen_seconds / 60), oxygen_seconds % 60, int(oxygen_max / 60), oxygen_max % 60]
 			oxygen_label.add_theme_color_override("font_color", Color(1.0, 0.48, 0.30) if oxygen_remaining <= 8.0 else Color(0.72, 0.94, 1.0))
 			if oxygen_remaining <= 0.0 and not oxygen_depleted_announced:
 				oxygen_depleted_announced = true
@@ -815,7 +833,7 @@ func _process(delta: float) -> void:
 		player.velocity.y -= 2.4 * delta
 		player.velocity.y = move_toward(player.velocity.y, -0.15, 1.1 * delta)
 		if oxygen_remaining <= 0.0:
-			player.velocity.y = maxf(player.velocity.y, 2.4)
+			player.velocity.y = maxf(player.velocity.y, 3.4 if _has_stone_tablet() else 2.4)
 	else:
 		if player.is_on_floor():
 			player.velocity.x = direction.x * 5.0
