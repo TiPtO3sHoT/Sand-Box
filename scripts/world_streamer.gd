@@ -1,12 +1,14 @@
 extends Node3D
-## Streams a small ring of procedural terrain chunks around the player.
-## Detail and chunk radius are intentionally conservative for mobile hardware.
+## Streams procedural terrain and keeps local sculpt edits while chunks unload/reload.
 
 const CHUNK_SIZE := 64.0
-const GRID_STEPS := 24
+const GRID_STEPS := 32
 const HEIGHT_SCALE := 17.0
 const SEA_LEVEL := -2.0
 const VIEW_RADIUS := 1
+const DIG_RADIUS := 2.8
+const DIG_DEPTH := 1.35
+const MAX_DIG_DEPTH := 6.0
 
 var world_seed: int = 1
 var target: Node3D
@@ -14,9 +16,8 @@ var height_noise := FastNoiseLite.new()
 var detail_noise := FastNoiseLite.new()
 var moisture_noise := FastNoiseLite.new()
 var loaded_chunks: Dictionary = {}
+var terrain_deltas: Dictionary = {}
 var last_center := Vector2i(999999, 999999)
-var trunk_multimesh: MultiMesh
-var canopy_multimesh: MultiMesh
 
 func configure(follow_target: Node3D, seed_value: int) -> void:
 	target = follow_target
@@ -37,6 +38,48 @@ func configure(follow_target: Node3D, seed_value: int) -> void:
 
 func get_height_at(world_x: float, world_z: float) -> float:
 	return height_noise.get_noise_2d(world_x, world_z) * HEIGHT_SCALE + detail_noise.get_noise_2d(world_x, world_z) * 2.0
+
+func _height_with_edits(world_x: float, world_z: float, grid_x: int, grid_z: int) -> float:
+	return get_height_at(world_x, world_z) + float(terrain_deltas.get(Vector2i(grid_x, grid_z), 0.0))
+
+func dig_at(world_position: Vector3, radius: float = DIG_RADIUS, depth: float = DIG_DEPTH) -> Dictionary:
+	var grid_step := CHUNK_SIZE / float(GRID_STEPS)
+	var center_x := roundi(world_position.x / grid_step)
+	var center_z := roundi(world_position.z / grid_step)
+	var center_world_x := float(center_x) * grid_step
+	var center_world_z := float(center_z) * grid_step
+	var grid_radius := ceili(radius / grid_step)
+	var changed := false
+	for gz in range(center_z - grid_radius, center_z + grid_radius + 1):
+		for gx in range(center_x - grid_radius, center_x + grid_radius + 1):
+			var dx := float(gx - center_x) * grid_step
+			var dz := float(gz - center_z) * grid_step
+			var distance := Vector2(dx, dz).length()
+			if distance > radius:
+				continue
+			var falloff := 1.0 - (distance / radius)
+			falloff = falloff * falloff * (3.0 - 2.0 * falloff)
+			var key := Vector2i(gx, gz)
+			var previous := float(terrain_deltas.get(key, 0.0))
+			var next_delta := maxf(previous - depth * falloff, -MAX_DIG_DEPTH)
+			if not is_equal_approx(previous, next_delta):
+				terrain_deltas[key] = next_delta
+				changed = true
+	if not changed:
+		return {"ok": false, "message": "That spot is already at the digging limit."}
+	_rebuild_chunks_near(center_world_x, center_world_z, radius + grid_step)
+	return {"ok": true, "amount": 1, "message": "Dug the ground and collected a soil sample."}
+
+func _rebuild_chunks_near(world_x: float, world_z: float, radius: float) -> void:
+	for key in loaded_chunks.keys():
+		var chunk_x: int = key.x
+		var chunk_z: int = key.y
+		var min_x := float(chunk_x) * CHUNK_SIZE
+		var min_z := float(chunk_z) * CHUNK_SIZE
+		var nearest_x := clampf(world_x, min_x, min_x + CHUNK_SIZE)
+		var nearest_z := clampf(world_z, min_z, min_z + CHUNK_SIZE)
+		if Vector2(nearest_x - world_x, nearest_z - world_z).length() <= radius:
+			_rebuild_chunk_terrain(loaded_chunks[key], chunk_x, chunk_z)
 
 func _process(_delta: float) -> void:
 	if not is_instance_valid(target):
@@ -70,6 +113,18 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	var chunk := Node3D.new()
 	chunk.name = "Chunk_%d_%d" % [chunk_x, chunk_z]
 	chunk.position = Vector3(chunk_x * CHUNK_SIZE, 0.0, chunk_z * CHUNK_SIZE)
+	_rebuild_chunk_terrain(chunk, chunk_x, chunk_z)
+	_add_chunk_trees(chunk, chunk_x, chunk_z)
+	_add_resource_deposits(chunk, chunk_x, chunk_z)
+	return chunk
+
+func _rebuild_chunk_terrain(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
+	var old_surface := chunk.get_node_or_null("TerrainSurface")
+	if old_surface:
+		old_surface.queue_free()
+	var old_body := chunk.get_node_or_null("TerrainBody")
+	if old_body:
+		old_body.queue_free()
 	var vertices := PackedVector3Array()
 	var indices := PackedInt32Array()
 	var colors := PackedColorArray()
@@ -79,7 +134,9 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 			var lz := float(z) / GRID_STEPS * CHUNK_SIZE
 			var wx := chunk_x * CHUNK_SIZE + lx
 			var wz := chunk_z * CHUNK_SIZE + lz
-			var h := get_height_at(wx, wz)
+			var grid_x := chunk_x * GRID_STEPS + x
+			var grid_z := chunk_z * GRID_STEPS + z
+			var h := _height_with_edits(wx, wz, grid_x, grid_z)
 			vertices.append(Vector3(lx, h, lz))
 			colors.append(_terrain_color(h, wx, wz))
 	for z in range(GRID_STEPS):
@@ -97,6 +154,7 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var surface := MeshInstance3D.new()
+	surface.name = "TerrainSurface"
 	surface.mesh = mesh
 	var terrain_material := StandardMaterial3D.new()
 	terrain_material.vertex_color_use_as_albedo = true
@@ -104,15 +162,14 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	surface.material_override = terrain_material
 	chunk.add_child(surface)
 	var body := StaticBody3D.new()
+	body.name = "TerrainBody"
+	body.set_meta("terrain_chunk", true)
 	var collision := CollisionShape3D.new()
 	var collision_shape := ConcavePolygonShape3D.new()
 	collision_shape.set_faces(mesh.get_faces())
 	collision.shape = collision_shape
 	body.add_child(collision)
 	chunk.add_child(body)
-	_add_chunk_trees(chunk, chunk_x, chunk_z)
-	_add_resource_deposits(chunk, chunk_x, chunk_z)
-	return chunk
 
 func _terrain_color(height: float, world_x: float, world_z: float) -> Color:
 	var moisture := moisture_noise.get_noise_2d(world_x, world_z)
