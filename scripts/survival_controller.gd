@@ -16,7 +16,7 @@ var inventory: Dictionary = {
 	"copper_ore": 0, "sea_glass": 0, "pearl": 0, "abyssal_crystal": 0, "glow_kelp": 0, "ancient_artifact": 0,
 	"relic_compass": 0, "relic_urn": 0, "relic_tablet": 0,
 	"diving_suit": 0, "diving_suit_equipped": 0, "swim_fins": 0, "swim_fins_equipped": 0,
-	"abyssal_rebreather": 0, "abyssal_rebreather_equipped": 0, "abyssal_lantern": 0, "glow_kelp_flare": 0,
+	"abyssal_rebreather": 0, "abyssal_rebreather_equipped": 0, "abyssal_lantern": 0, "glow_kelp_flare": 0, "oxygen_capsule": 0,
 	"wood_plank": 0, "stone_brick": 0, "campfire_kit": 0, "torch": 0, "flashlight": 0
 }
 var tools: Array[String] = ["axe", "shovel", "pickaxe", "map", "flashlight"]
@@ -31,7 +31,8 @@ const CRAFTING_RECIPES: Dictionary = {
 	"swim_fins": {"name": "Reinforced Swim Fins", "output": 1, "cost": {"sea_glass": 3, "copper_ore": 2, "pearl": 1}, "description": "Equip these fins to swim 50% faster underwater."},
 	"abyssal_rebreather": {"name": "Abyssal Rebreather", "output": 1, "cost": {"abyssal_crystal": 2, "copper_ore": 2, "sea_glass": 2}, "description": "A crystal-powered breathing regulator. Equip it for 15 extra seconds of underwater oxygen."},
 	"abyssal_lantern": {"name": "Abyssal Lantern", "output": 1, "cost": {"abyssal_crystal": 1, "sea_glass": 2, "copper_ore": 1}, "description": "A cool crystal-powered light that follows your view and illuminates dark underwater spaces."},
-	"glow_kelp_flare": {"name": "Glow Kelp Flare", "output": 2, "cost": {"glow_kelp": 2, "sea_glass": 1}, "description": "A reusable bioluminescent hand light with a soft teal glow for nearby underwater visibility."}
+	"glow_kelp_flare": {"name": "Glow Kelp Flare", "output": 2, "cost": {"glow_kelp": 2, "sea_glass": 1}, "description": "A reusable bioluminescent hand light with a soft teal glow for nearby underwater visibility."},
+	"oxygen_capsule": {"name": "Oxygen Capsule", "output": 2, "cost": {"glow_kelp": 1, "sea_glass": 2, "copper_ore": 1}, "description": "A compact emergency oxygen charge. Use underwater to restore up to 20 seconds of air."}
 }
 
 func get_crafting_recipes() -> Dictionary:
