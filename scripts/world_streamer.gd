@@ -1548,6 +1548,16 @@ func _add_underwater_landmarks(chunk: Node3D, chunk_x: int, chunk_z: int) -> voi
 			_create_submerged_ruin(ruin, rng)
 			ruin.position = Vector3(world_x - min_x, height, world_z - min_z)
 			chunk.add_child(ruin)
+			# Each ruin owns one deterministic, harvestable artifact cache.
+			var treasure_id := "treasure:submerged_ruin:%d:%d" % [cell_x, cell_z]
+			if not depleted_objects.has(treasure_id):
+				var treasure_script := load("res://scripts/resource_node.gd")
+				var cache := StaticBody3D.new()
+				cache.name = "AncientArtifactCache"
+				cache.set_script(treasure_script)
+				cache.call("configure", "ancient_artifact", 1, "pickaxe", Color(0.92, 0.68, 0.22), 0.5, treasure_id)
+				cache.position = Vector3(world_x - min_x + 1.8, height + 0.08, world_z - min_z + 0.7)
+				chunk.add_child(cache)
 
 func _create_submerged_ruin(ruin: Node3D, rng: RandomNumberGenerator) -> void:
 	var stone_material := StandardMaterial3D.new()
