@@ -20,6 +20,7 @@ var is_underwater := false
 var oxygen_remaining := 30.0
 var oxygen_depleted_announced := false
 var oxygen_label: Label
+var depth_label: Label
 const BASE_MAX_OXYGEN_SECONDS := 30.0
 const BASE_OXYGEN_RECOVERY_PER_SECOND := 6.0
 const WATER_SURFACE_LEVEL := -2.0
@@ -52,6 +53,14 @@ func _ready() -> void:
 	oxygen_label.visible = false
 	oxygen_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(oxygen_label)
+	depth_label = Label.new()
+	depth_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	depth_label.position = Vector2(-110, 136)
+	depth_label.add_theme_font_size_override("font_size", 16)
+	depth_label.add_theme_color_override("font_color", Color(0.72, 0.82, 1.0))
+	depth_label.visible = false
+	depth_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(depth_label)
 	var stick := Panel.new()
 	stick.custom_minimum_size = Vector2(150, 150)
 	stick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -214,13 +223,13 @@ func set_world_title(world_name: String) -> void:
 
 func _on_inventory_changed(items: Dictionary, status: String) -> void:
 	if inventory_label:
-		inventory_label.text = "BACKPACK\nWood %d  Soil %d\nStone %d  Sand %d\nClay %d  Iron %d\nCoal %d  Gold %d\nCrystal %d\nSea glass %d  Pearls %d\nRelics %d" % [
+		inventory_label.text = "BACKPACK\nWood %d  Soil %d\nStone %d  Sand %d\nClay %d  Iron %d\nCoal %d  Gold %d\nCrystal %d\nSea glass %d  Pearls %d\nAbyssal crystal %d  Relics %d" % [
 			int(items.get("wood", 0)), int(items.get("soil", 0)),
 			int(items.get("stone", 0)), int(items.get("sand", 0)),
 			int(items.get("clay", 0)), int(items.get("iron_ore", 0)),
 			int(items.get("coal", 0)), int(items.get("gold_ore", 0)),
 			int(items.get("crystal", 0)), int(items.get("sea_glass", 0)),
-			int(items.get("pearl", 0)), int(items.get("relic_compass", 0)) + int(items.get("relic_urn", 0)) + int(items.get("relic_tablet", 0)) + int(items.get("ancient_artifact", 0))
+			int(items.get("pearl", 0)), int(items.get("abyssal_crystal", 0)), int(items.get("relic_compass", 0)) + int(items.get("relic_urn", 0)) + int(items.get("relic_tablet", 0)) + int(items.get("ancient_artifact", 0))
 		]
 	if status_label:
 		status_label.text = status
@@ -829,9 +838,13 @@ func _process(delta: float) -> void:
 		underwater_overlay.visible = is_underwater
 		underwater_label.visible = is_underwater
 		oxygen_label.visible = is_underwater
+		depth_label.visible = is_underwater
 		if is_underwater:
 			var depth := maxf(WATER_SURFACE_LEVEL - player.global_position.y, 0.0)
-			underwater_overlay.color = Color(0.035, 0.22, 0.34, lerpf(0.10, 0.27, clampf(depth / 12.0, 0.0, 1.0)))
+			underwater_overlay.color = Color(0.035, 0.22, 0.34, lerpf(0.08, 0.19, clampf(depth / 18.0, 0.0, 1.0)))
+			var depth_zone := "ABYSS" if depth >= 8.0 else ("REEF" if depth >= 4.0 else "SHELF")
+			depth_label.text = "DEPTH  %.1f m  •  %s" % [depth, depth_zone]
+			depth_label.add_theme_color_override("font_color", Color(0.78, 0.66, 1.0) if depth_zone == "ABYSS" else Color(0.72, 0.88, 1.0))
 			var oxygen_seconds := int(ceil(oxygen_remaining))
 			var oxygen_max := int(_get_max_oxygen_seconds())
 			oxygen_label.text = "OXYGEN  %02d:%02d / %02d:%02d" % [int(oxygen_seconds / 60), oxygen_seconds % 60, int(oxygen_max / 60), oxygen_max % 60]

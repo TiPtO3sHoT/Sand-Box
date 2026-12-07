@@ -1779,7 +1779,13 @@ func _add_underwater_deposits(chunk: Node3D, chunk_x: int, chunk_z: int) -> void
 		var tint := Color(0.22, 0.78, 0.82)
 		var quantity := rng.randi_range(2, 4)
 		var radius := rng.randf_range(0.30, 0.44)
-		if roll > 0.96:
+		if h <= SEA_LEVEL - 8.0 and roll > 0.55:
+			kind = "abyssal_crystal"
+			tool = "pickaxe"
+			tint = Color(0.42, 0.28, 0.88)
+			quantity = 1
+			radius = 0.34
+		elif roll > 0.96:
 			kind = "pearl"
 			tool = "pickaxe"
 			tint = Color(0.92, 0.88, 0.78)

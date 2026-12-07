@@ -47,6 +47,7 @@
 - [x] Give collected relics passive survival effects: extra oxygen capacity, faster surface recovery, and stronger emergency ascent.
 - [x] Add a craftable and equippable reinforced diving suit for an additional 10 seconds of oxygen capacity.
 - [x] Add craftable reinforced swim fins that increase horizontal underwater swim speed by 50%.
+- [x] Add rare, deterministic Abyssal Crystal deposits to seabeds at least 8 meters deep, plus a depth/zone HUD and a lighter underwater tint.
 - [x] Seeded landmark variety: Ancient Standing Stones, Abandoned Campsites, and Mineral Outcrops, with proximity discovery and persistent map markers.
 - [x] Selectable clear, overcast, and rain weather with mobile-scaled rain particles, fog, and weather-aware lighting.
 - [x] Persist weather independently in each world save, with older worlds defaulting safely to clear skies.
@@ -141,3 +142,13 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Save/reload with fins in inventory and equipped; verify both counts persist.
 - [ ] Confirm crafting fails cleanly when ingredients are insufficient and does not consume partial costs.
 - [ ] Check touch joystick and keyboard movement, including diagonal input, on the Android target.
+
+
+## Abyssal exploration validation
+- [ ] Explore seabeds shallower than 8 meters and confirm Abyssal Crystals do not spawn there.
+- [ ] Explore seabeds at least 8 meters below sea level and confirm rare Abyssal Crystal deposits can appear deterministically for the world seed.
+- [ ] Harvest a deposit with the pickaxe and confirm one Abyssal Crystal is added to inventory.
+- [ ] Save and reload; confirm Abyssal Crystal counts persist and depleted deposits remain depleted.
+- [ ] Verify the underwater HUD reports depth in meters and the Shelf (under 4 m), Reef (4–under 8 m), and Abyss (8 m+) zones.
+- [ ] Confirm the revised underwater tint remains readable at shallow and deep depths on Low/Medium/High presets.
+- [ ] Profile additional resource nodes and HUD updates on the Galaxy A15.
