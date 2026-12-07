@@ -164,3 +164,7 @@ The underwater HUD includes a compact visual oxygen meter beneath the numeric ti
 
 ## Surface oxygen recovery feedback
 When the diver is above water and oxygen is not full, the HUD displays the active refill rate. The displayed rate includes the Tidal Urn relic recovery bonus; the status disappears when the diver submerges and changes to AIR SUPPLY FULL at maximum oxygen.
+
+
+## Live underwater surface-distance cue
+The underwater HUD header now shows the diver's current vertical distance to the water surface, updating with depth to make ascent orientation easier to judge.
