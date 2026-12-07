@@ -31,6 +31,12 @@ var dive_gear_label: Label
 var dive_vertical_input := 0.0
 var ascend_button: Button
 var descend_button: Button
+var controller_id := -1
+var controller_status_label: Label
+var controller_button_map := {"jump": 0, "interact": 1, "camera": 3, "ascend": 4, "dive": 5}
+var controller_previous_buttons := {}
+var controller_config_path := "user://terra_controller.cfg"
+var controller_button_names := ["Cross / A", "Circle / B", "Square / X", "Triangle / Y", "L1 / LB", "R1 / RB", "L2 / LT", "R2 / RT", "Share / Back", "Options / Start", "L3", "R3", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "PS / Guide", "Touchpad"]
 const BASE_MAX_OXYGEN_SECONDS := 30.0
 const BASE_OXYGEN_RECOVERY_PER_SECOND := 6.0
 const WATER_SURFACE_LEVEL := -2.0
@@ -211,6 +217,18 @@ func _ready() -> void:
 	map_button.position = Vector2(600, 158)
 	map_button.pressed.connect(_open_exploration_map)
 	root.add_child(map_button)
+	var controller_button := Button.new()
+	controller_button.text = "CONTROLLER"
+	controller_button.custom_minimum_size = Vector2(126, 42)
+	controller_button.position = Vector2(18, 258)
+	controller_button.pressed.connect(_open_controller_settings)
+	root.add_child(controller_button)
+	controller_status_label = Label.new()
+	controller_status_label.position = Vector2(18, 306)
+	controller_status_label.add_theme_font_size_override("font_size", 13)
+	controller_status_label.add_theme_color_override("font_color", Color(0.68, 0.92, 0.86))
+	root.add_child(controller_status_label)
+	_load_controller_config()
 	var journal_button := Button.new()
 	journal_button.text = "JOURNAL"
 	journal_button.custom_minimum_size = Vector2(104, 42)
@@ -933,6 +951,105 @@ func _toggle_camera() -> void:
 		camera.position = Vector3(0, 0.15, 4.2)
 		camera.rotation_degrees.x = -8.0
 
+func _load_controller_config() -> void:
+	var config := ConfigFile.new()
+	if config.load(controller_config_path) == OK:
+		for action in controller_button_map.keys():
+			controller_button_map[action] = int(config.get_value("buttons", action, controller_button_map[action]))
+
+func _save_controller_config() -> void:
+	var config := ConfigFile.new()
+	for action in controller_button_map.keys():
+		config.set_value("buttons", action, int(controller_button_map[action]))
+	config.save(controller_config_path)
+
+func _open_controller_settings() -> void:
+	var window := Window.new()
+	window.title = "Controller Settings"
+	window.size = Vector2i(440, 520)
+	window.transient = true
+	window.exclusive = true
+	add_child(window)
+	var panel := PanelContainer.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	window.add_child(panel)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 10)
+	panel.add_child(layout)
+	var heading := Label.new()
+	heading.text = "PLAYSTATION / BLUETOOTH CONTROLLER"
+	heading.add_theme_font_size_override("font_size", 18)
+	layout.add_child(heading)
+	var info := Label.new()
+	info.text = "Pair your DualShock 4 in Android Bluetooth settings. Terra detects supported gamepads automatically."
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(info)
+	var device := Label.new()
+	device.text = "Connected: " + (Input.get_joy_name(controller_id) if controller_id >= 0 else "No controller detected")
+	layout.add_child(device)
+	for action in ["jump", "interact", "camera", "ascend", "dive"]:
+		var row := HBoxContainer.new()
+		var action_label := Label.new()
+		action_label.text = action.capitalize()
+		action_label.custom_minimum_size = Vector2(110, 36)
+		row.add_child(action_label)
+		var choice := OptionButton.new()
+		choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for button_name in controller_button_names:
+			choice.add_item(button_name)
+		choice.select(clampi(int(controller_button_map[action]), 0, controller_button_names.size() - 1))
+		choice.item_selected.connect(func(index: int, selected_action: String = action):
+			controller_button_map[selected_action] = index
+			_save_controller_config()
+		)
+		row.add_child(choice)
+		layout.add_child(row)
+	var close_button := Button.new()
+	close_button.text = "DONE"
+	close_button.pressed.connect(window.queue_free)
+	layout.add_child(close_button)
+
+func _update_controller_input() -> Vector2:
+	var devices := Input.get_connected_joypads()
+	if devices.is_empty():
+		controller_id = -1
+		controller_status_label.text = "Controller: not connected"
+		controller_previous_buttons.clear()
+		dive_vertical_input = 0.0
+		return Vector2.ZERO
+	controller_id = int(devices[0])
+	controller_status_label.text = "Controller: " + Input.get_joy_name(controller_id)
+	var movement := Vector2(
+		Input.get_joy_axis(controller_id, JOY_AXIS_LEFT_X),
+		Input.get_joy_axis(controller_id, JOY_AXIS_LEFT_Y)
+	).limit_length(1.0)
+	var look := Vector2(
+		Input.get_joy_axis(controller_id, JOY_AXIS_RIGHT_X),
+		Input.get_joy_axis(controller_id, JOY_AXIS_RIGHT_Y)
+	)
+	if look.length() > 0.16:
+		look_delta += look * 7.0
+	var ascend_down := _controller_button_down("ascend")
+	var dive_down := _controller_button_down("dive")
+	dive_vertical_input = 1.0 if ascend_down and not dive_down else (-1.0 if dive_down and not ascend_down else 0.0)
+	for action in ["jump", "interact", "camera"]:
+		var down := _controller_button_down(action)
+		var was_down := bool(controller_previous_buttons.get(action, false))
+		if down and not was_down:
+			if action == "jump":
+				_jump()
+			elif action == "interact":
+				_interact()
+			else:
+				_toggle_camera()
+		controller_previous_buttons[action] = down
+	return movement if movement.length() > 0.16 else Vector2.ZERO
+
+func _controller_button_down(action: String) -> bool:
+	if controller_id < 0:
+		return false
+	return Input.is_joy_button_pressed(controller_id, int(controller_button_map.get(action, 0)))
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
@@ -1076,7 +1193,8 @@ func _process(delta: float) -> void:
 		float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
 		float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
 	)
-	var input_vector := keys if keys.length() > 0.1 else joystick_value
+	var controller_movement := _update_controller_input()
+	var input_vector := controller_movement if controller_movement.length() > 0.1 else (keys if keys.length() > 0.1 else joystick_value)
 	var direction := (player.global_transform.basis.x * input_vector.x + player.global_transform.basis.z * input_vector.y).normalized()
 	if is_underwater:
 		var swim_speed := 4.2 if _get_relic_count("swim_fins_equipped") > 0 else 2.8
