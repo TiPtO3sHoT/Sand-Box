@@ -1296,15 +1296,8 @@ func _set_dive_vertical_input(value: float) -> void:
 	dive_vertical_input = value
 
 func _toggle_camera() -> void:
-	if not player:
-		return
-	var camera: Camera3D = player.get_node("CameraPivot/Camera3D")
-	if camera.position.z > 0.0:
-		camera.position = Vector3.ZERO
-		camera.rotation_degrees = Vector3.ZERO
-	else:
-		camera.position = Vector3(0, 0.15, 4.2)
-		camera.rotation_degrees.x = -8.0
+	if is_instance_valid(main_node) and main_node.has_method("_toggle_camera"):
+		main_node.call("_toggle_camera")
 
 func _load_controller_config() -> void:
 	var config := ConfigFile.new()
@@ -1541,7 +1534,8 @@ func _input(event: InputEvent) -> void:
 		if event.index == joystick_touch:
 			joystick_value = (event.position - joystick_origin).limit_length(65.0) / 65.0
 		elif event.index == look_touch:
-			look_delta += event.relative
+			if not (is_instance_valid(main_node) and bool(main_node.get("ship_camera_active"))):
+				look_delta += event.relative
 
 
 
