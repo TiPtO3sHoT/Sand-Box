@@ -520,6 +520,13 @@ func _open_backpack_menu() -> void:
 	recipe_heading.text = "CRAFTING RECIPES"
 	recipe_heading.add_theme_font_size_override("font_size", 18)
 	layout.add_child(recipe_heading)
+	var recipe_filter := OptionButton.new()
+	recipe_filter.add_item("ALL RECIPES")
+	recipe_filter.add_item("BUILDING")
+	recipe_filter.add_item("LIGHTING")
+	recipe_filter.add_item("DIVING")
+	recipe_filter.add_item("OTHER")
+	layout.add_child(recipe_filter)
 	var recipe_scroll := ScrollContainer.new()
 	recipe_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	recipe_scroll.follow_focus = true
@@ -532,6 +539,8 @@ func _open_backpack_menu() -> void:
 	for recipe_id in recipes.keys():
 		var recipe: Dictionary = recipes[recipe_id]
 		var row := HBoxContainer.new()
+		var recipe_category := _get_recipe_category(String(recipe_id))
+		row.set_meta("terra_recipe_category", recipe_category)
 		var details := VBoxContainer.new()
 		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var title := Label.new()
@@ -565,7 +574,14 @@ func _open_backpack_menu() -> void:
 		row.add_child(craft_button)
 		recipe_list.add_child(row)
 		var separator := HSeparator.new()
+		separator.set_meta("terra_recipe_category", recipe_category)
 		recipe_list.add_child(separator)
+	recipe_filter.item_selected.connect(func(index: int):
+		var selected_category := ["ALL", "BUILDING", "LIGHTING", "DIVING", "OTHER"][index]
+		for entry in recipe_list.get_children():
+			var entry_category := String(entry.get_meta("terra_recipe_category", "OTHER"))
+			entry.visible = selected_category == "ALL" or entry_category == selected_category
+	)
 	_refresh_backpack_inventory(inventory_grid)
 	_refresh_recipe_availability(recipe_buttons)
 	var close_button := Button.new()
@@ -575,6 +591,18 @@ func _open_backpack_menu() -> void:
 	window.close_requested.connect(window.queue_free)
 	window.popup_centered()
 	call_deferred("_focus_first_window_control", window)
+
+func _get_recipe_category(recipe_id: String) -> String:
+	match recipe_id:
+		"wood_plank", "stone_brick", "campfire_kit":
+			return "BUILDING"
+		"torch", "flashlight", "abyssal_lantern", "glow_kelp_flare":
+			return "LIGHTING"
+		"diving_suit", "swim_fins", "abyssal_rebreather", "oxygen_capsule":
+			return "DIVING"
+		_:
+			return "OTHER"
+
 
 func _can_afford_recipe(cost: Dictionary) -> bool:
 	if not is_instance_valid(survival):

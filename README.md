@@ -216,3 +216,7 @@ When a menu opens, its focusable controls receive a consistent high-contrast vio
 
 ## Crafting availability feedback
 Crafting recipes now compare their ingredient costs against the current backpack inventory. Unavailable recipes are disabled and show the missing materials with owned/required counts; ready recipes remain directly focusable and craftable by touch, mouse, keyboard, or controller. After a craft attempt, inventory and recipe availability refresh together, with a concise status message. The crafting action still delegates final validation and resource consumption to the survival controller.
+
+
+## Crafting recipe categories
+The backpack crafting panel includes a controller-focusable recipe filter for All, Building, Lighting, Diving, and Other. Recipes are grouped by their existing recipe IDs; filtering only changes row visibility and does not alter recipe costs, outputs, or crafting validation. The default view shows every recipe.
