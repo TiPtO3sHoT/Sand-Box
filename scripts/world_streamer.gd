@@ -719,6 +719,23 @@ func _terrain_color(height: float, world_x: float, world_z: float, grid_x: int =
 			rock_base = Color(0.31, 0.37, 0.35)
 		var exposed_layer := rock_base.lightened(0.16) if band else rock_base.darkened(0.13)
 		return rock_base.lerp(exposed_layer, layer_strength * 0.82)
+	# Blend low coastal terrain from damp shoreline sand into the local inland biome.
+	# The subtle seeded grain prevents a perfectly uniform band without adding geometry.
+	if slope < 0.48 and height < SEA_LEVEL + 4.2:
+		var inland_color := Color(0.36, 0.44, 0.28)
+		if moisture < -0.30:
+			inland_color = Color(0.64, 0.53, 0.32)
+		elif moisture > 0.34:
+			inland_color = Color(0.19, 0.36, 0.20)
+		elif moisture > 0.12:
+			inland_color = Color(0.28, 0.43, 0.25)
+		var beach_noise := detail_noise.get_noise_2d(world_x * 1.8 + 71.0, world_z * 1.8 - 29.0)
+		var dry_sand := Color(0.76, 0.68, 0.50).lightened(maxf(beach_noise, 0.0) * 0.045)
+		var damp_sand := Color(0.53, 0.49, 0.39).darkened(maxf(-beach_noise, 0.0) * 0.035)
+		var shore_height := clampf((height - SEA_LEVEL) / 4.2, 0.0, 1.0)
+		var sand_tone := damp_sand.lerp(dry_sand, smoothstep(0.08, 0.72, shore_height))
+		var beach_mask := 1.0 - smoothstep(1.15, 4.2, height - SEA_LEVEL)
+		return inland_color.lerp(sand_tone, beach_mask)
 	if height > 8.5:
 		return Color(0.43, 0.44, 0.43)
 	if height < SEA_LEVEL + 1.6:
