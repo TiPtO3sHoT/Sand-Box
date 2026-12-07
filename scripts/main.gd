@@ -282,6 +282,18 @@ func add_map_marker(marker_name: String) -> bool:
 	save_world()
 	return true
 
+func add_map_marker_at_position(marker_name: String, world_x: float, world_z: float) -> bool:
+	var clean_name := marker_name.strip_edges()
+	if clean_name.is_empty() or map_markers.size() >= 20:
+		return false
+	map_markers.append({
+		"name": clean_name.substr(0, 28),
+		"x": snappedf(world_x, 1.0),
+		"z": snappedf(world_z, 1.0)
+	})
+	save_world()
+	return true
+
 func remove_map_marker(marker_index: int) -> bool:
 	if marker_index < 0 or marker_index >= map_markers.size():
 		return false
