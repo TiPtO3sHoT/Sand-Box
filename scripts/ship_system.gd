@@ -47,7 +47,7 @@ func configure(target_player: CharacterBody3D, terrain_world: Node3D) -> void:
 	world = terrain_world
 	_load_ship_config()
 	_build_ship()
-	var ground := _terrain_height(0.0, 0.0)
+	var ground := maxf(_terrain_height(0.0, 0.0), WATER_LEVEL)
 	ship_root.global_position = saved_ship_position if has_saved_ship_position else Vector3(0.0, ground, 0.0)
 	if has_saved_ship_position:
 		ship_root.rotation.y = float(ship_config.get_value("ship", "rotation_y", 0.0))
@@ -105,7 +105,8 @@ func _build_command_stations() -> void:
 	_add_station("science", "SCIENCE / SENSOR ARRAY", Vector3(-9.0, 1.4, -13.0))
 	_add_station("engineering", "ENGINEERING / POWER", Vector3(9.0, 1.4, -13.0))
 	_add_station("fabrication", "FABRICATION / MODS", Vector3(9.0, 1.4, 1.0))
-	_add_station("life_support", "LIFE SUPPORT / MEDICAL", Vector3(-9.0, 1.4, 1.0))
+	_add_station("medical", "MEDICAL / CREW DIAGNOSTICS", Vector3(-9.0, 1.4, 1.0))
+	_add_station("life_support", "LIFE SUPPORT / ENVIRONMENT", Vector3(-9.0, 1.4, 12.0))
 
 func _add_station(station_id: String, station_title: String, station_position: Vector3) -> void:
 	var console := Node3D.new()
@@ -230,8 +231,8 @@ func _physics_process(delta: float) -> void:
 	var old_position := ship_root.global_position
 	var player_local_before := ship_root.to_local(player.global_position) if is_instance_valid(player) else Vector3.ZERO
 	var player_inside_before := is_instance_valid(player) and absf(player_local_before.x) < 12.0 and player_local_before.z > -34.0 and player_local_before.z < 34.0 and player_local_before.y > -0.5 and player_local_before.y < 5.0
-	var altitude := _current_altitude()
 	var surface := maxf(_terrain_height(ship_root.global_position.x, ship_root.global_position.z), WATER_LEVEL)
+	var altitude := _current_altitude()
 	var in_water := _terrain_height(ship_root.global_position.x, ship_root.global_position.z) < WATER_LEVEL and altitude < 2.0
 	if altitude > 1000.0:
 		environment_mode = "space"
@@ -337,7 +338,8 @@ func _current_altitude() -> float:
 	if orbit_hold_enabled:
 		var radial := ship_root.global_position - Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0)
 		return maxf(radial.length() - PLANET_RADIUS_UNITS, 0.0)
-	return maxf(ship_root.global_position.y - _terrain_height(ship_root.global_position.x, ship_root.global_position.z), 0.0)
+	var local_surface := maxf(_terrain_height(ship_root.global_position.x, ship_root.global_position.z), WATER_LEVEL)
+	return maxf(ship_root.global_position.y - local_surface, 0.0)
 
 func _terrain_height(x: float, z: float) -> float:
 	if is_instance_valid(world) and world.has_method("get_height_at"):
@@ -409,6 +411,11 @@ func _load_ship_config() -> void:
 	upgrade_levels = ship_config.get_value("ship", "upgrade_levels", upgrade_levels)
 	life_support_online = bool(ship_config.get_value("ship", "life_support_online", life_support_online))
 	cabin_oxygen_percent = float(ship_config.get_value("ship", "cabin_oxygen_percent", cabin_oxygen_percent))
+	engine_online = bool(ship_config.get_value("ship", "engine_online", engine_online))
+	orbit_hold_enabled = bool(ship_config.get_value("ship", "orbit_hold_enabled", orbit_hold_enabled))
+	var saved_velocity: Variant = ship_config.get_value("ship", "velocity", [])
+	if saved_velocity is Array and saved_velocity.size() == 3:
+		velocity = Vector3(float(saved_velocity[0]), float(saved_velocity[1]), float(saved_velocity[2]))
 	var saved_position: Variant = ship_config.get_value("ship", "position", [])
 	if saved_position is Array and saved_position.size() == 3:
 		saved_ship_position = Vector3(float(saved_position[0]), float(saved_position[1]), float(saved_position[2]))
@@ -424,6 +431,9 @@ func _save_ship_config() -> void:
 	ship_config.set_value("ship", "upgrade_levels", upgrade_levels)
 	ship_config.set_value("ship", "life_support_online", life_support_online)
 	ship_config.set_value("ship", "cabin_oxygen_percent", cabin_oxygen_percent)
+	ship_config.set_value("ship", "engine_online", engine_online)
+	ship_config.set_value("ship", "orbit_hold_enabled", orbit_hold_enabled)
+	ship_config.set_value("ship", "velocity", [velocity.x, velocity.y, velocity.z])
 	if is_instance_valid(ship_root):
 		ship_config.set_value("ship", "position", [ship_root.global_position.x, ship_root.global_position.y, ship_root.global_position.z])
 		ship_config.set_value("ship", "rotation_y", ship_root.rotation.y)
