@@ -15,7 +15,7 @@ func configure(follow_player: CharacterBody3D) -> void:
 	player = follow_player
 
 func set_tool(tool_name: String) -> void:
-	if tool_name == "axe" or tool_name == "shovel":
+	if tool_name == "axe" or tool_name == "shovel" or tool_name == "pickaxe":
 		active_tool = tool_name
 		inventory_changed.emit(inventory, "Equipped " + tool_name + ".")
 
