@@ -123,7 +123,7 @@ func create_world(world_name: String, seed_value: int = 0) -> String:
 		"world_id": id,
 		"world_name": clean_name,
 		"world_seed": seed_to_use,
-		"player_position": [0.0, 4.0, 0.0],
+		"player_position": [],
 		"terrain_deltas": [],
 		"inventory": {},
 		"harvested_objects": [],
