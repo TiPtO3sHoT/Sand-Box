@@ -25,11 +25,11 @@ func _run_test() -> void:
 
 	var face_pairs := [
 		[0, 1.0, 0.25, 5, -1.0, 0.25],
-		[0, -1.0, -0.4, 5, 1.0, -0.4],
-		[0, 0.3, 1.0, 2, 1.0, -0.3],
-		[0, 0.3, -1.0, 3, 1.0, 0.3],
+		[0, -1.0, -0.4, 4, 1.0, -0.4],
+		[0, 0.3, 1.0, 2, 1.0, 0.3],
+		[0, 0.3, -1.0, 3, 1.0, -0.3],
 		[4, 0.2, 1.0, 2, 0.2, -1.0],
-		[4, -0.2, -1.0, 3, -0.2, 1.0]
+		[4, 0.2, -1.0, 3, 0.2, 1.0]
 	]
 	for pair in face_pairs:
 		var a: Vector3 = first.call("cube_face_to_direction", int(pair[0]), float(pair[1]), float(pair[2]))
@@ -45,7 +45,7 @@ func _run_test() -> void:
 				var point := Vector3(float(x) * 83.0, float(y) * 83.0, 5700.0 + float(z) * 83.0)
 				if point.length() < 4200.0 or point.length() > 5950.0:
 					continue
-				if float(first.call("sample_density", point)) < 0.0 and 6000.0 - point.length() <= 1800.0:
+				var direction := point.normalized()\n\t\t\t\tvar shell_is_solid := point.length() < float(first.call("surface_radius", direction))\n\t\t\t\tif shell_is_solid and float(first.call("sample_density", point)) < 0.0 and 6000.0 - point.length() <= 1800.0:
 					cave_found = true
 					break
 			if cave_found:
