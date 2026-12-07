@@ -17,6 +17,11 @@ var time_refresh_elapsed := 0.0
 var underwater_overlay: ColorRect
 var underwater_label: Label
 var is_underwater := false
+var oxygen_remaining := 30.0
+var oxygen_depleted_announced := false
+var oxygen_label: Label
+const MAX_OXYGEN_SECONDS := 30.0
+const OXYGEN_RECOVERY_PER_SECOND := 6.0
 const WATER_SURFACE_LEVEL := -2.0
 
 func _ready() -> void:
@@ -39,6 +44,14 @@ func _ready() -> void:
 	underwater_label.visible = false
 	underwater_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(underwater_label)
+	oxygen_label = Label.new()
+	oxygen_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	oxygen_label.position = Vector2(-82, 110)
+	oxygen_label.add_theme_font_size_override("font_size", 17)
+	oxygen_label.add_theme_color_override("font_color", Color(0.72, 0.94, 1.0))
+	oxygen_label.visible = false
+	oxygen_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(oxygen_label)
 	var stick := Panel.new()
 	stick.custom_minimum_size = Vector2(150, 150)
 	stick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -742,12 +755,25 @@ func _process(delta: float) -> void:
 	if not player:
 		return
 	is_underwater = player.global_position.y < WATER_SURFACE_LEVEL + 0.25
+	if is_underwater:
+		oxygen_remaining = maxf(oxygen_remaining - delta, 0.0)
+	else:
+		oxygen_remaining = minf(oxygen_remaining + OXYGEN_RECOVERY_PER_SECOND * delta, MAX_OXYGEN_SECONDS)
+		oxygen_depleted_announced = false
 	if is_instance_valid(underwater_overlay):
 		underwater_overlay.visible = is_underwater
 		underwater_label.visible = is_underwater
+		oxygen_label.visible = is_underwater
 		if is_underwater:
 			var depth := maxf(WATER_SURFACE_LEVEL - player.global_position.y, 0.0)
 			underwater_overlay.color = Color(0.035, 0.22, 0.34, lerpf(0.10, 0.27, clampf(depth / 12.0, 0.0, 1.0)))
+			var oxygen_seconds := int(ceil(oxygen_remaining))
+			oxygen_label.text = "OXYGEN  %02d:%02d" % [int(oxygen_seconds / 60), oxygen_seconds % 60]
+			oxygen_label.add_theme_color_override("font_color", Color(1.0, 0.48, 0.30) if oxygen_remaining <= 8.0 else Color(0.72, 0.94, 1.0))
+			if oxygen_remaining <= 0.0 and not oxygen_depleted_announced:
+				oxygen_depleted_announced = true
+				if is_instance_valid(status_label):
+					status_label.text = "Oxygen depleted! Emergency ascent assist activated."
 	var keys := Vector2(
 		float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
 		float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
@@ -759,6 +785,8 @@ func _process(delta: float) -> void:
 		player.velocity.z = move_toward(player.velocity.z, direction.z * 2.8, 3.2 * delta)
 		player.velocity.y -= 2.4 * delta
 		player.velocity.y = move_toward(player.velocity.y, -0.15, 1.1 * delta)
+		if oxygen_remaining <= 0.0:
+			player.velocity.y = maxf(player.velocity.y, 2.4)
 	else:
 		if player.is_on_floor():
 			player.velocity.x = direction.x * 5.0
