@@ -1008,7 +1008,6 @@ func _open_controller_settings() -> void:
 		for i in range(actions.size()):
 			controller_button_map[actions[i]] = preset[i]
 			_save_controller_config()
-			_refresh_controller_settings(window)
 	)
 	layout.add_child(profile_choice)
 	var deadzone_label := Label.new()
