@@ -35,7 +35,7 @@ var ambient_clouds: Node3D
 var saved_weather := "clear"
 var day_clock := 0.25
 const DAY_LENGTH_SECONDS := 720.0
-var quality_level := "medium"
+var quality_level := "low"
 var settings_config := ConfigFile.new()
 
 func _ready() -> void:
@@ -53,8 +53,11 @@ func _ready() -> void:
 	saved_weather = String(loaded_world_data.get("weather", "clear"))
 	day_clock = clampf(float(loaded_world_data.get("day_clock", 0.25)), 0.0, 0.999999)
 	world_seed = int(loaded_world_data.get("world_seed", randi()))
+	# Android starts with the low-cost preset; players can raise it in Graphics settings.
+	if not OS.has_feature("mobile") and not OS.has_feature("android"):
+		quality_level = "medium"
 	if settings_config.load("user://terra_settings.cfg") == OK:
-		quality_level = String(settings_config.get_value("graphics", "quality", "medium"))
+		quality_level = String(settings_config.get_value("graphics", "quality", quality_level))
 	_setup_environment()
 	_setup_impact_feedback()
 	_setup_player()
