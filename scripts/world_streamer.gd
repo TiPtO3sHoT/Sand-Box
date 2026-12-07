@@ -11,6 +11,10 @@ const DIG_DEPTH := 1.35
 const MAX_DIG_DEPTH := 6.0
 
 var world_seed: int = 1
+var voxel_planet_mode := false
+var voxel_planet_streamer: Node3D
+var voxel_planet_center := Vector3(0.0, -6000.0, 0.0)
+var voxel_planet_model: RefCounted
 var target: Node3D
 var height_noise := FastNoiseLite.new()
 var detail_noise := FastNoiseLite.new()
@@ -86,6 +90,21 @@ func configure(follow_target: Node3D, seed_value: int, saved_harvested: Array = 
 		if object_data is Dictionary:
 			_spawn_placed_object(object_data)
 
+func set_voxel_planet_mode(enabled: bool, streamer: Node3D = null, center: Vector3 = Vector3(0.0, -6000.0, 0.0)) -> void:
+	voxel_planet_mode = enabled
+	voxel_planet_streamer = streamer
+	voxel_planet_center = center
+	voxel_planet_model = streamer.get("planet_model") if is_instance_valid(streamer) else null
+	for chunk in loaded_chunks.values():
+		if is_instance_valid(chunk):
+			var surface := chunk.get_node_or_null("TerrainSurface") as MeshInstance3D
+			var body := chunk.get_node_or_null("TerrainBody") as StaticBody3D
+			if is_instance_valid(surface):
+				surface.visible = not voxel_planet_mode
+			if is_instance_valid(body):
+				body.collision_layer = 1 if not voxel_planet_mode else 0
+				body.collision_mask = 1 if not voxel_planet_mode else 0
+
 func get_river_center_x(world_z: float) -> float:
 	var phase := float(world_seed) * 0.0003
 	var broad_curve := (sin(world_z * 0.0024 + phase) - sin(phase)) * 72.0
@@ -119,6 +138,17 @@ func _get_pond_data(cell_x: int, cell_z: int) -> Dictionary:
 	return result
 
 func get_height_at(world_x: float, world_z: float) -> float:
+	if voxel_planet_mode and is_instance_valid(voxel_planet_model):
+		var local_x := world_x - voxel_planet_center.x
+		var local_z := world_z - voxel_planet_center.z
+		var horizontal_squared := local_x * local_x + local_z * local_z
+		var base_radius := float(voxel_planet_model.get("planet_radius"))
+		if horizontal_squared >= base_radius * base_radius:
+			return voxel_planet_center.y
+		var local_y := sqrt(maxf(base_radius * base_radius - horizontal_squared, 0.0))
+		var direction := Vector3(local_x, local_y, local_z).normalized()
+		var surface_point := direction * float(voxel_planet_model.call("surface_radius", direction)) + voxel_planet_center
+		return surface_point.y
 	var base_height := height_noise.get_noise_2d(world_x, world_z) * HEIGHT_SCALE + detail_noise.get_noise_2d(world_x, world_z) * 2.0
 	var ridge := 1.0 - absf(erosion_noise.get_noise_2d(world_x, world_z))
 	base_height += (ridge - 0.5) * 2.2
@@ -260,6 +290,8 @@ func get_harvested_save_data() -> Array:
 	return result
 
 func dig_at(world_position: Vector3, radius: float = DIG_RADIUS, depth: float = DIG_DEPTH, tool_name: String = "shovel") -> Dictionary:
+	if voxel_planet_mode and is_instance_valid(voxel_planet_streamer):
+		return voxel_planet_streamer.call("dig_at", world_position, radius, tool_name)
 	if tool_name != "shovel" and tool_name != "pickaxe":
 		return {"ok": false, "message": "Equip a shovel or pickaxe to mine terrain."}
 	if tool_name == "pickaxe":
@@ -638,14 +670,16 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	# groups. This keeps Android rendering and input responsive during startup.
 	_rebuild_chunk_terrain(chunk, chunk_x, chunk_z)
 	await get_tree().process_frame
-	_add_chunk_water(chunk)
-	_add_chunk_river(chunk, chunk_x, chunk_z)
-	_add_chunk_lakes(chunk, chunk_x, chunk_z)
+	if not voxel_planet_mode:
+		_add_chunk_water(chunk)
+		_add_chunk_river(chunk, chunk_x, chunk_z)
+		_add_chunk_lakes(chunk, chunk_x, chunk_z)
 	await get_tree().process_frame
 	_add_chunk_trees(chunk, chunk_x, chunk_z)
 	_add_chunk_rocks(chunk, chunk_x, chunk_z)
 	_add_resource_deposits(chunk, chunk_x, chunk_z)
-	_add_underwater_deposits(chunk, chunk_x, chunk_z)
+	if not voxel_planet_mode:
+		_add_underwater_deposits(chunk, chunk_x, chunk_z)
 	await get_tree().process_frame
 	if quality_level_is_low():
 		return chunk
@@ -658,7 +692,8 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	_add_chunk_mossy_stones(chunk, chunk_x, chunk_z)
 	await get_tree().process_frame
 	_add_chunk_landmarks(chunk, chunk_x, chunk_z)
-	_add_underwater_landmarks(chunk, chunk_x, chunk_z)
+	if not voxel_planet_mode:
+		_add_underwater_landmarks(chunk, chunk_x, chunk_z)
 	return chunk
 
 func quality_level_is_low() -> bool:
@@ -721,6 +756,7 @@ func _rebuild_chunk_terrain(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var surface := MeshInstance3D.new()
 	surface.name = "TerrainSurface"
+	surface.visible = not voxel_planet_mode
 	surface.mesh = mesh
 	var terrain_shader := Shader.new()
 	terrain_shader.code = """
@@ -752,6 +788,8 @@ void fragment() {
 	chunk.add_child(surface)
 	var body := StaticBody3D.new()
 	body.name = "TerrainBody"
+	body.collision_layer = 1 if not voxel_planet_mode else 0
+	body.collision_mask = 1 if not voxel_planet_mode else 0
 	body.set_meta("terrain_chunk", true)
 	var collision := CollisionShape3D.new()
 	var collision_shape := ConcavePolygonShape3D.new()

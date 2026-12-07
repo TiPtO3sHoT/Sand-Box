@@ -27,6 +27,7 @@ func configure(model: RefCounted, coordinate: Vector3i, cells: int = 16, voxel_s
 	if collision_enabled:
 		collision_body = StaticBody3D.new()
 		collision_body.name = "VoxelTerrainCollision"
+		collision_body.set_meta("terrain_chunk", true)
 		add_child(collision_body)
 		collision_shape = CollisionShape3D.new()
 		collision_shape.name = "VoxelTerrainShape"

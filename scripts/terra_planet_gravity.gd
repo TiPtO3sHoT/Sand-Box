@@ -24,6 +24,11 @@ func configure(character: CharacterBody3D, center: Vector3 = Vector3.ZERO, gravi
 func is_active() -> bool:
 	return enabled and is_instance_valid(body)
 
+func set_enabled(value: bool) -> void:
+	enabled = value
+	if enabled:
+		prepare_character()
+
 func radial_up() -> Vector3:
 	if not is_instance_valid(body):
 		return Vector3.UP
