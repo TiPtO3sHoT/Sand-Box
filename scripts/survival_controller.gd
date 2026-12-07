@@ -18,6 +18,11 @@ func configure(follow_player: CharacterBody3D) -> void:
 func configure_world(world_node: Node3D) -> void:
 	world = world_node
 
+func restore_inventory(saved_inventory: Dictionary) -> void:
+	for item in inventory.keys():
+		inventory[item] = maxi(0, int(saved_inventory.get(item, 0)))
+	inventory_changed.emit(inventory, "Loaded saved backpack.")
+
 func set_tool(tool_name: String) -> void:
 	if tool_name == "axe" or tool_name == "shovel" or tool_name == "pickaxe":
 		active_tool = tool_name
