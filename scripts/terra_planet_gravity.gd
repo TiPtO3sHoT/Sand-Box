@@ -43,7 +43,9 @@ func prepare_character() -> void:
 	var right := forward.cross(up).normalized()
 	forward = up.cross(right).normalized()
 	body.up_direction = up
-	body.global_transform.basis = Basis(right, up, -forward).orthonormalized()
+	var aligned_transform := body.global_transform
+	aligned_transform.basis = Basis(right, up, -forward).orthonormalized()
+	body.global_transform = aligned_transform
 	last_up = up
 
 func apply_jump(strength: float = -1.0) -> bool:

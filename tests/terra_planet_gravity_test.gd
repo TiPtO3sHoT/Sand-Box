@@ -10,6 +10,7 @@ func _run_test() -> void:
 	body.position = Vector3(0.0, 72.0, 0.0)
 	root.add_child(body)
 	var gravity := gravity_script.new() as Node
+	gravity.name = "PlanetGravity"
 	body.add_child(gravity)
 	if not bool(gravity.call("configure", body, Vector3.ZERO, 9.8)):
 		_fail("Radial gravity controller should configure.")
@@ -26,7 +27,6 @@ func _run_test() -> void:
 		_fail("Radial orientation must remain an orthonormal right-handed basis.")
 		return
 	var before := body.velocity.dot(expected_up)
-	body.call("get_node", "PlanetGravity")
 	gravity.call("apply_jump", 5.2)
 	if body.velocity.dot(expected_up) <= before:
 		_fail("Jump impulse must follow local radial up, not global Y.")
