@@ -4,6 +4,7 @@ extends Control
 var world: Node3D
 var player: Node3D
 var markers: Array = []
+var resource_markers: Array = []
 var explored: Dictionary = {}
 var main_node: Node
 var refresh_elapsed := 0.0
@@ -23,6 +24,10 @@ func set_markers(saved_markers: Array) -> void:
 	markers = saved_markers.duplicate(true)
 	queue_redraw()
 
+func set_resource_markers(saved_resources: Array) -> void:
+	resource_markers = saved_resources.duplicate(true)
+	queue_redraw()
+
 func set_explored_cells(cells: Array) -> void:
 	explored.clear()
 	for cell_key in cells:
@@ -40,6 +45,7 @@ func _draw() -> void:
 		explored.clear()
 		for cell_key in main_node.call("get_explored_cells"):
 			explored[String(cell_key)] = true
+		resource_markers = main_node.call("get_discovered_resources")
 	var side := minf(size.x, size.y)
 	if side <= 0.0 or not is_instance_valid(world) or not is_instance_valid(player):
 		return
@@ -71,6 +77,22 @@ func _draw() -> void:
 			continue
 		draw_circle(marker_point, cell_size * 0.85, Color(1.0, 0.68, 0.22))
 		draw_string(ThemeDB.fallback_font, marker_point + Vector2(5.0, -5.0), str(marker_index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.08, 0.08, 0.08))
+	for resource in resource_markers:
+		if not resource is Dictionary:
+			continue
+		var resource_x := float(resource.get("x", center_x))
+		var resource_z := float(resource.get("z", center_z))
+		var discovery_key := "%d:%d" % [floori(resource_x / 16.0), floori(resource_z / 16.0)]
+		if not explored.has(discovery_key):
+			continue
+		var resource_offset := Vector2(resource_x - center_x, resource_z - center_z) / METERS_PER_CELL * cell_size
+		var resource_point := center + resource_offset
+		if resource_point.x < origin.x or resource_point.x > origin.x + side or resource_point.y < origin.y or resource_point.y > origin.y + side:
+			continue
+		var resource_type := String(resource.get("type", "resource"))
+		var resource_color := _resource_color(resource_type)
+		draw_circle(resource_point, cell_size * 0.78, resource_color)
+		draw_arc(resource_point, cell_size * 0.9, 0.0, TAU, 16, Color(0.04, 0.06, 0.05), 1.2)
 	var nearest: Dictionary = {}
 	if is_instance_valid(main_node):
 		nearest = main_node.call("get_nearest_waypoint")
@@ -97,6 +119,23 @@ func _draw() -> void:
 	draw_arc(center, cell_size * 0.95, 0.0, TAU, 24, Color(0.08, 0.12, 0.1), 2.0)
 	draw_string(ThemeDB.fallback_font, origin + Vector2(8.0, 18.0), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.95, 0.97, 0.9))
 	draw_string(ThemeDB.fallback_font, origin + Vector2(8.0, side - 10.0), "X %.1f m   Z %.1f m" % [center_x, center_z], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.98, 0.98, 0.92))
+
+func _resource_color(resource_type: String) -> Color:
+	match resource_type:
+		"wood":
+			return Color(0.48, 0.82, 0.32)
+		"sand", "clay":
+			return Color(0.82, 0.68, 0.38)
+		"crystal":
+			return Color(0.35, 0.86, 1.0)
+		"gold_ore":
+			return Color(1.0, 0.78, 0.18)
+		"iron_ore":
+			return Color(0.75, 0.48, 0.36)
+		"coal":
+			return Color(0.55, 0.58, 0.62)
+		_:
+			return Color(0.78, 0.78, 0.72)
 
 func _terrain_color(world_x: float, world_z: float, elevation: float) -> Color:
 	var river_x := float(world.call("get_river_center_x", world_z))
