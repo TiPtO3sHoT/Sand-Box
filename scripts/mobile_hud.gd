@@ -393,6 +393,7 @@ func _open_backpack_menu() -> void:
 	layout.add_child(heading)
 	var inventory_scroll := ScrollContainer.new()
 	inventory_scroll.custom_minimum_size = Vector2(0, 170)
+	inventory_scroll.follow_focus = true
 	layout.add_child(inventory_scroll)
 	var inventory_grid := GridContainer.new()
 	inventory_grid.columns = 2
@@ -482,6 +483,7 @@ func _open_backpack_menu() -> void:
 	layout.add_child(recipe_heading)
 	var recipe_scroll := ScrollContainer.new()
 	recipe_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	recipe_scroll.follow_focus = true
 	layout.add_child(recipe_scroll)
 	var recipe_list := VBoxContainer.new()
 	recipe_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -526,18 +528,23 @@ func _open_backpack_menu() -> void:
 func _refresh_backpack_inventory(grid: GridContainer) -> void:
 	for child in grid.get_children():
 		child.queue_free()
+	if not is_instance_valid(survival):
+		return
 	var items: Dictionary = survival.get("inventory")
 	var item_names := items.keys()
 	item_names.sort()
 	for item in item_names:
-		var name_label := Label.new()
-		name_label.text = String(item).replace("_", " ").capitalize()
-		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(name_label)
-		var count_label := Label.new()
-		count_label.text = str(int(items[item]))
-		count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		grid.add_child(count_label)
+		var item_button := Button.new()
+		var item_count := int(items[item])
+		item_button.text = "%s   × %d" % [String(item).replace("_", " ").capitalize(), item_count]
+		item_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		item_button.custom_minimum_size = Vector2(0, 42)
+		item_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		item_button.pressed.connect(func(selected_item: String = String(item), count: int = item_count):
+			if is_instance_valid(status_label):
+				status_label.text = "%s selected  •  Quantity: %d" % [selected_item.replace("_", " ").capitalize(), count]
+		)
+		grid.add_child(item_button)
 
 func _open_exploration_map() -> void:
 	var window := Window.new()
