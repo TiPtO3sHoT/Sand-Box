@@ -20,6 +20,7 @@ var is_underwater := false
 var oxygen_remaining := 30.0
 var oxygen_depleted_announced := false
 var oxygen_label: Label
+var surface_recovery_label: Label
 var oxygen_meter: ProgressBar
 var oxygen_warning_label: Label
 var oxygen_capsule_button: Button
@@ -50,6 +51,14 @@ func _ready() -> void:
 	underwater_label.visible = false
 	underwater_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(underwater_label)
+	surface_recovery_label = Label.new()
+	surface_recovery_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	surface_recovery_label.position = Vector2(-150, 82)
+	surface_recovery_label.add_theme_font_size_override("font_size", 16)
+	surface_recovery_label.add_theme_color_override("font_color", Color(0.48, 0.92, 0.78))
+	surface_recovery_label.visible = false
+	surface_recovery_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(surface_recovery_label)
 	oxygen_label = Label.new()
 	oxygen_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	oxygen_label.position = Vector2(-82, 110)
@@ -951,6 +960,7 @@ func _process(delta: float) -> void:
 		underwater_overlay.visible = is_underwater
 		underwater_label.visible = is_underwater
 		oxygen_label.visible = is_underwater
+		surface_recovery_label.visible = not is_underwater and oxygen_remaining < _get_max_oxygen_seconds()
 		oxygen_meter.visible = is_underwater
 		oxygen_warning_label.visible = is_underwater and oxygen_remaining <= 15.0
 		var inventory_items: Dictionary = survival.get("inventory") if is_instance_valid(survival) else {}
@@ -965,6 +975,11 @@ func _process(delta: float) -> void:
 		depth_label.visible = is_underwater
 		pressure_label.visible = is_underwater
 		dive_gear_label.visible = is_underwater
+		if not is_underwater and surface_recovery_label.visible:
+			var recovery_rate := _get_oxygen_recovery_rate()
+			surface_recovery_label.text = "SURFACE AIR REFILL  +%.0f SEC / SEC" % recovery_rate
+		elif not is_underwater:
+			surface_recovery_label.text = "AIR SUPPLY FULL"
 		if is_underwater:
 			var depth := maxf(WATER_SURFACE_LEVEL - player.global_position.y, 0.0)
 			underwater_overlay.color = Color(0.035, 0.22, 0.34, lerpf(0.08, 0.19, clampf(depth / 18.0, 0.0, 1.0)))
