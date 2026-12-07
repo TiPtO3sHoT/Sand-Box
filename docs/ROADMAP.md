@@ -268,3 +268,11 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Descend and confirm the displayed distance increases.
 - [ ] Surface and confirm the underwater cue hides.
 - [ ] Check the text remains readable and fits on narrow Android screens.
+
+
+## Vertical movement guidance validation
+- [ ] Swim upward and confirm ASCENDING with a positive vertical speed.
+- [ ] Allow the diver to sink and confirm DESCENDING with a positive downward speed.
+- [ ] Stabilize vertical movement and confirm HOLDING DEPTH.
+- [ ] Confirm the indicator hides above the water.
+- [ ] Check the added row does not overlap the oxygen warning or gear status on narrow screens.
