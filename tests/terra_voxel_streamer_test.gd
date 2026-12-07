@@ -77,11 +77,50 @@ func _run_test() -> void:
 	if int(streamer.call("get_stream_stats").get("loaded_chunks", 0)) != 0:
 		_fail("Explicit stream cleanup must release all chunk nodes.")
 		return
-	if (streamer.call("get_chunk_save_data") as Array).is_empty():
+	var retained_after_clear: Array = streamer.call("get_chunk_save_data")
+	if retained_after_clear.is_empty():
 		_fail("Explicit stream cleanup must retain excavated voxel edits.")
 		return
+
+	var restore_target := Node3D.new()
+	restore_target.position = Vector3(0.0, surface_y + 1.0, 0.0)
+	root.add_child(restore_target)
+	var restore_streamer := streamer_script.new() as Node3D
+	root.add_child(restore_streamer)
+	if not bool(restore_streamer.call("configure", restore_target, 4401, 64.0, 8, 2.0, 0, 4)):
+		_fail("Restore streamer should configure.")
+		return
+	if not bool(restore_streamer.call("restore_chunk_save_data", retained_after_clear)):
+		_fail("Streamed chunk edits should be accepted by a fresh streamer.")
+		return
+	for frame in range(8):
+		await process_frame
+	var restored_chunk := restore_streamer.call("get_chunk", surface_chunk_coordinate) as Node3D
+	if not is_instance_valid(restored_chunk):
+		_fail("Fresh streamer should reload the previously mined surface chunk.")
+		return
+	var restored_records: Array = restore_streamer.call("get_chunk_save_data")
+	if restored_records.size() != retained_after_clear.size():
+		_fail("Voxel edit records should survive a complete streamer teardown and reload.")
+		return
+	var saved_chunk_record: Dictionary = retained_after_clear[0]
+	var saved_entries: Array = saved_chunk_record.get("edits", [])
+	if saved_entries.is_empty():
+		_fail("Saved voxel chunk should contain at least one changed sample.")
+		return
+	var saved_sample: Dictionary = saved_entries[0]
+	var sample_count := int(restored_chunk.get("chunk_data").get("sample_count"))
+	var sample_index := int(saved_sample.get("index"))
+	var sample := Vector3i(sample_index % sample_count, floori(float(sample_index) / float(sample_count)) % sample_count, floori(float(sample_index) / float(sample_count * sample_count)))
+	var restored_density := float(restored_chunk.get("chunk_data").call("get_density", sample))
+	if not is_equal_approx(restored_density, float(saved_sample.get("density"))):
+		_fail("Reloaded streamer must restore the exact excavated voxel density.")
+		return
+
 	target.queue_free()
 	streamer.queue_free()
+	restore_target.queue_free()
+	restore_streamer.queue_free()
 	print("TERRA VOXEL STREAMER TEST PASSED: incremental loading, stable chunk indexing, movement-based unloading, and bounded memory profile.")
 	quit(0)
 
