@@ -451,8 +451,8 @@ func _open_weather_menu() -> void:
 		choice.custom_minimum_size = Vector2(0, 46)
 		choice.pressed.connect(func():
 			if is_instance_valid(main_node.get("weather_controller")):
-				main_node.get("weather_controller").call("set_weather", weather)
-				_on_inventory_changed(survival.get("inventory"), "Weather changed: %s." % weather)
+				main_node.call("set_world_weather", weather)
+				_on_inventory_changed(survival.get("inventory"), "Weather saved: %s." % weather)
 			window.queue_free()
 		)
 		layout.add_child(choice)

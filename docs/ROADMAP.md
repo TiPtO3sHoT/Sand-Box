@@ -42,6 +42,7 @@
 - [x] Proximity-based resource discovery with persistent, type-colored markers on the exploration map; unknown resources remain hidden until approached.
 - [x] Seeded landmark variety: Ancient Standing Stones, Abandoned Campsites, and Mineral Outcrops, with proximity discovery and persistent map markers.
 - [x] Selectable clear, overcast, and rain weather with mobile-scaled rain particles, fog, and weather-aware lighting.
+- [x] Persist weather independently in each world save, with older worlds defaulting safely to clear skies.
 - [x] Landmark discovery journal with one-tap waypoint saving for discovered locations.
 - [x] Equip crafted torches with a view-following light.
 - [x] Place persistent campfires from crafted kits; placement participates in world save and undo/redo.

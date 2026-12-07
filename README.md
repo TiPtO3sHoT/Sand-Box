@@ -28,3 +28,6 @@ See docs/ROADMAP.md.
 
 ## Weather
 Terra includes selectable clear, overcast, and rain conditions. Weather adjusts fog and day/night lighting, with rain particle density scaled to the selected mobile graphics preset. See `docs/WEATHER_TEST_PLAN.md` for manual validation.
+
+
+Weather selections are saved per world. Existing worlds without a saved weather choice continue with clear skies; new choices are restored when that world is reopened.
