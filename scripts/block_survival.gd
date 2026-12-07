@@ -1,0 +1,426 @@
+extends Node3D
+## Lightweight, self-contained block-survival starter for Android (Godot 4.3).
+## Terrain is generated from a world seed; player edits are saved sparsely.
+
+const CHUNK := 16
+const WORLD_RADIUS := 2
+const WORLD_HEIGHT := 28
+const SAVE_PATH := "user://block_world.json"
+const FACE_DIRS := [Vector3i(1,0,0), Vector3i(-1,0,0), Vector3i(0,1,0), Vector3i(0,-1,0), Vector3i(0,0,1), Vector3i(0,0,-1)]
+const FACE_VERTS := [
+	[Vector3(1,0,0),Vector3(1,1,0),Vector3(1,1,1),Vector3(1,0,1)],
+	[Vector3(0,0,1),Vector3(0,1,1),Vector3(0,1,0),Vector3(0,0,0)],
+	[Vector3(0,1,1),Vector3(1,1,1),Vector3(1,1,0),Vector3(0,1,0)],
+	[Vector3(0,0,0),Vector3(1,0,0),Vector3(1,0,1),Vector3(0,0,1)],
+	[Vector3(1,0,1),Vector3(1,1,1),Vector3(0,1,1),Vector3(0,0,1)],
+	[Vector3(0,0,0),Vector3(0,1,0),Vector3(1,1,0),Vector3(1,0,0)]
+]
+const BLOCK_COLORS := {
+	1: Color(0.28,0.66,0.23), 2: Color(0.39,0.25,0.15),
+	3: Color(0.43,0.45,0.47), 4: Color(0.72,0.62,0.39),
+	5: Color(0.17,0.48,0.18), 6: Color(0.48,0.31,0.18)
+}
+const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood"}
+
+var world_seed := 0
+var blocks: Dictionary = {}
+var chunks: Dictionary = {}
+var edits: Dictionary = {}
+var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0}
+var selected_block := 1
+var terrain_noise := FastNoiseLite.new()
+var cave_noise := FastNoiseLite.new()
+var player: CharacterBody3D
+var camera: Camera3D
+var hud: Label
+var info_label: Label
+var touch_move := Vector2.ZERO
+var look_finger := -1
+var move_finger := -1
+var last_look := Vector2.ZERO
+var look_sensitivity := 0.0035
+var pitch := 0.0
+var day_clock := 0.25
+var save_dirty := false
+var save_elapsed := 0.0
+var sun: DirectionalLight3D
+var world_environment: WorldEnvironment
+
+func _ready() -> void:
+	world_seed = int(Time.get_unix_time_from_system()) % 2000000000
+	terrain_noise.seed = world_seed
+	terrain_noise.frequency = 0.035
+	terrain_noise.fractal_octaves = 4
+	cave_noise.seed = world_seed + 771
+	cave_noise.frequency = 0.12
+	_load_world()
+	_generate_terrain()
+	_build_environment()
+	_build_player()
+	_build_hud()
+	_update_hud()
+
+func _process(delta: float) -> void:
+	day_clock = fposmod(day_clock + delta / 360.0, 1.0)
+	if is_instance_valid(sun):
+		sun.rotation.x = lerp(-1.2, 1.2, day_clock)
+		sun.light_energy = 0.25 + 0.9 * maxf(0.0, sin(day_clock * TAU))
+	if save_dirty:
+		save_elapsed += delta
+		if save_elapsed > 1.5:
+			_save_world()
+
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(player):
+		return
+	var input_dir := Vector2.ZERO
+	if Input.is_action_pressed("move_forward"): input_dir.y -= 1.0
+	if Input.is_action_pressed("move_back"): input_dir.y += 1.0
+	if Input.is_action_pressed("move_left"): input_dir.x -= 1.0
+	if Input.is_action_pressed("move_right"): input_dir.x += 1.0
+	input_dir += touch_move
+	input_dir = input_dir.limit_length(1.0)
+	var basis := camera.global_basis
+	var forward := -basis.z
+	var right := basis.x
+	var direction := (right * input_dir.x + forward * -input_dir.y)
+	direction.y = 0.0
+	direction = direction.normalized()
+	var speed := 7.0 if Input.is_action_pressed("sprint") else 4.8
+	player.velocity.x = direction.x * speed
+	player.velocity.z = direction.z * speed
+	if not player.is_on_floor():
+		player.velocity.y -= 20.0 * delta
+	elif Input.is_action_just_pressed("jump"):
+		player.velocity.y = 7.0
+	player.move_and_slide()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_rotate_camera(event.relative)
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if event.position.x < get_viewport().get_visible_rect().size.x * 0.45 and move_finger == -1:
+				move_finger = event.index
+				touch_move = Vector2.ZERO
+			elif look_finger == -1:
+				look_finger = event.index
+				last_look = event.position
+		else:
+			if event.index == move_finger:
+				move_finger = -1
+				touch_move = Vector2.ZERO
+			if event.index == look_finger:
+				look_finger = -1
+	if event is InputEventScreenDrag:
+		if event.index == move_finger:
+			var center := Vector2(105.0, get_viewport().get_visible_rect().size.y - 115.0)
+			touch_move = ((event.position - center) / 62.0).limit_length(1.0)
+		elif event.index == look_finger:
+			_rotate_camera(event.relative)
+
+func _rotate_camera(relative: Vector2) -> void:
+	if not is_instance_valid(player): return
+	player.rotate_y(-relative.x * look_sensitivity)
+	pitch = clampf(pitch - relative.y * look_sensitivity, -1.45, 1.45)
+	camera.rotation.x = pitch
+
+func _generate_terrain() -> void:
+	for x in range(-WORLD_RADIUS * CHUNK, (WORLD_RADIUS + 1) * CHUNK):
+		for z in range(-WORLD_RADIUS * CHUNK, (WORLD_RADIUS + 1) * CHUNK):
+			var height := _terrain_height(x, z)
+			for y in range(height + 1):
+				var block_id := 3
+				if y == height: block_id = 1
+				elif y >= height - 3: block_id = 2
+				if height < 5 and y >= height - 1: block_id = 4
+				if y > 3 and y < height - 4 and cave_noise.get_noise_3d(x, y, z) > 0.48:
+					continue
+				blocks[Vector3i(x,y,z)] = block_id
+	_add_trees()
+	for key in edits.keys():
+		var p := _parse_coord(String(key))
+		var value: int = int(edits[key])
+		if value <= 0: blocks.erase(p)
+		else: blocks[p] = value
+	for cx in range(-WORLD_RADIUS, WORLD_RADIUS + 1):
+		for cz in range(-WORLD_RADIUS, WORLD_RADIUS + 1):
+			_build_chunk(Vector2i(cx,cz))
+
+func _terrain_height(x: int, z: int) -> int:
+	return clampi(8 + int(round(terrain_noise.get_noise_2d(x,z) * 8.0)), 3, WORLD_HEIGHT - 2)
+
+func _add_trees() -> void:
+	for x in range(-WORLD_RADIUS * CHUNK + 3, (WORLD_RADIUS + 1) * CHUNK - 3, 7):
+		for z in range(-WORLD_RADIUS * CHUNK + 3, (WORLD_RADIUS + 1) * CHUNK - 3, 7):
+			if absf(terrain_noise.get_noise_2d(x + 191,z - 83)) < 0.55: continue
+			var y := _terrain_height(x,z) + 1
+			for trunk in range(4): blocks[Vector3i(x,y+trunk,z)] = 6
+			for ox in range(-2,3):
+				for oz in range(-2,3):
+					for oy in range(2,5):
+						if abs(ox)+abs(oz)+abs(oy-3) <= 4:
+							var p := Vector3i(x+ox,y+oy,z+oz)
+							if not blocks.has(p): blocks[p] = 5
+
+func _build_chunk(coord: Vector2i) -> void:
+	var root := Node3D.new()
+	root.name = "Chunk_%d_%d" % [coord.x,coord.y]
+	root.position = Vector3(coord.x*CHUNK,0,coord.y*CHUNK)
+	add_child(root)
+	chunks[coord] = root
+	var vertices_by_id := {}
+	var normals_by_id := {}
+	var colors_by_id := {}
+	var indices_by_id := {}
+	for x in range(CHUNK):
+		for z in range(CHUNK):
+			for y in range(WORLD_HEIGHT + 6):
+				var p := Vector3i(coord.x*CHUNK+x,y,coord.y*CHUNK+z)
+				if not blocks.has(p): continue
+				var block_id := int(blocks[p])
+				for face in range(6):
+					if blocks.has(p + FACE_DIRS[face]): continue
+					if not vertices_by_id.has(block_id):
+						vertices_by_id[block_id] = PackedVector3Array()
+						normals_by_id[block_id] = PackedVector3Array()
+						colors_by_id[block_id] = PackedColorArray()
+						indices_by_id[block_id] = PackedInt32Array()
+					var verts: PackedVector3Array = vertices_by_id[block_id]
+					var base := verts.size()
+					var face_points: Array = FACE_VERTS[face]
+					for v in face_points:
+						verts.append(Vector3(x,y,z) + v)
+					vertices_by_id[block_id] = verts
+					var n := Vector3(FACE_DIRS[face])
+					var ns: PackedVector3Array = normals_by_id[block_id]
+					var cs: PackedColorArray = colors_by_id[block_id]
+					for k in range(4):
+						ns.append(n)
+						cs.append(BLOCK_COLORS[block_id])
+					normals_by_id[block_id] = ns
+					colors_by_id[block_id] = cs
+					var inds: PackedInt32Array = indices_by_id[block_id]
+					inds.append_array(PackedInt32Array([base,base+1,base+2,base,base+2,base+3]))
+					indices_by_id[block_id] = inds
+	var mesh := ArrayMesh.new()
+	for id in vertices_by_id.keys():
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = vertices_by_id[id]
+		arrays[Mesh.ARRAY_NORMAL] = normals_by_id[id]
+		arrays[Mesh.ARRAY_COLOR] = colors_by_id[id]
+		arrays[Mesh.ARRAY_INDEX] = indices_by_id[id]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 1.0
+	var visual := MeshInstance3D.new()
+	visual.mesh = mesh
+	visual.material_override = material
+	root.add_child(visual)
+	if mesh.get_surface_count() > 0:
+		var body := StaticBody3D.new()
+		body.set_meta("chunk_coord",coord)
+		root.add_child(body)
+		var shape := CollisionShape3D.new()
+		shape.shape = mesh.create_trimesh_shape()
+		body.add_child(shape)
+
+func _build_environment() -> void:
+	world_environment = WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.12,0.32,0.62)
+	sky_mat.sky_horizon_color = Color(0.63,0.76,0.91)
+	sky_mat.ground_bottom_color = Color(0.12,0.13,0.15)
+	sky_mat.ground_horizon_color = Color(0.45,0.52,0.58)
+	sky.sky_material = sky_mat
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	world_environment.environment = env
+	add_child(world_environment)
+	sun = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48,-30,0)
+	sun.shadow_enabled = true
+	add_child(sun)
+
+func _build_player() -> void:
+	player = CharacterBody3D.new()
+	player.name = "Player"
+	var spawn_y := _terrain_height(0,0) + 3.0
+	player.position = Vector3(0,spawn_y,0)
+	add_child(player)
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.36
+	capsule.height = 1.8
+	var collider := CollisionShape3D.new()
+	collider.shape = capsule
+	player.add_child(collider)
+	camera = Camera3D.new()
+	camera.position = Vector3(0,1.55,0)
+	camera.current = true
+	camera.fov = 78.0
+	player.add_child(camera)
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var cross := Label.new()
+	cross.text = "+"
+	cross.add_theme_font_size_override("font_size",32)
+	cross.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cross.anchor_left = 0.5
+	cross.anchor_right = 0.5
+	cross.anchor_top = 0.5
+	cross.anchor_bottom = 0.5
+	cross.offset_left = -16
+	cross.offset_right = 16
+	cross.offset_top = -22
+	cross.offset_bottom = 22
+	layer.add_child(cross)
+	hud = Label.new()
+	hud.position = Vector2(18,14)
+	hud.add_theme_font_size_override("font_size",18)
+	hud.add_theme_color_override("font_color",Color.WHITE)
+	layer.add_child(hud)
+	info_label = Label.new()
+	info_label.position = Vector2(18,48)
+	info_label.add_theme_font_size_override("font_size",14)
+	info_label.add_theme_color_override("font_color",Color.WHITE)
+	layer.add_child(info_label)
+	var jump := _make_button(layer,"JUMP",Vector2(-112,-150),Vector2(96,58))
+	jump.button_down.connect(func(): Input.action_press("jump"))
+	jump.button_up.connect(func(): Input.action_release("jump"))
+	var mine := _make_button(layer,"MINE",Vector2(-112,-82),Vector2(96,58))
+	mine.pressed.connect(_mine_block)
+	var place := _make_button(layer,"PLACE",Vector2(-220,-82),Vector2(96,58))
+	place.pressed.connect(_place_block)
+	var select := _make_button(layer,"BLOCK",Vector2(18,-82),Vector2(96,58))
+	select.pressed.connect(_cycle_block)
+	var sprint_btn := _make_button(layer,"RUN",Vector2(-220,-150),Vector2(96,58))
+	sprint_btn.button_down.connect(func(): Input.action_press("sprint"))
+	sprint_btn.button_up.connect(func(): Input.action_release("sprint"))
+
+func _make_button(parent: Node, caption: String, offset: Vector2, size: Vector2) -> Button:
+	var b := Button.new()
+	b.text = caption
+	b.custom_minimum_size = size
+	b.anchor_left = 1.0
+	b.anchor_right = 1.0
+	b.anchor_top = 1.0
+	b.anchor_bottom = 1.0
+	b.offset_left = offset.x
+	b.offset_right = offset.x + size.x
+	b.offset_top = offset.y
+	b.offset_bottom = offset.y + size.y
+	b.add_theme_font_size_override("font_size",16)
+	parent.add_child(b)
+	return b
+
+func _mine_block() -> void:
+	var hit := _raycast_block()
+	if hit.is_empty(): return
+	var p: Vector3i = hit.position
+	var id := int(blocks.get(p,0))
+	if id <= 0: return
+	blocks.erase(p)
+	inventory[id] = int(inventory.get(id,0)) + 1
+	edits[_coord_key(p)] = 0
+	_rebuild_chunk_at(p)
+	_mark_save()
+	_update_hud()
+
+func _place_block() -> void:
+	var hit := _raycast_block()
+	if hit.is_empty(): return
+	var normal: Vector3 = hit.normal
+	var p: Vector3i = Vector3i(roundi(hit.position.x + normal.x*0.51),roundi(hit.position.y + normal.y*0.51),roundi(hit.position.z + normal.z*0.51))
+	if blocks.has(p) or int(inventory.get(selected_block,0)) <= 0: return
+	if player.global_position.distance_to(Vector3(p)+Vector3.ONE*0.5) < 1.4: return
+	blocks[p] = selected_block
+	inventory[selected_block] = int(inventory[selected_block])-1
+	edits[_coord_key(p)] = selected_block
+	_rebuild_chunk_at(p)
+	_mark_save()
+	_update_hud()
+
+func _raycast_block() -> Dictionary:
+	var origin := camera.global_position
+	var query := PhysicsRayQueryParameters3D.create(origin,origin - camera.global_basis.z*6.0)
+	query.collide_with_areas = false
+	var result := get_world_3d().direct_space_state.intersect_ray(query)
+	if result.is_empty(): return {}
+	var body: Object = result.get("collider")
+	if not is_instance_valid(body) or not body.has_meta("chunk_coord"): return {}
+	var point: Vector3 = result.position - result.normal*0.002
+	return {"position":Vector3i(floori(point.x),floori(point.y),floori(point.z)),"normal":result.normal}
+
+func _rebuild_chunk_at(p: Vector3i) -> void:
+	var c := Vector2i(floori(float(p.x)/CHUNK),floori(float(p.z)/CHUNK))
+	_rebuild_one_chunk(c)
+	var local_x := posmod(p.x,CHUNK)
+	var local_z := posmod(p.z,CHUNK)
+	if local_x == 0: _rebuild_one_chunk(c+Vector2i(-1,0))
+	if local_x == CHUNK-1: _rebuild_one_chunk(c+Vector2i(1,0))
+	if local_z == 0: _rebuild_one_chunk(c+Vector2i(0,-1))
+	if local_z == CHUNK-1: _rebuild_one_chunk(c+Vector2i(0,1))
+
+func _rebuild_one_chunk(c: Vector2i) -> void:
+	if not chunks.has(c): return
+	var old: Node = chunks[c]
+	if is_instance_valid(old): old.queue_free()
+	chunks.erase(c)
+	_build_chunk(c)
+
+func _cycle_block() -> void:
+	var ids := [1,2,3,4,5,6]
+	var start := ids.find(selected_block)
+	selected_block = ids[(start+1)%ids.size()]
+	_update_hud()
+
+func _update_hud() -> void:
+	if not is_instance_valid(hud): return
+	hud.text = "BLOCK SURVIVAL   |   Seed %d" % world_seed
+	info_label.text = "Selected: %s  (%d)   |   Grass %d  Dirt %d  Stone %d" % [BLOCK_NAMES[selected_block],selected_block,int(inventory.get(1,0)),int(inventory.get(2,0)),int(inventory.get(3,0))]
+
+func _mark_save() -> void:
+	save_dirty = true
+	save_elapsed = 0.0
+
+func _save_world() -> void:
+	var data := {"seed":world_seed,"edits":edits,"inventory":inventory,"day":day_clock,"player":[player.position.x,player.position.y,player.position.z] if is_instance_valid(player) else [0,12,0]}
+	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(data))
+		file.close()
+		save_dirty = false
+		save_elapsed = 0.0
+
+func _load_world() -> void:
+	if not FileAccess.file_exists(SAVE_PATH): return
+	var file := FileAccess.open(SAVE_PATH,FileAccess.READ)
+	if file == null: return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if not parsed is Dictionary: return
+	world_seed = int(parsed.get("seed",world_seed))
+	var saved_edits: Variant = parsed.get("edits",{})
+	if saved_edits is Dictionary: edits = saved_edits
+	var saved_inventory: Variant = parsed.get("inventory",{})
+	if saved_inventory is Dictionary:
+		for key in saved_inventory.keys(): inventory[int(key)] = int(saved_inventory[key])
+	day_clock = float(parsed.get("day",0.25))
+
+func _coord_key(p: Vector3i) -> String:
+	return "%d,%d,%d" % [p.x,p.y,p.z]
+
+func _parse_coord(value: String) -> Vector3i:
+	var parts := value.split(",")
+	if parts.size() != 3: return Vector3i.ZERO
+	return Vector3i(int(parts[0]),int(parts[1]),int(parts[2]))
