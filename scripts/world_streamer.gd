@@ -33,7 +33,6 @@ func configure(follow_target: Node3D, seed_value: int) -> void:
 	moisture_noise.seed = world_seed + 202
 	moisture_noise.frequency = 0.0035
 	moisture_noise.fractal_octaves = 3
-	_build_tree_meshes()
 	_refresh_chunks()
 
 func get_height_at(world_x: float, world_z: float) -> float:
