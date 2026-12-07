@@ -35,7 +35,8 @@
 ## Milestone 5 — Inventory and persistence
 - [x] Organized expandable backpack with live material counts and starter crafting recipes.
 - [x] Live local exploration map with terrain, river, water, elevation tint, north-up orientation, and player coordinates.
-- [ ] Flashlight interface and expanded navigation markers / explored-area memory.
+- [x] Named map waypoints with map markers and per-world persistence.
+- [ ] Flashlight interface, explored-area memory, and waypoint navigation guidance.
 - [x] Equip crafted torches with a view-following light.
 - [x] Place persistent campfires from crafted kits; placement participates in world save and undo/redo.
 - [x] Versioned local world saves with last-known-good backups.
