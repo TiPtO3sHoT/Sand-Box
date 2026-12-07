@@ -228,3 +228,7 @@ The backpack inventory supports All Items, Materials, Tools, Equipment, and Cons
 
 ## Backpack item details
 Selecting an inventory item displays its current quantity, category, a contextual description, and a relevant usage hint where applicable. Item details are informational; existing equipment controls and item-use validation remain responsible for gameplay actions.
+
+
+## Backpack inventory sorting
+The backpack can sort visible items alphabetically by name, by quantity (highest first), or by category. Sorting works together with the existing category filter and is preserved when equipment or crafting actions refresh the inventory list. It does not change inventory data or stack quantities.
