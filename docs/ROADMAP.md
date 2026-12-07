@@ -219,3 +219,12 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Turn both lights off and confirm their labels disappear while passive equipment labels remain.
 - [ ] Surface and confirm the dive strip hides; submerge and confirm it reflects current equipment state.
 - [ ] Check label fit and readability on narrow Android screens.
+
+
+## Depth pressure HUD validation
+- [ ] Confirm pressure reads NORMAL below 12 meters.
+- [ ] Confirm the high-pressure advisory appears at 12 meters and clears when shallower.
+- [ ] Confirm the extreme-depth warning appears at 18 meters.
+- [ ] Confirm warnings do not apply damage or block movement.
+- [ ] Confirm the oxygen capsule button shows the remaining count and hides with zero capsules.
+- [ ] Verify HUD remains stable when inventory is unavailable during initialization.
