@@ -127,14 +127,15 @@ func list_worlds() -> Array:
 			"id": world_id,
 			"name": String(data.get("world_name", world_id)),
 			"seed": int(data.get("world_seed", 0)),
-			"saved_at_unix": int(data.get("saved_at_unix", 0))
+			"saved_at_unix": int(data.get("saved_at_unix", 0)),
+			"playstyle": String(data.get("playstyle", "Explorer"))
 		})
 	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return int(a.get("saved_at_unix", 0)) > int(b.get("saved_at_unix", 0))
 	)
 	return result
 
-func create_world(world_name: String, seed_value: int = 0) -> String:
+func create_world(world_name: String, seed_value: int = 0, playstyle: String = "Explorer") -> String:
 	var clean_name := world_name.strip_edges()
 	if clean_name.is_empty():
 		clean_name = "Untitled World"
@@ -147,6 +148,7 @@ func create_world(world_name: String, seed_value: int = 0) -> String:
 		"world_id": id,
 		"world_name": clean_name,
 		"world_seed": seed_to_use,
+		"playstyle": playstyle if playstyle in ["Creative", "Survival", "Explorer", "Hardcore"] else "Explorer",
 		"player_position": [],
 		"terrain_deltas": [],
 		"inventory": {},
@@ -197,12 +199,13 @@ func delete_world(world_id: String) -> bool:
 			set_active_world(String(remaining[0].get("id", DEFAULT_WORLD_ID)))
 	return true
 
-func save_world_data(world_id: String, world_name: String, world_seed: int, player_position: Vector3, terrain_deltas: Array, inventory: Dictionary, harvested_objects: Array, paint_deltas: Array = [], placed_objects: Array = [], map_markers: Array = [], explored_cells: Array = [], discovered_resources: Array = [], discovered_landmarks: Array = [], weather: String = "clear", day_clock: float = 0.25, storage: Dictionary = {}) -> bool:
+func save_world_data(world_id: String, world_name: String, world_seed: int, player_position: Vector3, terrain_deltas: Array, inventory: Dictionary, harvested_objects: Array, paint_deltas: Array = [], placed_objects: Array = [], map_markers: Array = [], explored_cells: Array = [], discovered_resources: Array = [], discovered_landmarks: Array = [], weather: String = "clear", day_clock: float = 0.25, storage: Dictionary = {}, playstyle: String = "Explorer") -> bool:
 	var payload := {
 		"schema_version": SCHEMA_VERSION,
 		"world_id": _safe_id(world_id),
 		"world_name": world_name,
 		"world_seed": world_seed,
+		"playstyle": playstyle if playstyle in ["Creative", "Survival", "Explorer", "Hardcore"] else "Explorer",
 		"player_position": [player_position.x, player_position.y, player_position.z],
 		"terrain_deltas": terrain_deltas,
 		"inventory": inventory.duplicate(true),
