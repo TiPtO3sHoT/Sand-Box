@@ -9,6 +9,8 @@ const PLANET_RADIUS_UNITS := 637100.0
 const PLANET_MU_UNITS := 3.986004418e11
 const METRES_PER_UNIT := 10.0
 const AIR_SCALE_HEIGHT_METRES := 8500.0
+const SPACE_ALTITUDE_THRESHOLD_UNITS := 10000.0
+const ORBIT_TARGET_ALTITUDE_UNITS := 20000.0
 
 var player: CharacterBody3D
 var world: Node3D
@@ -205,7 +207,7 @@ func engage_orbit_autopilot() -> void:
 	var altitude := _current_altitude()
 	orbit_transfer_requested = true
 	orbit_hold_enabled = false
-	autopilot_target = Vector3(ship_root.global_position.x, _terrain_height(ship_root.global_position.x, ship_root.global_position.z) + maxf(altitude, 1400.0), ship_root.global_position.z)
+	autopilot_target = Vector3(ship_root.global_position.x, _terrain_height(ship_root.global_position.x, ship_root.global_position.z) + maxf(altitude, ORBIT_TARGET_ALTITUDE_UNITS), ship_root.global_position.z)
 	set_control_mode("autopilot")
 	orbit_transfer_requested = true
 	engine_online = true
@@ -243,7 +245,7 @@ func _physics_process(delta: float) -> void:
 	var surface := maxf(_terrain_height(ship_root.global_position.x, ship_root.global_position.z), WATER_LEVEL)
 	var altitude := _current_altitude()
 	var in_water := _terrain_height(ship_root.global_position.x, ship_root.global_position.z) < WATER_LEVEL and altitude < 2.0
-	if altitude > 1000.0:
+	if altitude > SPACE_ALTITUDE_THRESHOLD_UNITS:
 		environment_mode = "space"
 	elif altitude > 2.0:
 		environment_mode = "air"
