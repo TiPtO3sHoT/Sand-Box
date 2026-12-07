@@ -24,6 +24,7 @@ const MAX_DISCOVERED_LANDMARKS := 1000
 const EXPLORE_CELL_SIZE := 16.0
 var last_explored_cell := Vector2i(2147483647, 2147483647)
 var world_environment: WorldEnvironment
+var procedural_sky_material: ProceduralSkyMaterial
 var sun_light: DirectionalLight3D
 var weather_controller: Node3D
 var ambient_wildlife: Node3D
@@ -72,7 +73,8 @@ func _setup_environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
+	procedural_sky_material = ProceduralSkyMaterial.new()
+	var sky_mat := procedural_sky_material
 	sky_mat.sky_top_color = Color(0.16, 0.32, 0.52)
 	sky_mat.sky_horizon_color = Color(0.72, 0.82, 0.88)
 	sky_mat.ground_bottom_color = Color(0.12, 0.15, 0.12)
@@ -103,7 +105,7 @@ func _setup_weather() -> void:
 	weather_controller.name = "WeatherController"
 	weather_controller.set_script(load("res://scripts/weather_controller.gd"))
 	add_child(weather_controller)
-	weather_controller.call("configure", player, world_environment.environment, sun_light, quality_level)
+	weather_controller.call("configure", player, world_environment.environment, sun_light, quality_level, procedural_sky_material)
 	weather_controller.call("set_weather", saved_weather)
 
 func _setup_ambient_wildlife() -> void:
