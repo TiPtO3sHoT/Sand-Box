@@ -36,6 +36,7 @@ var player: CharacterBody3D
 var camera: Camera3D
 var hud: Label
 var info_label: Label
+var hotbar_buttons: Dictionary = {}
 var touch_move := Vector2.ZERO
 var move_origin := Vector2.ZERO
 var look_finger := -1
@@ -315,6 +316,26 @@ func _build_hud() -> void:
 	info_label.add_theme_font_size_override("font_size",14)
 	info_label.add_theme_color_override("font_color",Color.WHITE)
 	layer.add_child(info_label)
+	var hotbar := HBoxContainer.new()
+	hotbar.name = "Hotbar"
+	hotbar.anchor_left = 0.5
+	hotbar.anchor_right = 0.5
+	hotbar.anchor_top = 1.0
+	hotbar.anchor_bottom = 1.0
+	hotbar.offset_left = -222
+	hotbar.offset_right = 222
+	hotbar.offset_top = -66
+	hotbar.offset_bottom = -8
+	hotbar.add_theme_constant_override("separation", 4)
+	layer.add_child(hotbar)
+	for id in [1, 2, 3, 4, 5, 6]:
+		var slot := Button.new()
+		slot.custom_minimum_size = Vector2(70, 54)
+		slot.toggle_mode = true
+		slot.add_theme_font_size_override("font_size", 12)
+		slot.pressed.connect(_select_block.bind(id))
+		hotbar.add_child(slot)
+		hotbar_buttons[id] = slot
 	var jump := _make_button(layer,"JUMP",Vector2(-112,-150),Vector2(96,58))
 	jump.button_down.connect(func(): Input.action_press("jump"))
 	jump.button_up.connect(func(): Input.action_release("jump"))
@@ -399,6 +420,12 @@ func _rebuild_one_chunk(c: Vector2i) -> void:
 	chunks.erase(c)
 	_build_chunk(c)
 
+func _select_block(id: int) -> void:
+	if not BLOCK_NAMES.has(id):
+		return
+	selected_block = id
+	_update_hud()
+
 func _cycle_block() -> void:
 	var ids := [1,2,3,4,5,6]
 	var start := ids.find(selected_block)
@@ -408,7 +435,11 @@ func _cycle_block() -> void:
 func _update_hud() -> void:
 	if not is_instance_valid(hud): return
 	hud.text = "BLOCK SURVIVAL   |   Seed %d" % world_seed
-	info_label.text = "Selected: %s  (%d)   |   Grass %d  Dirt %d  Stone %d" % [BLOCK_NAMES[selected_block],selected_block,int(inventory.get(1,0)),int(inventory.get(2,0)),int(inventory.get(3,0))]
+	info_label.text = "Selected: %s  |  Grass %d  Dirt %d  Stone %d" % [BLOCK_NAMES[selected_block],int(inventory.get(1,0)),int(inventory.get(2,0)),int(inventory.get(3,0))]
+	for id in hotbar_buttons.keys():
+		var slot: Button = hotbar_buttons[id]
+		slot.text = "%s\\n%d" % [BLOCK_NAMES[id], int(inventory.get(id, 0))]
+		slot.button_pressed = int(id) == selected_block
 
 func _mark_save() -> void:
 	save_dirty = true
