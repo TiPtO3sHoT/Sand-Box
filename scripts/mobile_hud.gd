@@ -82,7 +82,7 @@ func _ready() -> void:
 	root.add_child(pressure_label)
 	dive_gear_label = Label.new()
 	dive_gear_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	dive_gear_label.position = Vector2(-170, 160)
+	dive_gear_label.position = Vector2(-170, 180)
 	dive_gear_label.add_theme_font_size_override("font_size", 12)
 	dive_gear_label.add_theme_color_override("font_color", Color(0.68, 0.94, 0.90))
 	dive_gear_label.visible = false
