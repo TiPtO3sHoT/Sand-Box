@@ -431,6 +431,13 @@ func _open_backpack_menu() -> void:
 	inventory_filter.add_item("EQUIPMENT")
 	inventory_filter.add_item("CONSUMABLES")
 	layout.add_child(inventory_filter)
+	var inventory_sort := OptionButton.new()
+	inventory_sort.add_item("SORT: NAME")
+	inventory_sort.add_item("SORT: QUANTITY")
+	inventory_sort.add_item("SORT: CATEGORY")
+	layout.add_child(inventory_sort)
+	var selected_inventory_category := "ALL"
+	var selected_inventory_sort := "NAME"
 	var item_detail_title := Label.new()
 	item_detail_title.text = "SELECT AN ITEM"
 	item_detail_title.add_theme_font_size_override("font_size", 16)
@@ -441,8 +448,12 @@ func _open_backpack_menu() -> void:
 	item_detail_text.custom_minimum_size = Vector2(0, 48)
 	layout.add_child(item_detail_text)
 	inventory_filter.item_selected.connect(func(index: int):
-		var selected_category := ["ALL", "MATERIALS", "TOOLS", "EQUIPMENT", "CONSUMABLES"][index]
-		_refresh_backpack_inventory(inventory_grid, selected_category, item_detail_title, item_detail_text)
+		selected_inventory_category = ["ALL", "MATERIALS", "TOOLS", "EQUIPMENT", "CONSUMABLES"][index]
+		_refresh_backpack_inventory(inventory_grid, selected_inventory_category, item_detail_title, item_detail_text, selected_inventory_sort)
+	)
+	inventory_sort.item_selected.connect(func(index: int):
+		selected_inventory_sort = ["NAME", "QUANTITY", "CATEGORY"][index]
+		_refresh_backpack_inventory(inventory_grid, selected_inventory_category, item_detail_title, item_detail_text, selected_inventory_sort)
 	)
 	var equipment_heading := Label.new()
 	equipment_heading.text = "EQUIPMENT"
@@ -700,7 +711,7 @@ func _get_inventory_item_description(item_id: String) -> String:
 			return "Collected world resource or crafting material. Keep it for recipes and future survival equipment."
 
 
-func _refresh_backpack_inventory(grid: GridContainer, category: String = "ALL", detail_title: Label = null, detail_text: Label = null) -> void:
+func _refresh_backpack_inventory(grid: GridContainer, category: String = "ALL", detail_title: Label = null, detail_text: Label = null, sort_mode: String = "NAME") -> void:
 	for child in grid.get_children():
 		child.queue_free()
 	if not is_instance_valid(survival):
@@ -708,6 +719,18 @@ func _refresh_backpack_inventory(grid: GridContainer, category: String = "ALL", 
 	var items: Dictionary = survival.get("inventory")
 	var item_names := items.keys()
 	item_names.sort()
+	if sort_mode == "QUANTITY":
+		item_names.sort_custom(func(a: Variant, b: Variant) -> bool:
+			var count_a := int(items[a])
+			var count_b := int(items[b])
+			return String(a) < String(b) if count_a == count_b else count_a > count_b
+		)
+	elif sort_mode == "CATEGORY":
+		item_names.sort_custom(func(a: Variant, b: Variant) -> bool:
+			var category_a := _get_inventory_category(String(a))
+			var category_b := _get_inventory_category(String(b))
+			return String(a) < String(b) if category_a == category_b else category_a < category_b
+		)
 	for item in item_names:
 		if category != "ALL" and _get_inventory_category(String(item)) != category:
 			continue
