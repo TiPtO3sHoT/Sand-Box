@@ -298,6 +298,15 @@ func _open_backpack_menu() -> void:
 	)
 	layout.add_child(equipment_row)
 	layout.add_child(diving_suit_button)
+	var swim_fins_button := Button.new()
+	swim_fins_button.text = "EQUIP / REMOVE SWIM FINS"
+	swim_fins_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	swim_fins_button.custom_minimum_size = Vector2(0, 48)
+	swim_fins_button.pressed.connect(func():
+		survival.call("toggle_swim_fins")
+		_refresh_backpack_inventory(inventory_grid)
+	)
+	layout.add_child(swim_fins_button)
 	var recipe_heading := Label.new()
 	recipe_heading.text = "CRAFTING RECIPES"
 	recipe_heading.add_theme_font_size_override("font_size", 18)
@@ -838,8 +847,10 @@ func _process(delta: float) -> void:
 	var input_vector := keys if keys.length() > 0.1 else joystick_value
 	var direction := (player.global_transform.basis.x * input_vector.x + player.global_transform.basis.z * input_vector.y).normalized()
 	if is_underwater:
-		player.velocity.x = move_toward(player.velocity.x, direction.x * 2.8, 3.2 * delta)
-		player.velocity.z = move_toward(player.velocity.z, direction.z * 2.8, 3.2 * delta)
+		var swim_speed := 4.2 if _get_relic_count("swim_fins_equipped") > 0 else 2.8
+		var swim_acceleration := 4.0 if _get_relic_count("swim_fins_equipped") > 0 else 3.2
+		player.velocity.x = move_toward(player.velocity.x, direction.x * swim_speed, swim_acceleration * delta)
+		player.velocity.z = move_toward(player.velocity.z, direction.z * swim_speed, swim_acceleration * delta)
 		player.velocity.y -= 2.4 * delta
 		player.velocity.y = move_toward(player.velocity.y, -0.15, 1.1 * delta)
 		if oxygen_remaining <= 0.0:
