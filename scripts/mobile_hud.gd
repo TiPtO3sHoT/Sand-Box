@@ -11,6 +11,7 @@ var look_touch := -1
 var look_sensitivity := 0.004
 var inventory_label: Label
 var status_label: Label
+var title_label: Label
 
 func _ready() -> void:
 	var root := Control.new()
@@ -29,10 +30,10 @@ func _ready() -> void:
 	style.corner_radius_bottom_right = 75
 	stick.add_theme_stylebox_override("panel", style)
 	root.add_child(stick)
-	var title := Label.new()
-	title.text = "TERRA  •  " + String(main_node.get("world_name")).to_upper()
-	title.position = Vector2(18, 14)
-	root.add_child(title)
+	title_label = Label.new()
+	title_label.text = "TERRA  •  " + String(main_node.get("world_name")).to_upper()
+	title_label.position = Vector2(18, 14)
+	root.add_child(title_label)
 	inventory_label = Label.new()
 	inventory_label.position = Vector2(18, 42)
 	inventory_label.custom_minimum_size = Vector2(230, 108)
@@ -100,6 +101,10 @@ func _ready() -> void:
 	if survival != null:
 		survival.connect("inventory_changed", _on_inventory_changed)
 		_on_inventory_changed(survival.get("inventory"), "Ready. Explore, gather, and shape your world.")
+
+func set_world_title(world_name: String) -> void:
+	if title_label:
+		title_label.text = "TERRA  •  " + world_name.to_upper()
 
 func _on_inventory_changed(items: Dictionary, status: String) -> void:
 	if inventory_label:
