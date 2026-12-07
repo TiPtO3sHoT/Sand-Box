@@ -1573,7 +1573,8 @@ func _open_ship_command_menu() -> void:
 	rename_button.text = "RENAME SHIP"
 	rename_button.pressed.connect(func():
 		var renamed := bool(ship.call("rename_ship", ship_name_input.text))
-		science_readout.text = "Vessel designation saved." if renamed else "Enter a ship name first."
+		if is_instance_valid(status_label):
+			status_label.text = "Vessel designation saved." if renamed else "Enter a ship name first."
 	)
 	customization_row.add_child(rename_button)
 	var paint_picker := ColorPickerButton.new()
