@@ -81,6 +81,7 @@ func _setup_world() -> void:
 	world.set_script(load("res://scripts/world_streamer.gd"))
 	add_child(world)
 	world.call("configure", player, world_seed)
+	survival.call("configure_world", world)
 	player.position = Vector3(0, world.call("get_height_at", 0.0, 0.0) + 2.0, 0)
 
 func _setup_hud() -> void:
