@@ -14,12 +14,31 @@ var status_label: Label
 var title_label: Label
 var world_time_label: Label
 var time_refresh_elapsed := 0.0
+var underwater_overlay: ColorRect
+var underwater_label: Label
+var is_underwater := false
+const WATER_SURFACE_LEVEL := -2.0
 
 func _ready() -> void:
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	underwater_overlay = ColorRect.new()
+	underwater_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	underwater_overlay.color = Color(0.035, 0.22, 0.34, 0.12)
+	underwater_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	underwater_overlay.visible = false
+	root.add_child(underwater_overlay)
+	underwater_label = Label.new()
+	underwater_label.text = "UNDERWATER  •  SWIM UP"
+	underwater_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	underwater_label.position = Vector2(-100, 82)
+	underwater_label.add_theme_color_override("font_color", Color(0.78, 0.94, 1.0))
+	underwater_label.add_theme_font_size_override("font_size", 20)
+	underwater_label.visible = false
+	underwater_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(underwater_label)
 	var stick := Panel.new()
 	stick.custom_minimum_size = Vector2(150, 150)
 	stick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -677,7 +696,11 @@ func _interact() -> void:
 		survival.call("interact")
 
 func _jump() -> void:
-	if player and player.is_on_floor():
+	if not is_instance_valid(player):
+		return
+	if is_underwater:
+		player.velocity.y = 3.0
+	elif player.is_on_floor():
 		player.velocity.y = 5.2
 
 func _toggle_camera() -> void:
@@ -718,21 +741,35 @@ func _process(delta: float) -> void:
 		_update_world_time_label()
 	if not player:
 		return
+	is_underwater = player.global_position.y < WATER_SURFACE_LEVEL + 0.25
+	if is_instance_valid(underwater_overlay):
+		underwater_overlay.visible = is_underwater
+		underwater_label.visible = is_underwater
+		if is_underwater:
+			var depth := maxf(WATER_SURFACE_LEVEL - player.global_position.y, 0.0)
+			underwater_overlay.color = Color(0.035, 0.22, 0.34, lerpf(0.10, 0.27, clampf(depth / 12.0, 0.0, 1.0)))
 	var keys := Vector2(
 		float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
 		float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
 	)
 	var input_vector := keys if keys.length() > 0.1 else joystick_value
 	var direction := (player.global_transform.basis.x * input_vector.x + player.global_transform.basis.z * input_vector.y).normalized()
-	if player.is_on_floor():
-		player.velocity.x = direction.x * 5.0
-		player.velocity.z = direction.z * 5.0
+	if is_underwater:
+		player.velocity.x = move_toward(player.velocity.x, direction.x * 2.8, 3.2 * delta)
+		player.velocity.z = move_toward(player.velocity.z, direction.z * 2.8, 3.2 * delta)
+		player.velocity.y -= 2.4 * delta
+		player.velocity.y = move_toward(player.velocity.y, -0.15, 1.1 * delta)
 	else:
-		player.velocity.x = move_toward(player.velocity.x, direction.x * 5.0, 0.12)
-		player.velocity.z = move_toward(player.velocity.z, direction.z * 5.0, 0.12)
-	if not player.is_on_floor():
-		player.velocity.y -= 9.8 * delta
+		if player.is_on_floor():
+			player.velocity.x = direction.x * 5.0
+			player.velocity.z = direction.z * 5.0
+		else:
+			player.velocity.x = move_toward(player.velocity.x, direction.x * 5.0, 0.12)
+			player.velocity.z = move_toward(player.velocity.z, direction.z * 5.0, 0.12)
+		if not player.is_on_floor():
+			player.velocity.y -= 9.8 * delta
 	player.move_and_slide()
+
 	if look_delta.length() > 0.0:
 		player.rotate_y(-look_delta.x * look_sensitivity)
 		var pivot: Node3D = player.get_node("CameraPivot")
