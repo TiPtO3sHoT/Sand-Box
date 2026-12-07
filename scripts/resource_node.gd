@@ -1,16 +1,18 @@
 extends StaticBody3D
-## A small harvestable deposit. Rare ores are visible now and become mineable
-## when Terra gains a pickaxe in a later milestone.
+## Procedural resource deposit with a stable ID for save persistence.
 
 var resource_type: String = "stone"
 var amount: int = 3
 var required_tool: String = "shovel"
 var depleted := false
+var persistent_id := ""
 
-func configure(kind: String, quantity: int, tool: String, tint: Color, radius: float) -> void:
+func configure(kind: String, quantity: int, tool: String, tint: Color, radius: float, object_id: String = "") -> void:
 	resource_type = kind
 	amount = quantity
 	required_tool = tool
+	persistent_id = object_id
+	set_meta("persistent_id", persistent_id)
 	var mesh_instance := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
 	mesh.radius = radius
