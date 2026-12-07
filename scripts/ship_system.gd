@@ -1,0 +1,563 @@
+extends Node3D
+class_name TerraShipSystem
+
+signal ship_status_changed(message: String)
+
+const WATER_LEVEL := -2.0
+const PLANET_RADIUS_UNITS := 637100.0
+# Game scale: one world unit represents ten metres.
+const PLANET_MU_UNITS := 3.986004418e11
+const METRES_PER_UNIT := 10.0
+const AIR_SCALE_HEIGHT_METRES := 8500.0
+const SPACE_ALTITUDE_THRESHOLD_UNITS := 10000.0
+const ORBIT_TARGET_ALTITUDE_UNITS := 20000.0
+
+var player: CharacterBody3D
+var world: Node3D
+var ship_root: Node3D
+var velocity := Vector3.ZERO
+var manual_forward := 0.0
+var manual_vertical := 0.0
+var manual_yaw := 0.0
+var autopilot_enabled := false
+var autopilot_target := Vector3.ZERO
+var engine_online := true
+var control_mode := "manual"
+var environment_mode := "surface"
+var orbit_transfer_requested := false
+var orbit_insertion_active := false
+var orbit_hold_enabled := false
+var life_support_online := true
+var cabin_oxygen_percent := 100.0
+var fuel_kg := 750000.0
+var dry_mass_kg := 2500000.0
+var thrust_newtons := 50000000.0
+var hull_integrity := 100.0
+var sensor_range_km := 120.0
+var cargo_capacity_tonnes := 250.0
+var upgrade_levels := {"engine": 0, "hull": 0, "sensors": 0, "cargo": 0}
+var ship_config := ConfigFile.new()
+var status_elapsed := 0.0
+var player_was_inside := true
+var previous_ship_position := Vector3.ZERO
+var station_nodes: Dictionary = {}
+var ship_name := "TERRA EXPLORER"
+var hull_color := Color(0.12, 0.19, 0.26)
+var intro_pending := true
+var saved_ship_position := Vector3.ZERO
+var has_saved_ship_position := false
+
+func configure(target_player: CharacterBody3D, terrain_world: Node3D) -> void:
+	player = target_player
+	world = terrain_world
+	_load_ship_config()
+	_build_ship()
+	var ground := maxf(_terrain_height(0.0, 0.0), WATER_LEVEL)
+	ship_root.global_position = saved_ship_position if has_saved_ship_position else Vector3(0.0, ground, 0.0)
+	if has_saved_ship_position:
+		ship_root.rotation.y = float(ship_config.get_value("ship", "rotation_y", 0.0))
+	player.global_position = ship_root.to_global(Vector3(0.0, 1.15, -22.0))
+	previous_ship_position = ship_root.global_position
+	ship_status_changed.emit("Welcome aboard the " + ship_name + ". Command systems online.")
+
+func _build_ship() -> void:
+	ship_root = Node3D.new()
+	ship_root.name = "TerraExplorer"
+	add_child(ship_root)
+	_build_hull()
+	_apply_hull_color()
+	_build_interior()
+	_build_command_stations()
+	_refresh_upgrade_visuals()
+
+func _build_hull() -> void:
+	_add_box(ship_root, "MainKeel", Vector3(25.0, 1.1, 70.0), Vector3(0.0, -0.65, 0.0), Color(0.075, 0.105, 0.15), true)
+	_add_box(ship_root, "PortHullFore", Vector3(1.2, 5.5, 33.0), Vector3(-13.0, 2.1, -18.5), Color(0.12, 0.19, 0.26), true)
+	_add_box(ship_root, "PortHullAft", Vector3(1.2, 5.5, 33.0), Vector3(-13.0, 2.1, 18.5), Color(0.12, 0.19, 0.26), true)
+	# A starboard airlock opening and landing ramp let the player leave the ship.
+	_add_box(ship_root, "StarboardHullFore", Vector3(1.2, 5.5, 33.0), Vector3(13.0, 2.1, -18.5), Color(0.12, 0.19, 0.26), true)
+	_add_box(ship_root, "StarboardHullAft", Vector3(1.2, 5.5, 33.0), Vector3(13.0, 2.1, 18.5), Color(0.12, 0.19, 0.26), true)
+	_add_box(ship_root, "AirlockLanding", Vector3(6.0, 0.35, 5.0), Vector3(16.0, -0.28, 0.0), Color(0.20, 0.28, 0.32), true)
+	_add_box(ship_root, "AirlockFrameFore", Vector3(1.0, 4.2, 0.35), Vector3(13.0, 2.0, -2.55), Color(0.24, 0.42, 0.49), false)
+	_add_box(ship_root, "AirlockFrameAft", Vector3(1.0, 4.2, 0.35), Vector3(13.0, 2.0, 2.55), Color(0.24, 0.42, 0.49), false)
+	_add_box(ship_root, "BowHull", Vector3(26.0, 5.5, 1.2), Vector3(0.0, 2.1, -35.0), Color(0.16, 0.24, 0.32), true)
+	_add_box(ship_root, "SternHull", Vector3(26.0, 5.5, 1.2), Vector3(0.0, 2.1, 35.0), Color(0.10, 0.15, 0.22), true)
+	_add_box(ship_root, "UpperSpine", Vector3(5.0, 1.2, 56.0), Vector3(0.0, 5.0, 0.0), Color(0.12, 0.18, 0.24), false)
+	_add_box(ship_root, "PortEnginePod", Vector3(4.5, 3.0, 10.0), Vector3(-9.0, -0.3, 31.0), Color(0.18, 0.25, 0.31), true)
+	_add_box(ship_root, "StarboardEnginePod", Vector3(4.5, 3.0, 10.0), Vector3(9.0, -0.3, 31.0), Color(0.18, 0.25, 0.31), true)
+	_add_box(ship_root, "BridgeCanopy", Vector3(17.0, 0.45, 9.0), Vector3(0.0, 5.4, -26.0), Color(0.10, 0.30, 0.39, 0.72), false)
+
+func _build_interior() -> void:
+	# The open-roof cutaway keeps the full walkable deck visible on mobile.
+	_add_box(ship_root, "InteriorDeck", Vector3(24.0, 0.18, 68.0), Vector3(0.0, 0.05, 0.0), Color(0.18, 0.22, 0.26), true)
+	# Central longitudinal corridor and room partitions.
+	for z_pos in [-18.0, -7.0, 5.0, 17.0, 28.0]:
+		_add_box(ship_root, "PortRoomDivider", Vector3(9.0, 3.5, 0.35), Vector3(-8.0, 1.8, z_pos), Color(0.20, 0.29, 0.36), true)
+		_add_box(ship_root, "StarboardRoomDivider", Vector3(9.0, 3.5, 0.35), Vector3(8.0, 1.8, z_pos), Color(0.20, 0.29, 0.36), true)
+	# Corridor bulkheads are split around door openings so every compartment is accessible.
+	for segment in [[-20.9, 14.2], [-6.75, 8.9], [5.0, 9.4], [16.75, 8.9], [27.9, 8.2]]:
+		_add_box(ship_root, "PortCorridorBulkhead", Vector3(0.35, 3.5, float(segment[1])), Vector3(-3.2, 1.8, float(segment[0])), Color(0.14, 0.22, 0.29), true)
+		_add_box(ship_root, "StarboardCorridorBulkhead", Vector3(0.35, 3.5, float(segment[1])), Vector3(3.2, 1.8, float(segment[0])), Color(0.14, 0.22, 0.29), true)
+	_add_room_label("COMMAND BRIDGE", Vector3(0.0, 4.2, -25.0))
+	_add_room_label("SCIENCE LAB", Vector3(-8.0, 3.9, -12.0))
+	_add_room_label("ENGINEERING", Vector3(8.0, 3.9, -12.0))
+	_add_room_label("MEDICAL BAY", Vector3(-8.0, 3.9, 0.0))
+	_add_room_label("FABRICATION", Vector3(8.0, 3.9, 0.0))
+	_add_room_label("CREW QUARTERS", Vector3(-8.0, 3.9, 12.0))
+	_add_room_label("CARGO HOLD", Vector3(8.0, 3.9, 12.0))
+	_add_room_label("REACTOR & DRIVE", Vector3(0.0, 3.9, 31.0))
+	_add_box(ship_root, "BridgeConsoleBank", Vector3(13.0, 1.0, 1.4), Vector3(0.0, 1.0, -29.0), Color(0.06, 0.18, 0.24), false)
+	_add_box(ship_root, "ScienceBench", Vector3(5.0, 1.0, 1.2), Vector3(-9.0, 1.0, -13.5), Color(0.08, 0.22, 0.25), false)
+	_add_box(ship_root, "EngineeringConsole", Vector3(5.0, 1.0, 1.2), Vector3(9.0, 1.0, -13.5), Color(0.23, 0.14, 0.08), false)
+	_add_box(ship_root, "MedicalBed", Vector3(2.0, 0.55, 4.0), Vector3(-9.0, 0.45, 1.0), Color(0.55, 0.68, 0.70), false)
+	_add_box(ship_root, "Fabricator", Vector3(3.2, 2.4, 2.2), Vector3(9.0, 1.3, 1.0), Color(0.18, 0.30, 0.34), false)
+	_add_box(ship_root, "CargoCrates", Vector3(6.0, 2.2, 5.0), Vector3(8.5, 1.2, 12.0), Color(0.34, 0.27, 0.16), false)
+	_add_box(ship_root, "ReactorCore", Vector3(5.0, 3.2, 5.0), Vector3(0.0, 1.6, 31.0), Color(0.10, 0.35, 0.43), false)
+
+func _build_command_stations() -> void:
+	_add_station("helm", "HELM / FLIGHT CONTROL", Vector3(-4.0, 1.4, -27.0))
+	_add_station("navigation", "NAVIGATION / AUTOPILOT", Vector3(4.0, 1.4, -27.0))
+	_add_station("science", "SCIENCE / SENSOR ARRAY", Vector3(-9.0, 1.4, -13.0))
+	_add_station("engineering", "ENGINEERING / POWER", Vector3(9.0, 1.4, -13.0))
+	_add_station("fabrication", "FABRICATION / MODS", Vector3(9.0, 1.4, 1.0))
+	_add_station("medical", "MEDICAL / CREW DIAGNOSTICS", Vector3(-9.0, 1.4, 1.0))
+	_add_station("life_support", "LIFE SUPPORT / ENVIRONMENT", Vector3(-9.0, 1.4, 12.0))
+
+func _add_station(station_id: String, station_title: String, station_position: Vector3) -> void:
+	var console := Node3D.new()
+	console.name = "Station_" + station_id
+	console.position = station_position
+	ship_root.add_child(console)
+	_add_box(console, "ConsoleBody", Vector3(2.8, 1.2, 1.2), Vector3.ZERO, Color(0.07, 0.16, 0.22), false)
+	var screen := MeshInstance3D.new()
+	var screen_mesh := BoxMesh.new()
+	screen_mesh.size = Vector3(2.3, 0.8, 0.08)
+	screen.mesh = screen_mesh
+	screen.position = Vector3(0.0, 1.05, -0.28)
+	var screen_mat := StandardMaterial3D.new()
+	screen_mat.albedo_color = Color(0.08, 0.48, 0.58)
+	screen_mat.emission_enabled = true
+	screen_mat.emission = Color(0.04, 0.45, 0.62)
+	screen.material_override = screen_mat
+	console.add_child(screen)
+	var label := Label3D.new()
+	label.text = station_title
+	label.font_size = 32
+	label.modulate = Color(0.58, 0.90, 1.0)
+	label.position = Vector3(0.0, 2.0, 0.0)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	console.add_child(label)
+	station_nodes[station_id] = console
+
+func _add_room_label(text_value: String, at: Vector3) -> void:
+	var label := Label3D.new()
+	label.text = text_value
+	label.font_size = 34
+	label.modulate = Color(0.68, 0.86, 0.94)
+	label.position = at
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	ship_root.add_child(label)
+
+func _add_box(parent: Node3D, node_name: String, dimensions: Vector3, at: Vector3, tint: Color, solid: bool) -> void:
+	var holder: Node3D = StaticBody3D.new() if solid else Node3D.new()
+	holder.name = node_name
+	holder.position = at
+	parent.add_child(holder)
+	var mesh_instance := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	mesh_instance.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	material.metallic = 0.55
+	material.roughness = 0.42
+	mesh_instance.material_override = material
+	holder.add_child(mesh_instance)
+	if solid:
+		var collision := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = dimensions
+		collision.shape = shape
+		holder.add_child(collision)
+
+func set_manual_input(axis: String, value: float) -> void:
+	match axis:
+		"forward":
+			manual_forward = clampf(value, -1.0, 1.0)
+		"vertical":
+			manual_vertical = clampf(value, -1.0, 1.0)
+		"yaw":
+			manual_yaw = clampf(value, -1.0, 1.0)
+	if control_mode != "manual":
+		set_control_mode("manual")
+
+func set_control_mode(next_mode: String) -> void:
+	if next_mode not in ["manual", "autopilot"]:
+		return
+	control_mode = next_mode
+	autopilot_enabled = next_mode == "autopilot"
+	if next_mode == "manual":
+		orbit_hold_enabled = false
+		orbit_transfer_requested = false
+		orbit_insertion_active = false
+	ship_status_changed.emit("Flight control: " + control_mode.to_upper())
+
+func engage_autopilot(target: Vector3) -> void:
+	autopilot_target = target
+	set_control_mode("autopilot")
+	engine_online = true
+	ship_status_changed.emit("Autopilot course locked.")
+
+func engage_orbit_autopilot() -> void:
+	var altitude := _current_altitude()
+	orbit_transfer_requested = true
+	orbit_insertion_active = false
+	orbit_hold_enabled = false
+	autopilot_target = Vector3(ship_root.global_position.x, _terrain_height(ship_root.global_position.x, ship_root.global_position.z) + maxf(altitude, ORBIT_TARGET_ALTITUDE_UNITS), ship_root.global_position.z)
+	set_control_mode("autopilot")
+	orbit_transfer_requested = true
+	engine_online = true
+	ship_status_changed.emit("Autopilot: ascending to high-altitude survey orbit.")
+
+func cancel_autopilot() -> void:
+	autopilot_enabled = false
+	orbit_transfer_requested = false
+	orbit_insertion_active = false
+	orbit_hold_enabled = false
+	control_mode = "manual"
+	manual_forward = 0.0
+	manual_vertical = 0.0
+	manual_yaw = 0.0
+	ship_status_changed.emit("Autopilot disengaged. Manual helm active.")
+
+func toggle_life_support() -> void:
+	life_support_online = not life_support_online
+	ship_status_changed.emit("Life support " + ("ONLINE" if life_support_online else "OFFLINE"))
+
+func medical_diagnostics() -> String:
+	return "MEDICAL BAY DIAGNOSTICS\\nCabin oxygen: %.1f%%\\nLife support: %s\\nHull pressure boundary: %s\\nCrew systems: nominal simulation status." % [cabin_oxygen_percent, "ONLINE" if life_support_online else "OFFLINE", "SEALED" if hull_integrity > 0.0 else "BREACHED"]
+
+func toggle_engine() -> void:
+	engine_online = not engine_online
+	if not engine_online:
+		cancel_autopilot()
+	ship_status_changed.emit("Main drive " + ("ONLINE" if engine_online else "OFFLINE"))
+
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(ship_root):
+		return
+	var old_position := ship_root.global_position
+	var player_local_before := ship_root.to_local(player.global_position) if is_instance_valid(player) else Vector3.ZERO
+	var player_inside_before := is_instance_valid(player) and absf(player_local_before.x) < 12.0 and player_local_before.z > -34.0 and player_local_before.z < 34.0 and player_local_before.y > -0.5 and player_local_before.y < 5.0
+	var surface := maxf(_terrain_height(ship_root.global_position.x, ship_root.global_position.z), WATER_LEVEL)
+	var altitude := _current_altitude()
+	var in_water := _terrain_height(ship_root.global_position.x, ship_root.global_position.z) < WATER_LEVEL and altitude < 2.0
+	if altitude > SPACE_ALTITUDE_THRESHOLD_UNITS:
+		environment_mode = "space"
+	elif altitude > 2.0:
+		environment_mode = "air"
+	elif in_water:
+		environment_mode = "water"
+	else:
+		environment_mode = "surface"
+	var total_mass := maxf(dry_mass_kg + fuel_kg, 1.0)
+	var acceleration_m_s2 := thrust_newtons / total_mass
+	var game_acceleration := acceleration_m_s2 / METRES_PER_UNIT
+	if not engine_online:
+		# Engine shutdown removes thrust, not inertia or gravity.
+		if environment_mode == "space":
+			var coast_radial := ship_root.global_position - Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0)
+			var coast_radius := maxf(coast_radial.length(), 1.0)
+			velocity += -coast_radial.normalized() * (PLANET_MU_UNITS / pow(coast_radius, 2.0)) * delta
+		elif environment_mode == "air":
+			var coast_gravity := PLANET_MU_UNITS / pow(PLANET_RADIUS_UNITS + maxf(altitude, 0.0), 2.0)
+			velocity.y -= coast_gravity * delta
+			var coast_density := exp(-altitude * METRES_PER_UNIT / AIR_SCALE_HEIGHT_METRES)
+			velocity *= 1.0 - clampf(0.035 * coast_density * delta, 0.0, 0.2)
+		elif environment_mode == "surface":
+			velocity.x = move_toward(velocity.x, 0.0, 0.45 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 0.45 * delta)
+		elif environment_mode == "water":
+			velocity.x = move_toward(velocity.x, 0.0, 0.12 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 0.12 * delta)
+	else:
+		var forward := -ship_root.global_transform.basis.z
+		var right := ship_root.global_transform.basis.x
+		var desired_direction := Vector3.ZERO
+		var desired_vertical := 0.0
+		if autopilot_enabled:
+			var to_target := autopilot_target - ship_root.global_position
+			var flat_target := Vector3(to_target.x, 0.0, to_target.z)
+			desired_direction = flat_target.normalized()
+			desired_vertical = signf(to_target.y) if absf(to_target.y) > 3.0 else 0.0
+			if to_target.length() < 4.0:
+				if orbit_transfer_requested:
+					orbit_insertion_active = true
+					orbit_transfer_requested = false
+					autopilot_enabled = false
+					control_mode = "autopilot"
+					ship_status_changed.emit("Orbit insertion burn started. Autopilot is matching circular orbital velocity.")
+				else:
+					autopilot_enabled = false
+					control_mode = "manual"
+					velocity = velocity.move_toward(Vector3.ZERO, 2.0 * delta)
+					ship_status_changed.emit("Autopilot destination reached.")
+		else:
+			desired_direction = forward * manual_forward
+			desired_vertical = manual_vertical
+			ship_root.rotate_y(manual_yaw * 0.42 * delta)
+		var horizontal_accel := game_acceleration
+		if environment_mode == "surface":
+			horizontal_accel *= 0.45
+		elif environment_mode == "water":
+			horizontal_accel *= 0.22
+		var max_speed := 22.0 if environment_mode == "surface" else (14.0 if environment_mode == "water" else (180.0 if environment_mode == "air" else 820.0))
+		var desired_horizontal := desired_direction * max_speed
+		velocity.x = move_toward(velocity.x, desired_horizontal.x, horizontal_accel * delta)
+		velocity.z = move_toward(velocity.z, desired_horizontal.z, horizontal_accel * delta)
+		if environment_mode == "surface":
+			if desired_vertical > 0.0:
+				velocity.y = move_toward(velocity.y, 0.0, 0.6 * delta)
+				velocity.y += game_acceleration * delta
+			else:
+				velocity.y = 0.0
+		elif environment_mode == "water":
+			velocity.y = move_toward(velocity.y, desired_vertical * 2.0, 1.2 * delta)
+		else:
+			if environment_mode == "space":
+				var radial_vector := ship_root.global_position - Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0)
+				var radial_distance := maxf(radial_vector.length(), 1.0)
+				var gravity_vector := -radial_vector.normalized() * (PLANET_MU_UNITS / pow(radial_distance, 2.0))
+				velocity += (gravity_vector + Vector3.UP * desired_vertical * game_acceleration) * delta
+			else:
+				var gravity := PLANET_MU_UNITS / pow(PLANET_RADIUS_UNITS + maxf(altitude, 0.0), 2.0)
+				velocity.y += (desired_vertical * game_acceleration - gravity) * delta
+			if environment_mode == "air":
+				var density_ratio := exp(-altitude * METRES_PER_UNIT / AIR_SCALE_HEIGHT_METRES)
+				velocity *= 1.0 - clampf(0.035 * density_ratio * delta, 0.0, 0.2)
+		if autopilot_enabled and absf(autopilot_target.y - ship_root.global_position.y) < 3.0:
+			velocity.y = move_toward(velocity.y, 0.0, game_acceleration * delta)
+	if orbit_insertion_active and engine_online:
+		var orbit_radial := ship_root.global_position - Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0)
+		var orbit_radius := maxf(orbit_radial.length(), 1.0)
+		var radial_direction := orbit_radial.normalized()
+		var tangent_direction := Vector3.FORWARD.cross(radial_direction).normalized()
+		var desired_orbital_speed := sqrt(PLANET_MU_UNITS / orbit_radius)
+		var radial_speed := velocity.dot(radial_direction)
+		var tangential_speed := velocity.dot(tangent_direction)
+		var velocity_correction := tangent_direction * (desired_orbital_speed - tangential_speed) - radial_direction * radial_speed
+		var remaining_delta_v := velocity_correction.length()
+		if remaining_delta_v > 0.0:
+			velocity += velocity_correction.normalized() * minf(remaining_delta_v, game_acceleration * delta)
+		if remaining_delta_v < 2.0:
+			orbit_insertion_active = false
+			orbit_hold_enabled = true
+			control_mode = "autopilot"
+			ship_status_changed.emit("Stable circular orbit achieved. Main engines can now coast; gravity maintains the trajectory.")
+	if engine_online and fuel_kg > 0.0 and (absf(manual_forward) > 0.01 or absf(manual_vertical) > 0.01 or autopilot_enabled or orbit_insertion_active):
+		fuel_kg = maxf(fuel_kg - total_mass * acceleration_m_s2 * delta / 2800000.0, 0.0)
+	elif engine_online and fuel_kg <= 0.0:
+		engine_online = false
+		ship_status_changed.emit("Propellant depleted. Main drive shutdown.")
+	ship_root.global_position += velocity * delta
+	if environment_mode == "surface" and not autopilot_enabled and manual_vertical <= 0.0:
+		var floor_y := maxf(_terrain_height(ship_root.global_position.x, ship_root.global_position.z), WATER_LEVEL)
+		ship_root.global_position.y = move_toward(ship_root.global_position.y, floor_y, 5.0 * delta)
+		velocity.y = 0.0
+	elif environment_mode == "water" and not autopilot_enabled and absf(manual_vertical) < 0.01:
+		ship_root.global_position.y = move_toward(ship_root.global_position.y, WATER_LEVEL, 2.2 * delta)
+		if absf(ship_root.global_position.y - WATER_LEVEL) < 0.05:
+			velocity.y = 0.0
+	if player_inside_before and is_instance_valid(player):
+		player.global_position = ship_root.to_global(player_local_before)
+	if life_support_online:
+		cabin_oxygen_percent = minf(cabin_oxygen_percent + 0.08 * delta, 100.0)
+	else:
+		cabin_oxygen_percent = maxf(cabin_oxygen_percent - 0.018 * delta, 0.0)
+	status_elapsed += delta
+
+func _carry_player(old_position: Vector3, new_position: Vector3) -> void:
+	if not is_instance_valid(player):
+		return
+	var local_player := ship_root.to_local(player.global_position)
+	var inside := absf(local_player.x) < 12.0 and local_player.z > -34.0 and local_player.z < 34.0 and local_player.y > -0.5 and local_player.y < 5.0
+	if inside:
+		player.global_position += new_position - old_position
+	player_was_inside = inside
+
+func _current_altitude() -> float:
+	if orbit_hold_enabled:
+		var radial := ship_root.global_position - Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0)
+		return maxf(radial.length() - PLANET_RADIUS_UNITS, 0.0)
+	var local_surface := maxf(_terrain_height(ship_root.global_position.x, ship_root.global_position.z), WATER_LEVEL)
+	return maxf(ship_root.global_position.y - local_surface, 0.0)
+
+func _terrain_height(x: float, z: float) -> float:
+	if is_instance_valid(world) and world.has_method("get_height_at"):
+		return float(world.call("get_height_at", x, z))
+	return 0.0
+
+func get_status_report() -> String:
+	var altitude := _current_altitude()
+	var mass := dry_mass_kg + fuel_kg
+	var acceleration := thrust_newtons / maxf(mass, 1.0)
+	var gravity := PLANET_MU_UNITS / pow(PLANET_RADIUS_UNITS + altitude, 2.0)
+	var orbital_speed := sqrt(PLANET_MU_UNITS / (PLANET_RADIUS_UNITS + altitude))
+	var density := 1.225 * exp(-(altitude * METRES_PER_UNIT) / AIR_SCALE_HEIGHT_METRES)
+	return "SHIP: %s\nMODE: %s  •  CONTROL: %s\nALTITUDE: %.1f m\nVELOCITY: %.1f m/s\nMASS: %.0f kg  •  FUEL: %.0f kg\nTHRUST: %.2f MN  •  a = F/m = %.2f m/s²\nLOCAL g: %.3f m/s²\nORBITAL SPEED ESTIMATE: %.0f m/s\nAIR DENSITY ESTIMATE: %.3f kg/m³\nHULL: %.0f%%  •  ENGINE: %s  •  LIFE SUPPORT: %s  •  ORBIT STATE: %s" % [ship_name, environment_mode.to_upper(), control_mode.to_upper(), altitude * METRES_PER_UNIT, velocity.length() * METRES_PER_UNIT, mass, fuel_kg, thrust_newtons / 1000000.0, acceleration, gravity * METRES_PER_UNIT, orbital_speed * METRES_PER_UNIT, density, hull_integrity, "ONLINE" if engine_online else "OFFLINE", "ONLINE" if life_support_online else "OFFLINE", ("HOLD" if orbit_hold_enabled else ("INSERTION BURN" if orbit_insertion_active else "OFF"))]
+
+func scan_environment() -> String:
+	var altitude := _current_altitude() * METRES_PER_UNIT
+	var density := 1.225 * exp(-altitude / AIR_SCALE_HEIGHT_METRES)
+	var pressure := 101325.0 * density / 1.225
+	var depth := maxf(WATER_LEVEL - ship_root.global_position.y, 0.0) * METRES_PER_UNIT
+	var water_pressure := 101325.0 + 1025.0 * 9.81 * depth
+	return "SENSOR ARRAY\nAtmospheric density: %.4f kg/m³\nEstimated air pressure: %.0f Pa\nWater pressure at local depth: %.0f Pa\nSensor radius: %.0f km\nEnvironment: %s\nReadings are simplified local simulation estimates." % [density, pressure, water_pressure, sensor_range_km, environment_mode.to_upper()]
+
+func upgrade_system(system_id: String) -> String:
+	var costs := {"engine": 120, "hull": 90, "sensors": 75, "cargo": 80}
+	if not costs.has(system_id):
+		return "Unknown ship system."
+	if fuel_kg < 0.0:
+		return "Upgrade unavailable."
+	var inventory: Dictionary = {}
+	if is_instance_valid(player):
+		var survival := player.get_node_or_null("SurvivalController")
+		if is_instance_valid(survival):
+			inventory = survival.get("inventory")
+	var metal := int(inventory.get("iron_ore", 0)) + int(inventory.get("stone", 0))
+	if metal < int(costs[system_id]):
+		return "Upgrade requires %d metal units (iron ore + stone)." % int(costs[system_id])
+	var remaining := int(costs[system_id])
+	var iron_used := mini(remaining, int(inventory.get("iron_ore", 0)))
+	inventory["iron_ore"] = int(inventory.get("iron_ore", 0)) - iron_used
+	remaining -= iron_used
+	inventory["stone"] = int(inventory.get("stone", 0)) - remaining
+	upgrade_levels[system_id] = int(upgrade_levels.get(system_id, 0)) + 1
+	_refresh_upgrade_visuals()
+	match system_id:
+		"engine":
+			thrust_newtons *= 1.18
+		"hull":
+			hull_integrity = minf(hull_integrity + 20.0, 200.0)
+		"sensors":
+			sensor_range_km *= 1.35
+		"cargo":
+			cargo_capacity_tonnes += 50.0
+	_save_ship_config()
+	if is_instance_valid(player):
+		var survival := player.get_node_or_null("SurvivalController")
+		if is_instance_valid(survival):
+			survival.emit_signal("inventory_changed", inventory, "Ship " + system_id + " upgrade installed.")
+	return system_id.to_upper() + " upgrade installed. Level %d." % int(upgrade_levels[system_id])
+
+
+
+func set_hull_color(next_color: Color) -> void:
+	hull_color = next_color
+	_apply_hull_color()
+	_save_ship_config()
+	ship_status_changed.emit("Hull finish updated.")
+
+func _apply_hull_color() -> void:
+	if not is_instance_valid(ship_root):
+		return
+	for node_name in ["MainKeel", "PortHullFore", "PortHullAft", "StarboardHullFore", "StarboardHullAft", "BowHull", "SternHull"]:
+		var mesh_instance := ship_root.get_node_or_null(node_name + "/MeshInstance3D") as MeshInstance3D
+		if not is_instance_valid(mesh_instance):
+			continue
+		var material := mesh_instance.material_override as StandardMaterial3D
+		if is_instance_valid(material):
+			material.albedo_color = hull_color
+
+func _refresh_upgrade_visuals() -> void:
+	var previous := ship_root.get_node_or_null("InstalledShipModules")
+	if is_instance_valid(previous):
+		previous.queue_free()
+	var modules := Node3D.new()
+	modules.name = "InstalledShipModules"
+	ship_root.add_child(modules)
+	var engine_level := int(upgrade_levels.get("engine", 0))
+	for index in range(engine_level):
+		var offset := float(index) * 1.6
+		_add_box(modules, "PortAuxiliaryThruster_%d" % index, Vector3(2.0, 2.2, 3.2), Vector3(-9.0, -0.5, 36.0 + offset), Color(0.12, 0.36, 0.48), false)
+		_add_box(modules, "StarboardAuxiliaryThruster_%d" % index, Vector3(2.0, 2.2, 3.2), Vector3(9.0, -0.5, 36.0 + offset), Color(0.12, 0.36, 0.48), false)
+	var hull_level := int(upgrade_levels.get("hull", 0))
+	for index in range(hull_level):
+		var z_pos := -23.0 + float(index % 6) * 9.0
+		var side := -13.7 if index % 2 == 0 else 13.7
+		_add_box(modules, "ArmorModule_%d" % index, Vector3(0.45, 2.8, 6.0), Vector3(side, 2.0, z_pos), Color(0.28, 0.39, 0.48), false)
+	var sensor_level := int(upgrade_levels.get("sensors", 0))
+	if sensor_level > 0:
+		_add_box(modules, "SensorMast", Vector3(0.45, 3.2 + float(sensor_level), 0.45), Vector3(0.0, 7.0, -20.0), Color(0.24, 0.48, 0.58), false)
+		_add_box(modules, "SensorDish", Vector3(2.8 + float(sensor_level), 0.25, 2.8 + float(sensor_level)), Vector3(0.0, 9.0 + float(sensor_level), -20.0), Color(0.42, 0.66, 0.72), false)
+	var cargo_level := int(upgrade_levels.get("cargo", 0))
+	for index in range(cargo_level):
+		var side := -9.5 if index % 2 == 0 else 9.5
+		var row := float(index / 2)
+		_add_box(modules, "CargoPod_%d" % index, Vector3(3.8, 2.8, 4.5), Vector3(side, 1.8, 19.0 + row * 5.5), Color(0.38, 0.31, 0.20), false)
+
+func rename_ship(next_name: String) -> bool:
+	var clean_name := next_name.strip_edges()
+	if clean_name.is_empty():
+		return false
+	ship_name = clean_name.substr(0, 32)
+	_save_ship_config()
+	ship_status_changed.emit("Vessel designation updated: " + ship_name)
+	return true
+
+func _load_ship_config() -> void:
+	if ship_config.load("user://terra_ship.cfg") != OK:
+		return
+	ship_name = String(ship_config.get_value("ship", "name", ship_name))
+	hull_color = ship_config.get_value("ship", "hull_color", hull_color)
+	intro_pending = bool(ship_config.get_value("ship", "intro_pending", intro_pending))
+	fuel_kg = float(ship_config.get_value("ship", "fuel_kg", fuel_kg))
+	thrust_newtons = float(ship_config.get_value("ship", "thrust_newtons", thrust_newtons))
+	hull_integrity = float(ship_config.get_value("ship", "hull_integrity", hull_integrity))
+	sensor_range_km = float(ship_config.get_value("ship", "sensor_range_km", sensor_range_km))
+	cargo_capacity_tonnes = float(ship_config.get_value("ship", "cargo_capacity_tonnes", cargo_capacity_tonnes))
+	upgrade_levels = ship_config.get_value("ship", "upgrade_levels", upgrade_levels)
+	life_support_online = bool(ship_config.get_value("ship", "life_support_online", life_support_online))
+	cabin_oxygen_percent = float(ship_config.get_value("ship", "cabin_oxygen_percent", cabin_oxygen_percent))
+	engine_online = bool(ship_config.get_value("ship", "engine_online", engine_online))
+	orbit_hold_enabled = bool(ship_config.get_value("ship", "orbit_hold_enabled", orbit_hold_enabled))
+	orbit_insertion_active = bool(ship_config.get_value("ship", "orbit_insertion_active", orbit_insertion_active))
+	var saved_velocity: Variant = ship_config.get_value("ship", "velocity", [])
+	if saved_velocity is Array and saved_velocity.size() == 3:
+		velocity = Vector3(float(saved_velocity[0]), float(saved_velocity[1]), float(saved_velocity[2]))
+	var saved_position: Variant = ship_config.get_value("ship", "position", [])
+	if saved_position is Array and saved_position.size() == 3:
+		saved_ship_position = Vector3(float(saved_position[0]), float(saved_position[1]), float(saved_position[2]))
+		has_saved_ship_position = true
+
+func _save_ship_config() -> void:
+	ship_config.set_value("ship", "name", ship_name)
+	ship_config.set_value("ship", "hull_color", hull_color)
+	ship_config.set_value("ship", "intro_pending", intro_pending)
+	ship_config.set_value("ship", "fuel_kg", fuel_kg)
+	ship_config.set_value("ship", "thrust_newtons", thrust_newtons)
+	ship_config.set_value("ship", "hull_integrity", hull_integrity)
+	ship_config.set_value("ship", "sensor_range_km", sensor_range_km)
+	ship_config.set_value("ship", "cargo_capacity_tonnes", cargo_capacity_tonnes)
+	ship_config.set_value("ship", "upgrade_levels", upgrade_levels)
+	ship_config.set_value("ship", "life_support_online", life_support_online)
+	ship_config.set_value("ship", "cabin_oxygen_percent", cabin_oxygen_percent)
+	ship_config.set_value("ship", "engine_online", engine_online)
+	ship_config.set_value("ship", "orbit_hold_enabled", orbit_hold_enabled)
+	ship_config.set_value("ship", "orbit_insertion_active", orbit_insertion_active)
+	ship_config.set_value("ship", "velocity", [velocity.x, velocity.y, velocity.z])
+	if is_instance_valid(ship_root):
+		ship_config.set_value("ship", "position", [ship_root.global_position.x, ship_root.global_position.y, ship_root.global_position.z])
+		ship_config.set_value("ship", "rotation_y", ship_root.rotation.y)
+	ship_config.save("user://terra_ship.cfg")
+
+func complete_intro_spawn() -> void:
+	intro_pending = false
+	_save_ship_config()
+
+func save_ship() -> void:
+	_save_ship_config()
+
+func get_ship_position() -> Vector3:
+	return ship_root.global_position if is_instance_valid(ship_root) else Vector3.ZERO

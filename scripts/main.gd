@@ -2,6 +2,12 @@ extends Node3D
 
 var player: CharacterBody3D
 var world: Node3D
+var ship_system: Node3D
+var ship_external_camera: Camera3D
+var ship_camera_active := false
+var ship_camera_yaw := 0.0
+var ship_camera_pitch := 0.28
+var ship_camera_distance := 112.0
 var world_seed: int
 var world_id := "default"
 var world_name := "My First World"
@@ -66,6 +72,7 @@ func _ready() -> void:
 	_setup_impact_feedback()
 	_setup_player()
 	_setup_world()
+	_setup_ship()
 	_setup_lighting()
 	_setup_weather()
 	_setup_ambient_wildlife()
@@ -95,6 +102,21 @@ func _setup_environment() -> void:
 	env.ambient_light_energy = 0.65
 	world_environment.environment = env
 	add_child(world_environment)
+
+
+func _setup_ship() -> void:
+	ship_system = Node3D.new()
+	ship_system.name = "ShipSystem"
+	ship_system.set_script(load("res://scripts/ship_system.gd"))
+	add_child(ship_system)
+	ship_system.call("configure", player, world)
+	ship_external_camera = Camera3D.new()
+	ship_external_camera.name = "ShipExternalCamera"
+	ship_external_camera.fov = 58.0
+	ship_external_camera.near = 0.2
+	ship_external_camera.far = 200000.0
+	ship_external_camera.current = false
+	add_child(ship_external_camera)
 
 func _setup_lighting() -> void:
 	sun_light = DirectionalLight3D.new()
@@ -211,6 +233,10 @@ func _setup_world() -> void:
 	player.position = Vector3(0, world.call("get_height_at", 0.0, 0.0) + 2.0, 0)
 
 func _restore_player_state() -> void:
+	# Existing worlds are migrated into the ship once, then preserve the player's later location.
+	if is_instance_valid(ship_system) and bool(ship_system.get("intro_pending")):
+		ship_system.call("complete_intro_spawn")
+		return
 	var saved_position: Variant = loaded_world_data.get("player_position", [])
 	if saved_position is Array and saved_position.size() == 3:
 		player.position = Vector3(float(saved_position[0]), float(saved_position[1]), float(saved_position[2]))
@@ -257,6 +283,8 @@ func set_graphics_quality(preset: String) -> bool:
 func save_world() -> bool:
 	if not is_instance_valid(save_manager) or not is_instance_valid(player) or not is_instance_valid(world) or not is_instance_valid(survival):
 		return false
+	if is_instance_valid(ship_system):
+		ship_system.call("save_ship")
 	var saved := bool(save_manager.call(
 		"save_world_data",
 		world_id,
@@ -522,17 +550,45 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toggle_camera()
 		elif event.keycode == KEY_F5:
 			save_world()
+	elif ship_camera_active and event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		ship_camera_yaw -= event.relative.x * 0.006
+		ship_camera_pitch = clampf(ship_camera_pitch + event.relative.y * 0.004, -0.05, 1.05)
+	elif ship_camera_active and event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			ship_camera_distance = maxf(78.0, ship_camera_distance - 8.0)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			ship_camera_distance = minf(260.0, ship_camera_distance + 8.0)
+	elif ship_camera_active and event is InputEventScreenDrag:
+		ship_camera_yaw -= event.relative.x * 0.004
+		ship_camera_pitch = clampf(ship_camera_pitch + event.relative.y * 0.003, -0.05, 1.05)
 
 func _toggle_camera() -> void:
-	var camera: Camera3D = player.get_node("CameraPivot/Camera3D")
-	if camera.position.z > 0.0:
-		camera.position = Vector3.ZERO
-		camera.rotation_degrees = Vector3.ZERO
+	ship_camera_active = not ship_camera_active
+	var player_camera := player.get_node_or_null("CameraPivot/Camera3D") as Camera3D
+	if ship_camera_active:
+		if is_instance_valid(player_camera):
+			player_camera.current = false
+		if is_instance_valid(ship_external_camera):
+			ship_external_camera.current = true
+			_update_ship_external_camera()
 	else:
-		camera.position = Vector3(0, 0.15, 4.2)
-		camera.rotation_degrees.x = -8.0
+		if is_instance_valid(ship_external_camera):
+			ship_external_camera.current = false
+		if is_instance_valid(player_camera):
+			player_camera.current = true
+
+func _update_ship_external_camera() -> void:
+	if not ship_camera_active or not is_instance_valid(ship_external_camera) or not is_instance_valid(ship_system):
+		return
+	var ship_position: Vector3 = ship_system.call("get_ship_position")
+	var target := ship_position + Vector3(0.0, 2.0, 0.0)
+	var horizontal := cos(ship_camera_pitch) * ship_camera_distance
+	var offset := Vector3(sin(ship_camera_yaw) * horizontal, sin(ship_camera_pitch) * ship_camera_distance, cos(ship_camera_yaw) * horizontal)
+	ship_external_camera.global_position = target + offset
+	ship_external_camera.look_at(target, Vector3.UP)
 
 func _process(delta: float) -> void:
+	_update_ship_external_camera()
 	_update_exploration_memory()
 	_update_resource_discoveries()
 	_update_landmark_discoveries()
