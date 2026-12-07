@@ -221,6 +221,10 @@ func _setup_world() -> void:
 	player.position = Vector3(0, world.call("get_height_at", 0.0, 0.0) + 2.0, 0)
 
 func _restore_player_state() -> void:
+	# Existing worlds are migrated into the ship once, then preserve the player's later location.
+	if is_instance_valid(ship_system) and bool(ship_system.get("intro_pending")):
+		ship_system.call("complete_intro_spawn")
+		return
 	var saved_position: Variant = loaded_world_data.get("player_position", [])
 	if saved_position is Array and saved_position.size() == 3:
 		player.position = Vector3(float(saved_position[0]), float(saved_position[1]), float(saved_position[2]))
