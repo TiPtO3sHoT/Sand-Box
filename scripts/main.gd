@@ -25,6 +25,7 @@ const EXPLORE_CELL_SIZE := 16.0
 var last_explored_cell := Vector2i(2147483647, 2147483647)
 var world_environment: WorldEnvironment
 var sun_light: DirectionalLight3D
+var weather_controller: Node3D
 var day_clock := 0.25
 const DAY_LENGTH_SECONDS := 720.0
 var quality_level := "medium"
@@ -50,6 +51,7 @@ func _ready() -> void:
 	_setup_player()
 	_setup_world()
 	_setup_lighting()
+	_setup_weather()
 	_setup_hud()
 	_restore_player_state()
 	print("Terra world: ", world_name, " (", world_seed, ")")
@@ -84,6 +86,13 @@ func _setup_impact_feedback() -> void:
 	impact_feedback.name = "ImpactFeedback"
 	impact_feedback.set_script(load("res://scripts/impact_feedback.gd"))
 	add_child(impact_feedback)
+
+func _setup_weather() -> void:
+	weather_controller = Node3D.new()
+	weather_controller.name = "WeatherController"
+	weather_controller.set_script(load("res://scripts/weather_controller.gd"))
+	add_child(weather_controller)
+	weather_controller.call("configure", player, world_environment.environment, sun_light, quality_level)
 
 func _setup_player() -> void:
 	player = CharacterBody3D.new()
@@ -436,3 +445,5 @@ func _process(delta: float) -> void:
 	if is_instance_valid(world_environment) and world_environment.environment:
 		world_environment.environment.ambient_light_energy = 0.12 + daylight * 0.58
 		world_environment.environment.ambient_light_color = Color(0.30, 0.34, 0.48).lerp(Color(0.88, 0.91, 1.0), daylight)
+	if is_instance_valid(weather_controller):
+		weather_controller.call("apply_weather_lighting", daylight)
