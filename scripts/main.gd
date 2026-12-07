@@ -151,7 +151,10 @@ func switch_world(selected_id: String) -> bool:
 	return _reload_game()
 
 func rename_world(selected_id: String, new_name: String) -> bool:
-	return bool(save_manager.call("rename_world", selected_id, new_name))
+	var renamed := bool(save_manager.call("rename_world", selected_id, new_name))
+	if renamed and selected_id == world_id:
+		world_name = new_name.strip_edges()
+	return renamed
 
 func delete_world(selected_id: String) -> bool:
 	if get_world_library().size() <= 1:
