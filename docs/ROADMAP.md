@@ -45,6 +45,7 @@
 - [x] Place one persistent, harvestable ancient-artifact chest at each seeded submerged ruin and show it through nearby resource discovery.
 - [x] Add three distinct collectible underwater relic types and a saved collection tracker in the Discovery Journal.
 - [x] Give collected relics passive survival effects: extra oxygen capacity, faster surface recovery, and stronger emergency ascent.
+- [x] Add a craftable and equippable reinforced diving suit for an additional 10 seconds of oxygen capacity.
 - [x] Seeded landmark variety: Ancient Standing Stones, Abandoned Campsites, and Mineral Outcrops, with proximity discovery and persistent map markers.
 - [x] Selectable clear, overcast, and rain weather with mobile-scaled rain particles, fog, and weather-aware lighting.
 - [x] Persist weather independently in each world save, with older worlds defaulting safely to clear skies.
@@ -120,3 +121,12 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Collect all three relic types; verify the full-set bonus adds another 10 seconds of maximum oxygen.
 - [ ] Save/reload and confirm relic counts and derived bonuses are restored without a separate save field.
 - [ ] Confirm no-relic underwater behavior remains unchanged and inspect the oxygen label on mobile.
+
+
+## Reinforced diving suit validation
+- [ ] Gather 4 sea glass, 3 copper ore, and 1 pearl; craft one reinforced diving suit.
+- [ ] Equip the suit and verify maximum oxygen increases by 10 seconds.
+- [ ] Unequip the suit and verify maximum oxygen returns to the previous value.
+- [ ] Save/reload with the suit in inventory and equipped; verify both counts persist.
+- [ ] Confirm crafting fails cleanly when any ingredient is insufficient and does not consume partial costs.
+- [ ] Verify relic bonuses continue to stack with the suit bonus.
