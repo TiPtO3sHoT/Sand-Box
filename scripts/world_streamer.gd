@@ -677,9 +677,32 @@ func _rebuild_chunk_terrain(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var surface := MeshInstance3D.new()
 	surface.name = "TerrainSurface"
 	surface.mesh = mesh
-	var terrain_material := StandardMaterial3D.new()
-	terrain_material.vertex_color_use_as_albedo = true
-	terrain_material.roughness = 0.96
+	var terrain_shader := Shader.new()
+	terrain_shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+uniform float sea_level = 0.0;
+varying vec3 world_position;
+varying vec4 terrain_color;
+void vertex() {
+	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	terrain_color = COLOR;
+}
+void fragment() {
+	float depth = max(sea_level - world_position.y, 0.0);
+	float underwater = 1.0 - smoothstep(0.0, 0.3, world_position.y - sea_level);
+	float depth_fade = 1.0 - smoothstep(8.0, 34.0, depth);
+	float caustic_a = sin((world_position.x + world_position.z) * 0.28 + TIME * 0.62);
+	float caustic_b = cos((world_position.x - world_position.z) * 0.23 - TIME * 0.51);
+	float caustic_pattern = pow(max(caustic_a * caustic_b, 0.0), 5.0);
+	float shimmer = caustic_pattern * underwater * depth_fade;
+	ALBEDO = terrain_color.rgb + vec3(0.045, 0.095, 0.105) * shimmer;
+	ROUGHNESS = 0.96;
+}
+"""
+	var terrain_material := ShaderMaterial.new()
+	terrain_material.shader = terrain_shader
+	terrain_material.set_shader_parameter("sea_level", SEA_LEVEL)
 	surface.material_override = terrain_material
 	chunk.add_child(surface)
 	var body := StaticBody3D.new()
