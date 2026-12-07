@@ -201,3 +201,13 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Toggle it off and confirm the light node is removed without consuming the flare.
 - [ ] Save/reload and confirm crafted flare counts persist while the active light starts off.
 - [ ] Check visual brightness, backpack control sizing, and performance on the Galaxy A15.
+
+
+## Emergency oxygen capsule validation
+- [ ] Gather 1 Glow Kelp, 2 Sea Glass, and 1 Copper Ore; craft two Oxygen Capsules.
+- [ ] Confirm insufficient ingredients do not consume partial crafting costs.
+- [ ] Submerge with a capsule and verify the quick-use control appears; surface and verify it hides.
+- [ ] Use a capsule underwater and verify up to 20 seconds are restored, capped at maximum oxygen.
+- [ ] Confirm one capsule is consumed per use and the backpack count updates immediately.
+- [ ] Save/reload and verify remaining capsule inventory persists.
+- [ ] Check quick-use control placement and readability on the Galaxy A15.
