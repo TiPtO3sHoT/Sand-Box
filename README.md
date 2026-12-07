@@ -128,3 +128,7 @@ Craft an Abyssal Lantern in the backpack using 1 Abyssal Crystal, 2 sea glass, a
 
 ## Dive Status HUD
 While underwater, a compact gear line appears beneath the depth readout. It reports equipped diving suit, Abyssal Rebreather, and swim fins, plus whether the Abyssal Lantern is currently switched on. With no active upgrades it reports STANDARD KIT. The line hides at the surface and does not alter oxygen, movement, or equipment behavior.
+
+
+## Bioluminescent Glow Kelp
+Sparse Glow Kelp patches can generate deterministically on seabeds 4 to under 12 meters below sea level, away from river channels. Each patch has a soft teal emissive stalk and fronds and can be harvested with the shovel for 1–2 Glow Kelp. Harvested patches use stable depletion IDs and are tracked by the world's existing harvested-object persistence. Glow Kelp counts appear in the backpack.
