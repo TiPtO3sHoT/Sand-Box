@@ -2,6 +2,7 @@ extends Node3D
 
 var player: CharacterBody3D
 var world: Node3D
+var ship_system: Node3D
 var world_seed: int
 var world_id := "default"
 var world_name := "My First World"
@@ -66,6 +67,7 @@ func _ready() -> void:
 	_setup_impact_feedback()
 	_setup_player()
 	_setup_world()
+	_setup_ship()
 	_setup_lighting()
 	_setup_weather()
 	_setup_ambient_wildlife()
@@ -95,6 +97,14 @@ func _setup_environment() -> void:
 	env.ambient_light_energy = 0.65
 	world_environment.environment = env
 	add_child(world_environment)
+
+
+func _setup_ship() -> void:
+	ship_system = Node3D.new()
+	ship_system.name = "ShipSystem"
+	ship_system.set_script(load("res://scripts/ship_system.gd"))
+	add_child(ship_system)
+	ship_system.call("configure", player, world)
 
 func _setup_lighting() -> void:
 	sun_light = DirectionalLight3D.new()
@@ -257,6 +267,8 @@ func set_graphics_quality(preset: String) -> bool:
 func save_world() -> bool:
 	if not is_instance_valid(save_manager) or not is_instance_valid(player) or not is_instance_valid(world) or not is_instance_valid(survival):
 		return false
+	if is_instance_valid(ship_system):
+		ship_system.call("save_ship")
 	var saved := bool(save_manager.call(
 		"save_world_data",
 		world_id,
