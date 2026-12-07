@@ -885,9 +885,14 @@ func _use_oxygen_capsule() -> void:
 		if is_instance_valid(status_label):
 			status_label.text = "No Oxygen Capsules available. Craft some in your backpack."
 		return
+	var maximum_oxygen := _get_max_oxygen_seconds()
+	if oxygen_remaining >= maximum_oxygen:
+		if is_instance_valid(status_label):
+			status_label.text = "Oxygen is already full. Save that capsule for your next dive."
+		return
 	items["oxygen_capsule"] = int(items.get("oxygen_capsule", 0)) - 1
 	var previous_oxygen := oxygen_remaining
-	oxygen_remaining = minf(oxygen_remaining + 20.0, _get_max_oxygen_seconds())
+	oxygen_remaining = minf(oxygen_remaining + 20.0, maximum_oxygen)
 	oxygen_depleted_announced = false
 	if is_instance_valid(status_label):
 		status_label.text = "Oxygen Capsule used. Restored %.0f seconds." % (oxygen_remaining - previous_oxygen)
@@ -914,7 +919,12 @@ func _process(delta: float) -> void:
 		var inventory_items: Dictionary = survival.get("inventory") if is_instance_valid(survival) else {}
 		oxygen_capsule_button.visible = is_underwater and int(inventory_items.get("oxygen_capsule", 0)) > 0
 		if oxygen_capsule_button.visible:
-			oxygen_capsule_button.text = "USE OXYGEN CAPSULE  ×%d" % int(inventory_items.get("oxygen_capsule", 0))
+			var capsule_count := int(inventory_items.get("oxygen_capsule", 0))
+			var oxygen_full := oxygen_remaining >= _get_max_oxygen_seconds()
+			oxygen_capsule_button.disabled = oxygen_full
+			oxygen_capsule_button.text = "AIR FULL  ×%d" % capsule_count if oxygen_full else "USE OXYGEN CAPSULE  ×%d" % capsule_count
+		else:
+			oxygen_capsule_button.disabled = false
 		depth_label.visible = is_underwater
 		pressure_label.visible = is_underwater
 		dive_gear_label.visible = is_underwater
