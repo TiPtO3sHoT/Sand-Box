@@ -79,8 +79,9 @@ func get_active_world_id() -> String:
 		push_error("Terra could not create the initial world save.")
 		return ""
 	if not set_active_world(created_id):
-		push_error("Terra created a world but could not mark it active.")
-		return ""
+		# The world file is valid and can still be loaded this session. A later
+		# startup can discover it through list_worlds() and repair the pointer.
+		push_warning("Terra created the initial world but could not write the active-world pointer.")
 	return created_id
 
 func set_active_world(world_id: String) -> bool:

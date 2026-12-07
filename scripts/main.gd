@@ -97,16 +97,22 @@ func _ready() -> void:
 	await get_tree().process_frame
 	world_id = String(save_manager.call("get_active_world_id"))
 	if world_id.is_empty():
-		_record_startup_stage("ERROR: no active world")
-		push_error("Terra could not identify an active world")
-		return
-	_record_startup_stage("reading saved world: " + world_id)
-	await get_tree().process_frame
-	loaded_world_data = save_manager.call("load_world_data", world_id)
-	if not loaded_world_data is Dictionary:
-		_record_startup_stage("ERROR: saved world data invalid")
-		push_error("Terra saved world data was not a Dictionary")
-		return
+		# A missing or unwritable save must never prevent the base game from starting.
+		# Use a fresh recovery ID so a damaged existing save is never overwritten.
+		world_id = "recovery_%d" % int(Time.get_unix_time_from_system())
+		loaded_world_data = {}
+		push_warning("Terra is starting a fresh recovery world because no active save was available.")
+		_record_startup_stage("no active save; starting recovery world")
+	else:
+		_record_startup_stage("reading saved world: " + world_id)
+		await get_tree().process_frame
+		loaded_world_data = save_manager.call("load_world_data", world_id)
+		if not loaded_world_data is Dictionary or loaded_world_data.is_empty():
+			# Keep the original save untouched and continue in a new world.
+			push_warning("Terra could not read the selected save; starting a recovery world.")
+			world_id = "recovery_%d" % int(Time.get_unix_time_from_system())
+			loaded_world_data = {}
+			_record_startup_stage("saved world unavailable; starting recovery world")
 	_record_startup_stage("restoring saved world metadata")
 	await get_tree().process_frame
 	world_name = String(loaded_world_data.get("world_name", "My First World"))
