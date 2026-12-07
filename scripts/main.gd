@@ -208,6 +208,8 @@ func set_graphics_quality(preset: String) -> bool:
 		push_warning("Terra graphics setting could not be saved.")
 	if is_instance_valid(world):
 		world.call("set_quality_preset", quality_level)
+	if is_instance_valid(weather_controller):
+		weather_controller.call("set_quality_preset", quality_level)
 	if is_instance_valid(ambient_wildlife):
 		ambient_wildlife.call("set_quality_preset", quality_level)
 	if is_instance_valid(ambient_fireflies):
