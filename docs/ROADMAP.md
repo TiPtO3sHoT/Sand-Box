@@ -59,6 +59,7 @@
 - [x] Seeded low-cost wildflower ground cover appears in suitable gentle, moist terrain and scales with graphics quality.
 - [x] Daytime butterflies flutter around the player, with simple wing animation and mobile-scaled counts.
 - [x] Procedural looping forest ambience varies with day/night and weather, with mobile quality volume scaling.
+- [x] Rain weather includes occasional, locally synthesized distant thunder.
 - [x] Seeded fern-like understory plants add layered greenery in moist, gentle terrain with quality-scaled MultiMesh batches.
 - [x] Seeded woodland shrubs add compact leafy clumps and subtle berry accents, scaled for mobile quality tiers.
 - [x] Seeded low-profile leaf litter adds subtle woodland floor color variation using chunk-batched MultiMesh rendering.
