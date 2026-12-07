@@ -4,14 +4,22 @@ var player: CharacterBody3D
 var world: Node3D
 var world_seed: int
 var survival: Node
+var save_manager: Node
+var loaded_world_data: Dictionary = {}
 
 func _ready() -> void:
-	world_seed = randi()
+	save_manager = Node.new()
+	save_manager.name = "WorldSaveManager"
+	save_manager.set_script(load("res://scripts/world_save_manager.gd"))
+	add_child(save_manager)
+	loaded_world_data = save_manager.call("load_world_data")
+	world_seed = int(loaded_world_data.get("world_seed", randi()))
 	_setup_environment()
 	_setup_player()
 	_setup_world()
 	_setup_lighting()
 	_setup_hud()
+	_restore_player_state()
 	print("Terra world seed: ", world_seed)
 
 func _setup_environment() -> void:
@@ -82,18 +90,50 @@ func _setup_world() -> void:
 	add_child(world)
 	world.call("configure", player, world_seed)
 	survival.call("configure_world", world)
+	world.call("restore_terrain_deltas", loaded_world_data.get("terrain_deltas", []))
+	var saved_inventory: Variant = loaded_world_data.get("inventory", {})
+	if saved_inventory is Dictionary:
+		survival.call("restore_inventory", saved_inventory)
 	player.position = Vector3(0, world.call("get_height_at", 0.0, 0.0) + 2.0, 0)
+
+func _restore_player_state() -> void:
+	var saved_position: Variant = loaded_world_data.get("player_position", [])
+	if saved_position is Array and saved_position.size() == 3:
+		player.position = Vector3(float(saved_position[0]), float(saved_position[1]), float(saved_position[2]))
 
 func _setup_hud() -> void:
 	var hud := CanvasLayer.new()
 	hud.set_script(load("res://scripts/mobile_hud.gd"))
 	hud.set("player", player)
 	hud.set("survival", survival)
+	hud.set("main_node", self)
 	add_child(hud)
 
+func save_world() -> void:
+	if not is_instance_valid(save_manager) or not is_instance_valid(player) or not is_instance_valid(world) or not is_instance_valid(survival):
+		return
+	var saved := bool(save_manager.call(
+		"save_world_data",
+		world_seed,
+		player.global_position,
+		world.call("get_terrain_save_data"),
+		survival.get("inventory")
+	))
+	if saved:
+		print("Terra world saved.")
+	else:
+		push_warning("Terra world save failed.")
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_world()
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_V:
-		_toggle_camera()
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_V:
+			_toggle_camera()
+		elif event.keycode == KEY_F5:
+			save_world()
 
 func _toggle_camera() -> void:
 	var camera: Camera3D = player.get_node("CameraPivot/Camera3D")
