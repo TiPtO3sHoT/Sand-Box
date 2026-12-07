@@ -260,3 +260,11 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Equip the Tidal Urn relic and confirm the displayed rate includes its recovery bonus.
 - [ ] Confirm the refill status hides underwater and AIR SUPPLY FULL appears at maximum oxygen.
 - [ ] Confirm oxygen continues to recover at the displayed rate and respects equipment-adjusted maximum capacity.
+
+
+## Surface-distance cue validation
+- [ ] Dive below the water and confirm the HUD shows the current distance to the surface.
+- [ ] Swim upward and confirm the displayed distance decreases smoothly.
+- [ ] Descend and confirm the displayed distance increases.
+- [ ] Surface and confirm the underwater cue hides.
+- [ ] Check the text remains readable and fits on narrow Android screens.
