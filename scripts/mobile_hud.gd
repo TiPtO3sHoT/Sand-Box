@@ -285,6 +285,10 @@ func _open_exploration_map() -> void:
 	map_view.call("configure", main_node.get("world"), player, main_node.get("map_markers"))
 	layout.add_child(map_view)
 	var waypoint_row := HBoxContainer.new()
+	var marker_list := Label.new()
+	marker_list.text = _format_map_markers()
+	marker_list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	marker_list.custom_minimum_size = Vector2(0, 42)
 	var waypoint_name := LineEdit.new()
 	waypoint_name.placeholder_text = "Waypoint name"
 	waypoint_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -302,11 +306,18 @@ func _open_exploration_map() -> void:
 			_on_inventory_changed(survival.get("inventory"), "Enter a name. A world can hold up to 20 waypoints.")
 	)
 	waypoint_row.add_child(add_waypoint)
+	var remove_waypoint := Button.new()
+	remove_waypoint.text = "REMOVE LAST"
+	remove_waypoint.custom_minimum_size = Vector2(112, 44)
+	remove_waypoint.pressed.connect(func():
+		var markers: Array = main_node.get("map_markers")
+		if not markers.is_empty() and bool(main_node.call("remove_map_marker", markers.size() - 1)):
+			map_view.call("set_markers", main_node.get("map_markers"))
+			marker_list.text = _format_map_markers()
+			_on_inventory_changed(survival.get("inventory"), "Last waypoint removed.")
+	)
+	waypoint_row.add_child(remove_waypoint)
 	layout.add_child(waypoint_row)
-	var marker_list := Label.new()
-	marker_list.text = _format_map_markers()
-	marker_list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	marker_list.custom_minimum_size = Vector2(0, 42)
 	layout.add_child(marker_list)
 	var legend := Label.new()
 	legend.text = "Green: lowland / forest     Tan: shore     Blue: water / rivers     Grey: high rock"
