@@ -36,7 +36,7 @@ func _run_test() -> void:
 		if not is_instance_valid(chunk):
 			continue
 		var visual := chunk.get_node_or_null("MeshInstance3D") as MeshInstance3D
-		if visual != null and visual.mesh is ArrayMesh:
+		if visual != null and visual.has_meta("generated_face_count") and int(visual.get_meta("generated_face_count")) > 0:
 			visible_meshes += 1
 		var body: Node = chunk.get_child(1) if chunk.get_child_count() > 1 else null
 		if body is StaticBody3D and body.get_child_count() > 0:
