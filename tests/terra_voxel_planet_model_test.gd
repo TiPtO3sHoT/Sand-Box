@@ -45,7 +45,9 @@ func _run_test() -> void:
 				var point := Vector3(float(x) * 83.0, float(y) * 83.0, 5700.0 + float(z) * 83.0)
 				if point.length() < 4200.0 or point.length() > 5950.0:
 					continue
-				var direction := point.normalized()\n\t\t\t\tvar shell_is_solid := point.length() < float(first.call("surface_radius", direction))\n\t\t\t\tif shell_is_solid and float(first.call("sample_density", point)) < 0.0 and 6000.0 - point.length() <= 1800.0:
+				var direction := point.normalized()
+				var shell_is_solid := point.length() < float(first.call("surface_radius", direction))
+				if shell_is_solid and float(first.call("sample_density", point)) < 0.0 and 6000.0 - point.length() <= 1800.0:
 					cave_found = true
 					break
 			if cave_found:
