@@ -3,6 +3,7 @@ extends Node3D
 var player: CharacterBody3D
 var world: Node3D
 var world_seed: int
+var survival: Node
 
 func _ready() -> void:
 	world_seed = randi()
@@ -68,6 +69,11 @@ func _setup_player() -> void:
 	camera.current = true
 	pivot.add_child(camera)
 	add_child(player)
+	survival = Node.new()
+	survival.name = "SurvivalController"
+	survival.set_script(load("res://scripts/survival_controller.gd"))
+	player.add_child(survival)
+	survival.call("configure", player)
 
 func _setup_world() -> void:
 	world = Node3D.new()
@@ -80,8 +86,9 @@ func _setup_world() -> void:
 func _setup_hud() -> void:
 	var hud := CanvasLayer.new()
 	hud.set_script(load("res://scripts/mobile_hud.gd"))
-	add_child(hud)
 	hud.set("player", player)
+	hud.set("survival", survival)
+	add_child(hud)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_V:

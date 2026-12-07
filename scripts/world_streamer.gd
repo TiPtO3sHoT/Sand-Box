@@ -112,6 +112,7 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	body.add_child(collision)
 	chunk.add_child(body)
 	_add_chunk_trees(chunk, chunk_x, chunk_z)
+	_add_resource_deposits(chunk, chunk_x, chunk_z)
 	return chunk
 
 func _terrain_color(height: float, world_x: float, world_z: float) -> Color:
@@ -191,3 +192,52 @@ func _add_chunk_trees(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var canopy_instance := MultiMeshInstance3D.new()
 	canopy_instance.multimesh = crowns
 	chunk.add_child(canopy_instance)
+
+func _add_resource_deposits(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = abs((world_seed + 7331) ^ (chunk_x * 83492791) ^ (chunk_z * 297121507))
+	var resource_script := load("res://scripts/resource_node.gd")
+	for i in range(5):
+		var lx := rng.randf_range(4.0, CHUNK_SIZE - 4.0)
+		var lz := rng.randf_range(4.0, CHUNK_SIZE - 4.0)
+		var wx := chunk_x * CHUNK_SIZE + lx
+		var wz := chunk_z * CHUNK_SIZE + lz
+		var h := get_height_at(wx, wz)
+		var moisture := moisture_noise.get_noise_2d(wx, wz)
+		var roll := rng.randf()
+		var kind := "stone"
+		var tool := "shovel"
+		var tint := Color(0.48, 0.48, 0.46)
+		var quantity := rng.randi_range(2, 5)
+		var radius := rng.randf_range(0.42, 0.68)
+		if h < SEA_LEVEL + 1.8:
+			kind = "sand"
+			tint = Color(0.76, 0.66, 0.46)
+			quantity = rng.randi_range(3, 7)
+		elif moisture > 0.25 and roll < 0.28:
+			kind = "clay"
+			tint = Color(0.55, 0.31, 0.22)
+			quantity = rng.randi_range(2, 5)
+		elif roll > 0.91:
+			kind = "crystal"
+			tool = "pickaxe"
+			tint = Color(0.36, 0.78, 0.88)
+			radius = 0.38
+		elif roll > 0.82:
+			kind = "gold_ore"
+			tool = "pickaxe"
+			tint = Color(0.88, 0.68, 0.20)
+		elif roll > 0.69:
+			kind = "iron_ore"
+			tool = "pickaxe"
+			tint = Color(0.53, 0.36, 0.29)
+		elif roll > 0.57:
+			kind = "coal"
+			tool = "pickaxe"
+			tint = Color(0.16, 0.17, 0.18)
+		var deposit := StaticBody3D.new()
+		deposit.name = "Deposit_" + kind
+		deposit.set_script(resource_script)
+		deposit.call("configure", kind, quantity, tool, tint, radius)
+		deposit.position = Vector3(lx, h, lz)
+		chunk.add_child(deposit)
