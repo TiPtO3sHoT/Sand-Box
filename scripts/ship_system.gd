@@ -39,6 +39,7 @@ var player_was_inside := true
 var previous_ship_position := Vector3.ZERO
 var station_nodes: Dictionary = {}
 var ship_name := "TERRA EXPLORER"
+var intro_pending := true
 var saved_ship_position := Vector3.ZERO
 var has_saved_ship_position := false
 
@@ -321,10 +322,14 @@ func _physics_process(delta: float) -> void:
 			engine_online = false
 			ship_status_changed.emit("Propellant depleted. Main drive shutdown.")
 	ship_root.global_position += velocity * delta
-	if environment_mode in ["surface", "water"] and not autopilot_enabled and manual_vertical <= 0.0:
+	if environment_mode == "surface" and not autopilot_enabled and manual_vertical <= 0.0:
 		var floor_y := maxf(_terrain_height(ship_root.global_position.x, ship_root.global_position.z), WATER_LEVEL)
 		ship_root.global_position.y = move_toward(ship_root.global_position.y, floor_y, 5.0 * delta)
 		velocity.y = 0.0
+	elif environment_mode == "water" and not autopilot_enabled and manual_vertical >= 0.0:
+		ship_root.global_position.y = move_toward(ship_root.global_position.y, WATER_LEVEL, 2.2 * delta)
+		if absf(ship_root.global_position.y - WATER_LEVEL) < 0.05:
+			velocity.y = 0.0
 	if player_inside_before and is_instance_valid(player):
 		player.global_position = ship_root.to_global(player_local_before)
 	if life_support_online:
@@ -411,6 +416,7 @@ func _load_ship_config() -> void:
 	if ship_config.load("user://terra_ship.cfg") != OK:
 		return
 	ship_name = String(ship_config.get_value("ship", "name", ship_name))
+	intro_pending = bool(ship_config.get_value("ship", "intro_pending", intro_pending))
 	fuel_kg = float(ship_config.get_value("ship", "fuel_kg", fuel_kg))
 	thrust_newtons = float(ship_config.get_value("ship", "thrust_newtons", thrust_newtons))
 	hull_integrity = float(ship_config.get_value("ship", "hull_integrity", hull_integrity))
@@ -431,6 +437,7 @@ func _load_ship_config() -> void:
 
 func _save_ship_config() -> void:
 	ship_config.set_value("ship", "name", ship_name)
+	ship_config.set_value("ship", "intro_pending", intro_pending)
 	ship_config.set_value("ship", "fuel_kg", fuel_kg)
 	ship_config.set_value("ship", "thrust_newtons", thrust_newtons)
 	ship_config.set_value("ship", "hull_integrity", hull_integrity)
@@ -446,6 +453,10 @@ func _save_ship_config() -> void:
 		ship_config.set_value("ship", "position", [ship_root.global_position.x, ship_root.global_position.y, ship_root.global_position.z])
 		ship_config.set_value("ship", "rotation_y", ship_root.rotation.y)
 	ship_config.save("user://terra_ship.cfg")
+
+func complete_intro_spawn() -> void:
+	intro_pending = false
+	_save_ship_config()
 
 func save_ship() -> void:
 	_save_ship_config()
