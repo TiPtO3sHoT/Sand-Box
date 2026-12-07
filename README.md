@@ -232,3 +232,7 @@ Selecting an inventory item displays its current quantity, category, a contextua
 
 ## Backpack inventory sorting
 The backpack can sort visible items alphabetically by name, by quantity (highest first), or by category. Sorting works together with the existing category filter and is preserved when equipment or crafting actions refresh the inventory list. It does not change inventory data or stack quantities.
+
+
+## Saved backpack view preferences
+Terra remembers the backpack's selected inventory category and sort order on the device. The choices are restored when the backpack is reopened and after the game restarts; they are stored separately from world saves and do not change inventory contents.
