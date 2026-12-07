@@ -18,10 +18,19 @@ var world_name_input: LineEdit
 var playstyle_picker: OptionButton
 var create_panel: VBoxContainer
 var library_panel: VBoxContainer
+var diagnostic_button: Button
+var diagnostic_panel: VBoxContainer
+var diagnostic_summary: Label
+var file_list: VBoxContainer
+var startup_file_rows: Dictionary = {}
+var startup_files: Array[String] = []
+var startup_failure := ""
+var startup_phase := "Initializing"
 
 func _ready() -> void:
 	# Build a visible screen first; resource loading must never leave a blank viewport.
 	_build_home_screen()
+	_collect_startup_files()
 	var manager_script := load("res://scripts/world_save_manager.gd")
 	if manager_script == null:
 		_show_preparation_error("World storage script is missing from this installation.")
@@ -103,6 +112,37 @@ func _build_home_screen() -> void:
 	detail_label.add_theme_color_override("font_color", Color(0.72, 0.79, 0.84))
 	menu_column.add_child(detail_label)
 
+	var files_heading := Label.new()
+	files_heading.text = "STARTUP FILES"
+	files_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu_column.add_child(files_heading)
+	var files_scroll := ScrollContainer.new()
+	files_scroll.custom_minimum_size = Vector2(0, 120)
+	files_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	menu_column.add_child(files_scroll)
+	file_list = VBoxContainer.new()
+	file_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	files_scroll.add_child(file_list)
+
+	diagnostic_button = Button.new()
+	diagnostic_button.text = "STARTUP DIAGNOSTICS"
+	diagnostic_button.custom_minimum_size = Vector2(0, 44)
+	diagnostic_button.pressed.connect(_toggle_diagnostics)
+	menu_column.add_child(diagnostic_button)
+
+	diagnostic_panel = VBoxContainer.new()
+	diagnostic_panel.visible = false
+	diagnostic_panel.add_theme_constant_override("separation", 6)
+	menu_column.add_child(diagnostic_panel)
+	var diagnostic_heading := Label.new()
+	diagnostic_heading.text = "STARTUP DIAGNOSTICS"
+	diagnostic_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	diagnostic_panel.add_child(diagnostic_heading)
+	diagnostic_summary = Label.new()
+	diagnostic_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	diagnostic_summary.text = "No startup failure detected."
+	diagnostic_panel.add_child(diagnostic_summary)
+
 	continue_button = Button.new()
 	continue_button.text = "CONTINUE"
 	continue_button.disabled = true
@@ -148,9 +188,49 @@ func _build_home_screen() -> void:
 	library_panel.add_theme_constant_override("separation", 6)
 	menu_column.add_child(library_panel)
 
+func _collect_startup_files() -> void:
+	startup_files.clear()
+	startup_files.append("res://scenes/main.tscn")
+	startup_files.append("res://scripts/world_save_manager.gd")
+	if ResourceLoader.exists(MAIN_SCENE_PATH):
+		for dependency in ResourceLoader.get_dependencies(MAIN_SCENE_PATH):
+			var dependency_path := String(dependency).split("::")[0]
+			if dependency_path.begins_with("res://") and not startup_files.has(dependency_path):
+				startup_files.append(dependency_path)
+	for child in file_list.get_children():
+		child.queue_free()
+	startup_file_rows.clear()
+	for path in startup_files:
+		var row := Label.new()
+		row.text = ("FOUND  " if ResourceLoader.exists(path) else "MISSING  ") + path
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_theme_font_size_override("font_size", 12)
+		file_list.add_child(row)
+		startup_file_rows[path] = row
+
+func _set_file_states(state: String) -> void:
+	for path in startup_files:
+		var row: Label = startup_file_rows.get(path)
+		if is_instance_valid(row):
+			var exists := ResourceLoader.exists(path)
+			var file_state := state if exists else "MISSING"
+			row.text = "%s  %s" % [file_state, path]
+
+func _toggle_diagnostics() -> void:
+	diagnostic_panel.visible = not diagnostic_panel.visible
+	if diagnostic_panel.visible:
+		diagnostic_summary.text = _build_diagnostic_report()
+
+func _build_diagnostic_report() -> String:
+	var version := Engine.get_version_info()
+	var report := "Status: %s\nPhase: %s\nElapsed: %.1f seconds\nEngine: Godot %s\nPlatform: %s\nMain scene: %s\nFailure: %s" % [("FAILED" if not startup_failure.is_empty() else ("READY" if is_ready else "LOADING")), startup_phase, load_elapsed, String(version.get("string", "unknown")), OS.get_name(), MAIN_SCENE_PATH, (startup_failure if not startup_failure.is_empty() else "None recorded")]
+	return report
+
 func _begin_preparation() -> void:
+	startup_phase = "Requesting main scene"
 	status_label.text = "Preparing Terra..."
 	detail_label.text = "Loading the game scene and its required resources."
+	_set_file_states("QUEUED")
 	var request_error := ResourceLoader.load_threaded_request(MAIN_SCENE_PATH, "PackedScene", true)
 	if request_error != OK:
 		_show_preparation_error("Could not start loading the game scene (error %d)." % request_error)
@@ -164,8 +244,15 @@ func _process(delta: float) -> void:
 		return
 	var progress: Array = []
 	var load_status := ResourceLoader.load_threaded_get_status(MAIN_SCENE_PATH, progress)
+	startup_phase = "Loading %s (Godot status %d)" % [MAIN_SCENE_PATH, load_status]
+	status_label.text = "Loading Terra — %.1f seconds" % load_elapsed
+	detail_label.text = "Currently loading: " + MAIN_SCENE_PATH
+	if diagnostic_panel.visible:
+		diagnostic_summary.text = _build_diagnostic_report()
 	if not progress.is_empty():
 		progress_bar.value = clampf(float(progress[0]) * 100.0, 0.0, 99.0)
+	else:
+		detail_label.text = "Godot is loading the scene; exact percentage is not available yet."
 	if load_status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		return
 	if load_status == ResourceLoader.THREAD_LOAD_FAILED or load_status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
@@ -177,23 +264,33 @@ func _process(delta: float) -> void:
 		if prepared_main_scene == null:
 			_show_preparation_error("The game scene loaded, but it is not a valid playable scene.")
 			return
+		_set_file_states("LOADED WITH SCENE")
 		_finish_preparation()
 
 func current_error_visible() -> bool:
 	return is_instance_valid(detail_label) and detail_label.text.begins_with("STARTUP ERROR:")
 
 func _finish_preparation() -> void:
+	startup_phase = "Startup complete"
 	is_ready = true
 	progress_bar.value = 100
 	status_label.text = "Terra is ready. Choose a world to begin."
-	detail_label.text = "Game files loaded. Your worlds are stored on this device."
+	detail_label.text = "Game scene and its dependencies loaded. Your worlds are stored on this device."
+	if diagnostic_panel.visible:
+		diagnostic_summary.text = _build_diagnostic_report()
 	_refresh_world_menu()
 
 func _show_preparation_error(message: String) -> void:
+	startup_failure = message
+	startup_phase = "Startup failed"
+	_set_file_states("NOT LOADED")
 	status_label.text = "Terra could not finish starting."
 	detail_label.text = "STARTUP ERROR: " + message
 	progress_bar.value = 0
 	continue_button.disabled = true
+	diagnostic_panel.visible = true
+	diagnostic_summary.text = _build_diagnostic_report()
+	diagnostic_button.text = "STARTUP DIAGNOSTICS — FAILURE DETAILS"
 
 func _refresh_world_menu() -> void:
 	if not is_instance_valid(save_manager):
