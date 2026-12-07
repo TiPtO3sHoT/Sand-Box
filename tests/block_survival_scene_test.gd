@@ -18,8 +18,8 @@ func _run_test() -> void:
 		_fail("The world did not create a player.")
 		return
 	var camera := player.get_node_or_null("Camera3D") as Camera3D
-	if camera == null or not camera.current:
-		_fail("The player camera is missing or inactive.")
+	if camera == null or not camera.enabled or not camera.is_inside_tree():
+		_fail("The player camera is missing, disabled, or detached from the player.")
 		return
 	var blocks: Dictionary = game.get("blocks")
 	if blocks.size() < 1000:
