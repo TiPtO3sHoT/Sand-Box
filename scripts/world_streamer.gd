@@ -708,6 +708,8 @@ func _rebuild_chunk_terrain(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	if old_body:
 		chunk.remove_child(old_body)
 		old_body.free()
+	if voxel_planet_mode:
+		return
 	var vertices := PackedVector3Array()
 	var indices := PackedInt32Array()
 	var colors := PackedColorArray()
