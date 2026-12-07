@@ -28,7 +28,7 @@ var world_seed := 0
 var blocks: Dictionary = {}
 var chunks: Dictionary = {}
 var edits: Dictionary = {}
-var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0}
+var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0}
 var selected_block := 1
 var saved_player_position := Vector3.ZERO
 var last_saved_player_position := Vector3.ZERO
@@ -183,6 +183,7 @@ func _generate_terrain() -> void:
 				if y == height: block_id = 1
 				elif y >= height - 3: block_id = 2
 				if height < 5 and y >= height - 1: block_id = 4
+				if biome_noise.get_noise_2d(x,z) < -0.25 and y >= height - 2: block_id = 4
 				if y > 3 and y < height - 4 and cave_noise.get_noise_3d(x, y, z) > 0.48:
 					continue
 				if y < height - 3:
@@ -413,7 +414,7 @@ func _mine_block() -> void:
 	if id <= 0: return
 	blocks.erase(p)
 	var drop_id := id
-	if id == 5 and randf() < 0.12: drop_id = 14
+	if id == 5 and randf() < 0.12: drop_id = 15
 	inventory[drop_id] = int(inventory.get(drop_id,0)) + 1
 	edits[_coord_key(p)] = 0
 	_rebuild_chunk_at(p)
@@ -592,10 +593,10 @@ func _craft_recipe(recipe: int) -> void:
 	_update_hud()
 
 func _eat_food() -> void:
-	if int(inventory.get(14,0)) <= 0:
+	if int(inventory.get(15,0)) <= 0:
 		info_label.text = "No food. Mine leaf blocks for a chance to find fruit."
 		return
-	inventory[14] = int(inventory[14])-1
+	inventory[15] = int(inventory[15])-1
 	hunger = minf(20.0,hunger+5.0)
 	health = minf(20.0,health+1.0)
 	_mark_save()
@@ -659,7 +660,7 @@ func _attack_target() -> void:
 	if hp <= 0:
 		mobs.erase(target)
 		target.queue_free()
-		inventory[14] = int(inventory.get(14,0))+1
+		inventory[15] = int(inventory.get(15,0))+1
 	else:
 		target.set_meta("health",hp)
 	_mark_save()
