@@ -22,6 +22,7 @@ var oxygen_depleted_announced := false
 var oxygen_label: Label
 var oxygen_capsule_button: Button
 var depth_label: Label
+var pressure_label: Label
 var dive_gear_label: Label
 const BASE_MAX_OXYGEN_SECONDS := 30.0
 const BASE_OXYGEN_RECOVERY_PER_SECOND := 6.0
@@ -71,9 +72,17 @@ func _ready() -> void:
 	depth_label.visible = false
 	depth_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(depth_label)
+	pressure_label = Label.new()
+	pressure_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	pressure_label.position = Vector2(-110, 158)
+	pressure_label.add_theme_font_size_override("font_size", 14)
+	pressure_label.add_theme_color_override("font_color", Color(1.0, 0.72, 0.42))
+	pressure_label.visible = false
+	pressure_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(pressure_label)
 	dive_gear_label = Label.new()
 	dive_gear_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	dive_gear_label.position = Vector2(-170, 160)
+	dive_gear_label.position = Vector2(-170, 180)
 	dive_gear_label.add_theme_font_size_override("font_size", 12)
 	dive_gear_label.add_theme_color_override("font_color", Color(0.68, 0.94, 0.90))
 	dive_gear_label.visible = false
@@ -902,14 +911,21 @@ func _process(delta: float) -> void:
 		underwater_overlay.visible = is_underwater
 		underwater_label.visible = is_underwater
 		oxygen_label.visible = is_underwater
-		oxygen_capsule_button.visible = is_underwater and int(survival.get("inventory").get("oxygen_capsule", 0)) > 0
+		var inventory_items: Dictionary = survival.get("inventory") if is_instance_valid(survival) else {}
+		oxygen_capsule_button.visible = is_underwater and int(inventory_items.get("oxygen_capsule", 0)) > 0
+		if oxygen_capsule_button.visible:
+			oxygen_capsule_button.text = "USE OXYGEN CAPSULE  ×%d" % int(inventory_items.get("oxygen_capsule", 0))
 		depth_label.visible = is_underwater
+		pressure_label.visible = is_underwater
 		dive_gear_label.visible = is_underwater
 		if is_underwater:
 			var depth := maxf(WATER_SURFACE_LEVEL - player.global_position.y, 0.0)
 			underwater_overlay.color = Color(0.035, 0.22, 0.34, lerpf(0.08, 0.19, clampf(depth / 18.0, 0.0, 1.0)))
 			var depth_zone := "ABYSS" if depth >= 8.0 else ("REEF" if depth >= 4.0 else "SHELF")
 			depth_label.text = "DEPTH  %.1f m  •  %s" % [depth, depth_zone]
+			var pressure_state := "EXTREME DEPTH — RETURN TO SHALLOWS" if depth >= 18.0 else ("HIGH PRESSURE — DIVE GEAR RECOMMENDED" if depth >= 12.0 else "PRESSURE: NORMAL")
+			pressure_label.text = pressure_state
+			pressure_label.add_theme_color_override("font_color", Color(1.0, 0.38, 0.30) if depth >= 18.0 else (Color(1.0, 0.72, 0.42) if depth >= 12.0 else Color(0.66, 0.88, 0.82)))
 			var gear_parts: Array[String] = []
 			if _get_relic_count("diving_suit_equipped") > 0:
 				gear_parts.append("SUIT")
