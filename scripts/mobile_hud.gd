@@ -20,6 +20,7 @@ var is_underwater := false
 var oxygen_remaining := 30.0
 var oxygen_depleted_announced := false
 var oxygen_label: Label
+var oxygen_capsule_button: Button
 var depth_label: Label
 var dive_gear_label: Label
 const BASE_MAX_OXYGEN_SECONDS := 30.0
@@ -54,6 +55,14 @@ func _ready() -> void:
 	oxygen_label.visible = false
 	oxygen_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(oxygen_label)
+	oxygen_capsule_button = Button.new()
+	oxygen_capsule_button.text = "USE OXYGEN CAPSULE"
+	oxygen_capsule_button.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	oxygen_capsule_button.position = Vector2(86, 104)
+	oxygen_capsule_button.custom_minimum_size = Vector2(164, 38)
+	oxygen_capsule_button.visible = false
+	oxygen_capsule_button.pressed.connect(_use_oxygen_capsule)
+	root.add_child(oxygen_capsule_button)
 	depth_label = Label.new()
 	depth_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	depth_label.position = Vector2(-110, 136)
@@ -858,6 +867,24 @@ func _input(event: InputEvent) -> void:
 		elif event.index == look_touch:
 			look_delta += event.relative
 
+
+func _use_oxygen_capsule() -> void:
+	if not is_underwater or not is_instance_valid(survival):
+		return
+	var items: Dictionary = survival.get("inventory")
+	if int(items.get("oxygen_capsule", 0)) < 1:
+		if is_instance_valid(status_label):
+			status_label.text = "No Oxygen Capsules available. Craft some in your backpack."
+		return
+	items["oxygen_capsule"] = int(items.get("oxygen_capsule", 0)) - 1
+	var previous_oxygen := oxygen_remaining
+	oxygen_remaining = minf(oxygen_remaining + 20.0, _get_max_oxygen_seconds())
+	oxygen_depleted_announced = false
+	if is_instance_valid(status_label):
+		status_label.text = "Oxygen Capsule used. Restored %.0f seconds." % (oxygen_remaining - previous_oxygen)
+	survival.emit_signal("inventory_changed", items, "Oxygen Capsule used.")
+
+
 func _process(delta: float) -> void:
 	time_refresh_elapsed += delta
 	if time_refresh_elapsed >= 1.0:
@@ -875,6 +902,7 @@ func _process(delta: float) -> void:
 		underwater_overlay.visible = is_underwater
 		underwater_label.visible = is_underwater
 		oxygen_label.visible = is_underwater
+		oxygen_capsule_button.visible = is_underwater and int(survival.get("inventory").get("oxygen_capsule", 0)) > 0
 		depth_label.visible = is_underwater
 		dive_gear_label.visible = is_underwater
 		if is_underwater:
