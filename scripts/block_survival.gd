@@ -48,12 +48,12 @@ var world_environment: WorldEnvironment
 
 func _ready() -> void:
 	world_seed = int(Time.get_unix_time_from_system()) % 2000000000
-	terrain_noise.seed = world_seed
 	terrain_noise.frequency = 0.035
 	terrain_noise.fractal_octaves = 4
-	cave_noise.seed = world_seed + 771
 	cave_noise.frequency = 0.12
 	_load_world()
+	terrain_noise.seed = world_seed
+	cave_noise.seed = world_seed + 771
 	_generate_terrain()
 	_build_environment()
 	_build_player()
