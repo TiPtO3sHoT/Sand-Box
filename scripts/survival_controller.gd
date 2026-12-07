@@ -1,18 +1,22 @@
 extends Node
-## Short-range harvesting and the starter backpack.
+## Short-range harvesting, terrain digging, and the starter backpack.
 
 signal inventory_changed(items: Dictionary, status: String)
 
 var player: CharacterBody3D
+var world: Node3D
 var active_tool := "shovel"
 var inventory: Dictionary = {
-	"wood": 0, "stone": 0, "sand": 0, "clay": 0,
+	"wood": 0, "stone": 0, "sand": 0, "clay": 0, "soil": 0,
 	"iron_ore": 0, "coal": 0, "gold_ore": 0, "crystal": 0
 }
-var tools: Array[String] = ["axe", "shovel", "map", "flashlight"]
+var tools: Array[String] = ["axe", "shovel", "pickaxe", "map", "flashlight"]
 
 func configure(follow_player: CharacterBody3D) -> void:
 	player = follow_player
+
+func configure_world(world_node: Node3D) -> void:
+	world = world_node
 
 func set_tool(tool_name: String) -> void:
 	if tool_name == "axe" or tool_name == "shovel" or tool_name == "pickaxe":
@@ -31,13 +35,21 @@ func interact() -> void:
 	query.exclude = [player.get_rid()]
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
-		inventory_changed.emit(inventory, "Nothing harvestable in reach.")
+		inventory_changed.emit(inventory, "Nothing in reach.")
 		return
-	var target := hit.get("collider") as Node
-	if target == null or not target.has_method("harvest"):
-		inventory_changed.emit(inventory, "Aim at a resource deposit.")
+	var target_node := hit.get("collider") as Node
+	if target_node == null:
 		return
-	var result: Dictionary = target.call("harvest", active_tool)
+	if active_tool == "shovel" and target_node.has_meta("terrain_chunk") and is_instance_valid(world):
+		var dig_result: Dictionary = world.call("dig_at", hit.get("position"))
+		if dig_result.get("ok", false):
+			inventory["soil"] = int(inventory.get("soil", 0)) + int(dig_result.get("amount", 0))
+		inventory_changed.emit(inventory, String(dig_result.get("message", "Ready.")))
+		return
+	if not target_node.has_method("harvest"):
+		inventory_changed.emit(inventory, "Aim at terrain or a harvestable resource.")
+		return
+	var result: Dictionary = target_node.call("harvest", active_tool)
 	if result.get("ok", false):
 		var resource_name: String = result.get("resource", "")
 		inventory[resource_name] = int(inventory.get(resource_name, 0)) + int(result.get("amount", 0))
