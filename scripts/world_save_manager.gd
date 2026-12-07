@@ -103,13 +103,25 @@ func get_active_world_id() -> String:
 	return created_id
 
 func set_active_world(world_id: String) -> bool:
-	if not FileAccess.file_exists(_world_path(world_id)):
+	var safe_id := _safe_id(world_id)
+	if not FileAccess.file_exists(_world_path(safe_id)):
+		last_storage_error = "The new world file was not found at " + _world_path(safe_id) + "."
+		push_error("Terra: " + last_storage_error)
 		return false
 	var file := FileAccess.open(ACTIVE_PATH, FileAccess.WRITE)
 	if file == null:
+		last_storage_error = "Could not write the active-world pointer (FileAccess error %d)." % FileAccess.get_open_error()
+		push_error("Terra: " + last_storage_error)
 		return false
-	file.store_string(_safe_id(world_id))
+	file.store_string(safe_id)
+	file.flush()
+	var write_error := file.get_error()
 	file.close()
+	if write_error != OK:
+		last_storage_error = "Could not finish writing the active-world pointer (error %d)." % write_error
+		push_error("Terra: " + last_storage_error)
+		return false
+	last_storage_error = ""
 	return true
 
 func load_world_data(world_id: String = "") -> Dictionary:
