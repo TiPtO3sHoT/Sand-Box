@@ -73,8 +73,9 @@ func configure(follow_target: Node3D, seed_value: int, saved_harvested: Array = 
 			_spawn_placed_object(object_data)
 
 func get_river_center_x(world_z: float) -> float:
-	var broad_curve := sin(world_z * 0.0024 + float(world_seed) * 0.0003) * 72.0
-	var meander := river_noise.get_noise_2d(0.0, world_z) * 34.0
+	var phase := float(world_seed) * 0.0003
+	var broad_curve := (sin(world_z * 0.0024 + phase) - sin(phase)) * 72.0
+	var meander := (river_noise.get_noise_2d(0.0, world_z) - river_noise.get_noise_2d(0.0, 0.0)) * 34.0
 	return broad_curve + meander
 
 func get_height_at(world_x: float, world_z: float) -> float:
@@ -691,6 +692,8 @@ func _add_resource_deposits(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 		var wz := chunk_z * CHUNK_SIZE + lz
 		var h := get_height_at(wx, wz)
 		var moisture := moisture_noise.get_noise_2d(wx, wz)
+		if absf(wx - get_river_center_x(wz)) < 7.0:
+			continue
 		var roll := rng.randf()
 		var kind := "stone"
 		var tool := "shovel"
