@@ -367,11 +367,36 @@ func _save_world() -> void:
 func _focus_first_window_control(window: Window) -> void:
 	if not is_instance_valid(window):
 		return
+	_style_controller_focus_tree(window)
 	for node in window.find_children("*", "Control", true, false):
 		var control := node as Control
 		if control and control.visible and control.focus_mode != Control.FOCUS_NONE and control.is_visible_in_tree():
 			control.grab_focus()
 			return
+
+
+func _style_controller_focus_tree(parent: Node) -> void:
+	var focus_style := StyleBoxFlat.new()
+	focus_style.bg_color = Color(0.36, 0.20, 0.62, 0.18)
+	focus_style.border_color = Color(0.78, 0.66, 1.0, 0.98)
+	focus_style.set_border_width_all(2)
+	focus_style.set_corner_radius_all(7)
+	focus_style.content_margin_left = 5.0
+	focus_style.content_margin_right = 5.0
+	focus_style.content_margin_top = 3.0
+	focus_style.content_margin_bottom = 3.0
+	_apply_controller_focus_style(parent, focus_style)
+
+
+func _apply_controller_focus_style(node: Node, focus_style: StyleBox) -> void:
+	if node is Control:
+		var control := node as Control
+		if control is Button:
+			control.focus_mode = Control.FOCUS_ALL
+		if control.focus_mode != Control.FOCUS_NONE:
+			control.add_theme_stylebox_override("focus", focus_style)
+	for child in node.get_children():
+		_apply_controller_focus_style(child, focus_style)
 
 func _open_backpack_menu() -> void:
 	var window := Window.new()
