@@ -236,3 +236,12 @@ The backpack can sort visible items alphabetically by name, by quantity (highest
 
 ## Per-world backpack storage
 Each world now has a separate persistent storage inventory. Select an item in the backpack to store one or all available units, or retrieve one or all units from storage. Transfers reject invalid quantities and equipped-state markers, update the live inventory, and immediately save the active world. Existing world saves migrate by treating a missing storage field as an empty store.
+
+
+## Controller input hardening
+Controller defaults use distinct actions for gameplay, map, journal, inventory, and menu cancel (Cross/A confirm, Circle/B cancel, Square/X interaction, Triangle/Y camera toggle). Both sticks use a radial dead zone with a remapped response curve, right-stick camera look is frame-rate compensated, and legacy local mappings are migrated while preserving customized bindings. While a Terra menu is open, gameplay movement, camera look, and dive actions are suppressed. The controller settings window opens centered and receives initial focus.
+
+The mapping remains configurable because Android gamepad drivers can expose different layouts. Pair the DualShock 4 in Android Bluetooth settings, open Controller Settings, and verify or adjust each action on the actual device.
+
+## Final Android build validation
+GitHub Actions now runs a Godot 4.3 headless project import and main-scene startup smoke test for pull requests and main-branch pushes. This validates script/resource loading but does not export an Android APK or replace physical-device testing. See [docs/FINAL_BUILD_TEST_PLAN.md](docs/FINAL_BUILD_TEST_PLAN.md) for the final controller, world, save, performance, and Android acceptance checklist.

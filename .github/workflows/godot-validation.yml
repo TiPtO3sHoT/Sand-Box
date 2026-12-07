@@ -1,0 +1,28 @@
+name: Godot validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  godot-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Terra
+        uses: actions/checkout@v4
+
+      - name: Download Godot 4.3
+        shell: bash
+        run: |
+          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip -q Godot_v4.3-stable_linux.x86_64.zip
+          chmod +x Godot_v4.3-stable_linux.x86_64
+
+      - name: Import project and parse scripts
+        run: ./Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --quit
+
+      - name: Launch main scene smoke test
+        run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --quit-after 5

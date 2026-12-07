@@ -33,10 +33,10 @@ var ascend_button: Button
 var descend_button: Button
 var controller_id := -1
 var controller_status_label: Label
-var controller_button_map := {"jump": 0, "interact": 1, "camera": 3, "ascend": 4, "dive": 5, "inventory": 8, "map": 2, "journal": 3, "worlds": 9, "cancel": 1}
+var controller_button_map := {"jump": 0, "interact": 2, "camera": 3, "ascend": 4, "dive": 5, "inventory": 8, "map": 17, "journal": 11, "worlds": 9, "cancel": 1}
 var controller_previous_buttons := {}
 var controller_config_path := "user://terra_controller.cfg"
-var controller_button_names := ["Cross / A", "Circle / B", "Square / Y", "Triangle / X", "L1 / LB", "R1 / RB", "L2 / LT", "R2 / RT", "Share / Back", "Options / Start", "L3", "R3", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "PS / Guide", "Touchpad"]
+var controller_button_names := ["Cross / A", "Circle / B", "Square / X", "Triangle / Y", "L1 / LB", "R1 / RB", "L2 / LT", "R2 / RT", "Share / Back", "Options / Start", "L3", "R3", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "PS / Guide", "Touchpad"]
 var controller_deadzone := 0.18
 var controller_look_sensitivity := 7.0
 var controller_vibration_enabled := true
@@ -438,6 +438,18 @@ func _open_backpack_menu() -> void:
 	layout.add_child(inventory_sort)
 	var selected_inventory_category := "ALL"
 	var selected_inventory_sort := "NAME"
+	var inventory_preferences := ConfigFile.new()
+	if inventory_preferences.load("user://terra_inventory.cfg") == OK:
+		selected_inventory_category = String(inventory_preferences.get_value("view", "category", "ALL"))
+		selected_inventory_sort = String(inventory_preferences.get_value("view", "sort", "NAME"))
+	var category_options := ["ALL", "MATERIALS", "TOOLS", "EQUIPMENT", "CONSUMABLES"]
+	var sort_options := ["NAME", "QUANTITY", "CATEGORY"]
+	if not category_options.has(selected_inventory_category):
+		selected_inventory_category = "ALL"
+	if not sort_options.has(selected_inventory_sort):
+		selected_inventory_sort = "NAME"
+	inventory_filter.select(category_options.find(selected_inventory_category))
+	inventory_sort.select(sort_options.find(selected_inventory_sort))
 	var selected_inventory_item := ""
 	var item_detail_title := Label.new()
 	item_detail_title.text = "SELECT AN ITEM"
@@ -513,11 +525,13 @@ func _open_backpack_menu() -> void:
 	layout.add_child(storage_actions)
 	storage_summary.text = _format_storage_summary()
 	inventory_filter.item_selected.connect(func(index: int):
-		selected_inventory_category = ["ALL", "MATERIALS", "TOOLS", "EQUIPMENT", "CONSUMABLES"][index]
+		selected_inventory_category = category_options[index]
+		_save_backpack_view_preferences(selected_inventory_category, selected_inventory_sort)
 		_refresh_backpack_inventory(inventory_grid, selected_inventory_category, item_detail_title, item_detail_text, selected_inventory_sort)
 	)
 	inventory_sort.item_selected.connect(func(index: int):
-		selected_inventory_sort = ["NAME", "QUANTITY", "CATEGORY"][index]
+		selected_inventory_sort = sort_options[index]
+		_save_backpack_view_preferences(selected_inventory_category, selected_inventory_sort)
 		_refresh_backpack_inventory(inventory_grid, selected_inventory_category, item_detail_title, item_detail_text, selected_inventory_sort)
 	)
 	var equipment_heading := Label.new()
@@ -790,6 +804,15 @@ func _get_inventory_item_description(item_id: String) -> String:
 			return "Placeable campfire kit for a warm, persistent light source."
 		_:
 			return "Collected world resource or crafting material. Keep it for recipes and future survival equipment."
+
+
+func _save_backpack_view_preferences(category: String, sort_mode: String) -> void:
+	var preferences := ConfigFile.new()
+	preferences.set_value("view", "category", category)
+	preferences.set_value("view", "sort", sort_mode)
+	var save_error := preferences.save("user://terra_inventory.cfg")
+	if save_error != OK and is_instance_valid(status_label):
+		status_label.text = "Could not save backpack view preferences."
 
 
 func _refresh_backpack_inventory(grid: GridContainer, category: String = "ALL", detail_title: Label = null, detail_text: Label = null, sort_mode: String = "NAME") -> void:
@@ -1279,17 +1302,29 @@ func _toggle_camera() -> void:
 
 func _load_controller_config() -> void:
 	var config := ConfigFile.new()
-	if config.load(controller_config_path) == OK:
-		for action in controller_button_map.keys():
-			controller_button_map[action] = int(config.get_value("buttons", action, controller_button_map[action]))
-		controller_deadzone = float(config.get_value("settings", "deadzone", controller_deadzone))
-		controller_look_sensitivity = float(config.get_value("settings", "look_sensitivity", controller_look_sensitivity))
-		controller_vibration_enabled = bool(config.get_value("settings", "vibration", controller_vibration_enabled))
+	if config.load(controller_config_path) != OK:
+		return
+	var saved_buttons: Dictionary = config.get_value("buttons", {})
+	var mapping_version := int(config.get_value("settings", "mapping_version", 1))
+	var legacy_defaults := {"jump": 0, "interact": 1, "camera": 3, "ascend": 4, "dive": 5, "inventory": 8, "map": 2, "journal": 3, "worlds": 9, "cancel": 1}
+	for action in controller_button_map.keys():
+		var fallback_button := int(controller_button_map[action])
+		var saved_button := int(saved_buttons.get(action, fallback_button))
+		if mapping_version < 2 and saved_button == int(legacy_defaults.get(action, fallback_button)):
+			continue
+		controller_button_map[action] = clampi(saved_button, 0, controller_button_names.size() - 1)
+	controller_deadzone = clampf(float(config.get_value("settings", "deadzone", controller_deadzone)), 0.05, 0.40)
+	controller_look_sensitivity = clampf(float(config.get_value("settings", "look_sensitivity", controller_look_sensitivity)), 2.0, 14.0)
+	controller_vibration_enabled = bool(config.get_value("settings", "vibration", controller_vibration_enabled))
+	if mapping_version < 2:
+		_save_controller_config()
+
 
 func _save_controller_config() -> void:
 	var config := ConfigFile.new()
 	for action in controller_button_map.keys():
 		config.set_value("buttons", action, int(controller_button_map[action]))
+	config.set_value("settings", "mapping_version", 2)
 	config.set_value("settings", "deadzone", controller_deadzone)
 	config.set_value("settings", "look_sensitivity", controller_look_sensitivity)
 	config.set_value("settings", "vibration", controller_vibration_enabled)
@@ -1326,7 +1361,7 @@ func _open_controller_settings() -> void:
 	profile_choice.add_item("PlayStation / DualShock")
 	profile_choice.add_item("Xbox-style")
 	profile_choice.item_selected.connect(func(index: int):
-		var preset := [0, 1, 3, 4, 5] if index == 0 else [0, 1, 3, 4, 5]
+		var preset := [0, 2, 3, 4, 5] if index == 0 else [0, 2, 3, 4, 5]
 		var actions := ["jump", "interact", "camera", "ascend", "dive"]
 		for i in range(actions.size()):
 			controller_button_map[actions[i]] = preset[i]
@@ -1390,8 +1425,20 @@ func _open_controller_settings() -> void:
 	close_button.text = "DONE"
 	close_button.pressed.connect(window.queue_free)
 	layout.add_child(close_button)
+	window.close_requested.connect(window.queue_free)
+	window.popup_centered()
+	call_deferred("_focus_first_window_control", window)
 
-func _update_controller_input() -> Vector2:
+
+func _apply_controller_deadzone(value: Vector2) -> Vector2:
+	var strength := value.length()
+	if strength <= controller_deadzone:
+		return Vector2.ZERO
+	var remapped_strength := (strength - controller_deadzone) / maxf(1.0 - controller_deadzone, 0.001)
+	return value.normalized() * clampf(remapped_strength, 0.0, 1.0)
+
+
+func _update_controller_input(delta: float) -> Vector2:
 	var devices := Input.get_connected_joypads()
 	if devices.is_empty():
 		controller_id = -1
@@ -1401,48 +1448,58 @@ func _update_controller_input() -> Vector2:
 		return Vector2.ZERO
 	controller_id = int(devices[0])
 	controller_status_label.text = "Controller: " + Input.get_joy_name(controller_id)
-	var movement := Vector2(
-		Input.get_joy_axis(controller_id, JOY_AXIS_LEFT_X),
-		Input.get_joy_axis(controller_id, JOY_AXIS_LEFT_Y)
-	).limit_length(1.0)
-	var look := Vector2(
-		Input.get_joy_axis(controller_id, JOY_AXIS_RIGHT_X),
-		Input.get_joy_axis(controller_id, JOY_AXIS_RIGHT_Y)
-	)
-	if look.length() > controller_deadzone:
-		look_delta += look * controller_look_sensitivity
-	var ascend_down := _controller_button_down("ascend")
-	var dive_down := _controller_button_down("dive")
-	dive_vertical_input = 1.0 if ascend_down and not dive_down else (-1.0 if dive_down and not ascend_down else 0.0)
 	var menu_open := _close_topmost_menu(false)
 	var cancel_down := _controller_button_down("cancel")
 	var cancel_was_down := bool(controller_previous_buttons.get("cancel", false))
 	if cancel_down and not cancel_was_down and menu_open:
 		_close_topmost_menu(true)
 	controller_previous_buttons["cancel"] = cancel_down
-	if not menu_open:
-		for action in ["jump", "interact", "camera", "inventory", "map", "journal", "worlds"]:
-			var down := _controller_button_down(action)
-			var was_down := bool(controller_previous_buttons.get(action, false))
-			if down and not was_down:
-				if action == "jump":
-					_jump()
-				elif action == "interact":
-					_interact()
-				elif action == "camera":
-					_toggle_camera()
-				elif action == "inventory":
-					_open_backpack_menu()
-				elif action == "map":
-					_open_exploration_map()
-				elif action == "journal":
-					_open_landmark_journal()
-				elif action == "worlds":
-					_open_world_menu()
-				if controller_vibration_enabled:
-					Input.start_joy_vibration(controller_id, 0.18, 0.35, 0.12)
-			controller_previous_buttons[action] = down
-	return movement if movement.length() > controller_deadzone else Vector2.ZERO
+	if menu_open:
+		dive_vertical_input = 0.0
+		for action in ["jump", "interact", "camera", "ascend", "dive", "inventory", "map", "journal", "worlds"]:
+			controller_previous_buttons[action] = _controller_button_down(action)
+		return Vector2.ZERO
+	var movement := _apply_controller_deadzone(Vector2(
+		Input.get_joy_axis(controller_id, JOY_AXIS_LEFT_X),
+		Input.get_joy_axis(controller_id, JOY_AXIS_LEFT_Y)
+	).limit_length(1.0))
+	var look := _apply_controller_deadzone(Vector2(
+		Input.get_joy_axis(controller_id, JOY_AXIS_RIGHT_X),
+		Input.get_joy_axis(controller_id, JOY_AXIS_RIGHT_Y)
+	))
+	if not look.is_zero_approx():
+		look_delta += look * controller_look_sensitivity * delta * 60.0
+	var ascend_down := _controller_button_down("ascend")
+	var dive_down := _controller_button_down("dive")
+	dive_vertical_input = 1.0 if ascend_down and not dive_down else (-1.0 if dive_down and not ascend_down else 0.0)
+	for action in ["jump", "interact", "camera", "inventory", "map", "journal", "worlds"]:
+		var down := _controller_button_down(action)
+		var was_down := bool(controller_previous_buttons.get(action, false))
+		if down and not was_down:
+			if action == "jump":
+				_jump()
+			elif action == "interact":
+				_interact()
+			elif action == "camera":
+				_toggle_camera()
+			elif action == "inventory":
+				_open_backpack_menu()
+			elif action == "map":
+				_open_exploration_map()
+			elif action == "journal":
+				_open_landmark_journal()
+			elif action == "worlds":
+				_open_world_menu()
+			if controller_vibration_enabled:
+				Input.start_joy_vibration(controller_id, 0.18, 0.35, 0.12)
+		controller_previous_buttons[action] = down
+		if _close_topmost_menu(false):
+			break
+	controller_previous_buttons["ascend"] = ascend_down
+	controller_previous_buttons["dive"] = dive_down
+	return movement
+
+
 
 
 func _close_topmost_menu(close_menu: bool) -> bool:
@@ -1604,8 +1661,12 @@ func _process(delta: float) -> void:
 		float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
 		float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
 	)
-	var controller_movement := _update_controller_input()
-	var input_vector := controller_movement if controller_movement.length() > 0.1 else (keys if keys.length() > 0.1 else joystick_value)
+	var controller_movement := _update_controller_input(delta)
+	var menu_open := _close_topmost_menu(false)
+	var input_vector := Vector2.ZERO if menu_open else (controller_movement if controller_movement.length() > 0.1 else (keys if keys.length() > 0.1 else joystick_value))
+	if menu_open:
+		dive_vertical_input = 0.0
+		look_delta = Vector2.ZERO
 	var direction := (player.global_transform.basis.x * input_vector.x + player.global_transform.basis.z * input_vector.y).normalized()
 	if is_underwater:
 		var swim_speed := 4.2 if _get_relic_count("swim_fins_equipped") > 0 else 2.8
