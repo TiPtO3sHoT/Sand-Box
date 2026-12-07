@@ -1555,7 +1555,10 @@ func _add_underwater_landmarks(chunk: Node3D, chunk_x: int, chunk_z: int) -> voi
 				var cache := StaticBody3D.new()
 				cache.name = "AncientArtifactCache"
 				cache.set_script(treasure_script)
-				cache.call("configure", "ancient_artifact", 1, "pickaxe", Color(0.92, 0.68, 0.22), 0.5, treasure_id)
+				var relic_types := ["relic_compass", "relic_urn", "relic_tablet"]
+				var relic_type: String = relic_types[rng.randi_range(0, relic_types.size() - 1)]
+				cache.name = "AncientRelicCache_" + relic_type
+				cache.call("configure", relic_type, 1, "pickaxe", Color(0.92, 0.68, 0.22), 0.5, treasure_id)
 				cache.position = Vector3(world_x - min_x + 1.8, height + 0.08, world_z - min_z + 0.7)
 				chunk.add_child(cache)
 
