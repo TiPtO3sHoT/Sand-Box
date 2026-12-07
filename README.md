@@ -108,3 +108,7 @@ Recovered relics provide passive underwater benefits: the Tidal Compass adds 5 s
 
 ## Craftable diving equipment
 The backpack crafting menu now includes a reinforced diving suit recipe requiring 4 sea glass, 3 copper ore, and 1 pearl. Craft it, then equip or remove it from the equipment controls. While equipped, it adds 10 seconds to maximum underwater oxygen; its crafted and equipped state use the existing saved inventory data.
+
+
+## Craftable underwater mobility
+The backpack crafting menu includes reinforced swim fins requiring 3 sea glass, 2 copper ore, and 1 pearl. Equip or remove them from the equipment controls. Equipped fins increase horizontal underwater swim speed by 50%; the crafted and equipped state is saved with the existing inventory data.
