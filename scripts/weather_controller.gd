@@ -4,6 +4,11 @@ extends Node3D
 var target: Node3D
 var environment: Environment
 var sun: DirectionalLight3D
+var sky_material: ProceduralSkyMaterial
+var target_sky_top := Color(0.16, 0.32, 0.52)
+var target_sky_horizon := Color(0.72, 0.82, 0.88)
+var target_ground_bottom := Color(0.12, 0.15, 0.12)
+var target_ground_horizon := Color(0.55, 0.62, 0.52)
 var quality_level := "medium"
 var weather := "clear"
 var rain_particles: GPUParticles3D
@@ -12,10 +17,11 @@ var target_fog_color := Color(0.55, 0.61, 0.68)
 var target_fog_begin := 28.0
 var target_fog_end := 220.0
 
-func configure(follow_target: Node3D, world_environment: Environment, sun_light: DirectionalLight3D, quality: String) -> void:
+func configure(follow_target: Node3D, world_environment: Environment, sun_light: DirectionalLight3D, quality: String, procedural_sky: ProceduralSkyMaterial) -> void:
 	target = follow_target
 	environment = world_environment
 	sun = sun_light
+	sky_material = procedural_sky
 	quality_level = quality
 	_build_rain_effect()
 	set_weather("clear")
@@ -94,6 +100,23 @@ func get_weather() -> String:
 func apply_weather_lighting(daylight: float) -> void:
 	if not is_instance_valid(sun) or not is_instance_valid(environment):
 		return
+	var day_top := Color(0.16, 0.32, 0.52).lerp(Color(0.22, 0.48, 0.72), daylight)
+	var day_horizon := Color(0.16, 0.22, 0.34).lerp(Color(0.72, 0.82, 0.88), daylight)
+	var night_factor := 1.0 - daylight
+	match weather:
+		"overcast":
+			target_sky_top = day_top.lerp(Color(0.22, 0.28, 0.38), 0.38)
+			target_sky_horizon = day_horizon.lerp(Color(0.48, 0.55, 0.64), 0.42)
+		"rain":
+			target_sky_top = day_top.lerp(Color(0.16, 0.22, 0.31), 0.62)
+			target_sky_horizon = day_horizon.lerp(Color(0.39, 0.47, 0.57), 0.58)
+		_:
+			target_sky_top = day_top
+			target_sky_horizon = day_horizon
+	target_ground_bottom = Color(0.025, 0.035, 0.065).lerp(Color(0.12, 0.15, 0.12), daylight)
+	target_ground_horizon = Color(0.12, 0.16, 0.23).lerp(Color(0.55, 0.62, 0.52), daylight)
+	if night_factor > 0.72:
+		target_sky_horizon = target_sky_horizon.lerp(Color(0.045, 0.065, 0.12), (night_factor - 0.72) * 0.75)
 	var base_sun := 0.025 + daylight * 1.35
 	var base_ambient := 0.12 + daylight * 0.58
 	match weather:
@@ -122,3 +145,9 @@ func _process(delta: float) -> void:
 		environment.fog_light_color = environment.fog_light_color.lerp(target_fog_color, blend)
 		environment.fog_depth_begin = lerpf(environment.fog_depth_begin, target_fog_begin, blend)
 		environment.fog_depth_end = lerpf(environment.fog_depth_end, target_fog_end, blend)
+	if is_instance_valid(sky_material):
+		var sky_blend := 1.0 - exp(-delta * 0.8)
+		sky_material.sky_top_color = sky_material.sky_top_color.lerp(target_sky_top, sky_blend)
+		sky_material.sky_horizon_color = sky_material.sky_horizon_color.lerp(target_sky_horizon, sky_blend)
+		sky_material.ground_bottom_color = sky_material.ground_bottom_color.lerp(target_ground_bottom, sky_blend)
+		sky_material.ground_horizon_color = sky_material.ground_horizon_color.lerp(target_ground_horizon, sky_blend)
