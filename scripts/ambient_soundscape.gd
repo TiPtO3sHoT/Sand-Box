@@ -7,6 +7,10 @@ var daylight := 1.0
 var weather := "clear"
 var sound_profile := ""
 var elapsed := 0.0
+var thunder_player: AudioStreamPlayer
+var thunder_elapsed := 0.0
+var thunder_next_delay := 48.0
+var thunder_rng := RandomNumberGenerator.new()
 
 const SAMPLE_RATE := 22050
 const LOOP_SECONDS := 6
@@ -18,6 +22,13 @@ func configure(quality_preset: String) -> void:
 	player.name = "ForestAmbiencePlayer"
 	player.volume_db = _quality_volume()
 	add_child(player)
+	thunder_player = AudioStreamPlayer.new()
+	thunder_player.name = "DistantThunderPlayer"
+	thunder_player.volume_db = -19.0 if quality == "low" else (-16.0 if quality == "medium" else -14.0)
+	thunder_player.stream = _build_thunder()
+	add_child(thunder_player)
+	thunder_rng.randomize()
+	thunder_next_delay = thunder_rng.randf_range(38.0, 72.0)
 	_update_sound_profile(true)
 
 func set_quality_preset(preset: String) -> void:
@@ -26,11 +37,58 @@ func set_quality_preset(preset: String) -> void:
 	quality = preset
 	if is_instance_valid(player):
 		player.volume_db = _quality_volume()
+	if is_instance_valid(thunder_player):
+		thunder_player.volume_db = -19.0 if quality == "low" else (-16.0 if quality == "medium" else -14.0)
 
 func set_conditions(day_value: float, weather_value: String) -> void:
 	daylight = clampf(day_value, 0.0, 1.0)
+	var was_raining := weather == "rain"
 	weather = weather_value
 	_update_sound_profile(false)
+	if weather != "rain":
+		thunder_elapsed = 0.0
+	elif not was_raining:
+		thunder_elapsed = 0.0
+		thunder_next_delay = thunder_rng.randf_range(38.0, 72.0)
+
+func _process(delta: float) -> void:
+	if weather != "rain" or not is_instance_valid(thunder_player):
+		return
+	thunder_elapsed += delta
+	if thunder_elapsed >= thunder_next_delay:
+		thunder_elapsed = 0.0
+		thunder_next_delay = thunder_rng.randf_range(38.0, 72.0)
+		if not thunder_player.playing:
+			thunder_player.play()
+
+func _build_thunder() -> AudioStreamWAV:
+	const THUNDER_RATE := 11025
+	const THUNDER_SECONDS := 3.4
+	var frames := int(THUNDER_RATE * THUNDER_SECONDS)
+	var bytes := PackedByteArray()
+	bytes.resize(frames * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 638291
+	var low_noise := 0.0
+	var deep_noise := 0.0
+	for i in range(frames):
+		var t := float(i) / float(THUNDER_RATE)
+		var white := rng.randf_range(-1.0, 1.0)
+		low_noise = lerpf(low_noise, white, 0.018)
+		deep_noise = lerpf(deep_noise, white, 0.004)
+		var attack := minf(1.0, t / 0.12)
+		var decay := exp(-t * 1.05)
+		var swell := 0.62 + 0.38 * sin(PI * clampf(t / THUNDER_SECONDS, 0.0, 1.0))
+		var rumble := deep_noise * 0.72 + low_noise * 0.38
+		var tone := sin(TAU * (38.0 + 7.0 * sin(t * 1.6)) * t) * 0.20
+		var sample := clampf((rumble + tone) * attack * decay * swell * 0.62, -0.9, 0.9)
+		bytes.encode_s16(i * 2, int(sample * 32767.0))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = THUNDER_RATE
+	stream.stereo = false
+	stream.data = bytes
+	return stream
 
 func _quality_volume() -> float:
 	return -25.0 if quality == "low" else (-21.0 if quality == "medium" else -18.0)
