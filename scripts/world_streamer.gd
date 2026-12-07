@@ -121,10 +121,12 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 func _rebuild_chunk_terrain(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var old_surface := chunk.get_node_or_null("TerrainSurface")
 	if old_surface:
-		old_surface.queue_free()
+		chunk.remove_child(old_surface)
+		old_surface.free()
 	var old_body := chunk.get_node_or_null("TerrainBody")
 	if old_body:
-		old_body.queue_free()
+		chunk.remove_child(old_body)
+		old_body.free()
 	var vertices := PackedVector3Array()
 	var indices := PackedInt32Array()
 	var colors := PackedColorArray()
