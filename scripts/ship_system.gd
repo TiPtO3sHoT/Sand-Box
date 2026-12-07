@@ -41,6 +41,7 @@ var player_was_inside := true
 var previous_ship_position := Vector3.ZERO
 var station_nodes: Dictionary = {}
 var ship_name := "TERRA EXPLORER"
+var hull_color := Color(0.12, 0.19, 0.26)
 var intro_pending := true
 var saved_ship_position := Vector3.ZERO
 var has_saved_ship_position := false
@@ -63,6 +64,7 @@ func _build_ship() -> void:
 	ship_root.name = "TerraExplorer"
 	add_child(ship_root)
 	_build_hull()
+	_apply_hull_color()
 	_build_interior()
 	_build_command_stations()
 	_refresh_upgrade_visuals()
@@ -417,6 +419,24 @@ func upgrade_system(system_id: String) -> String:
 	return system_id.to_upper() + " upgrade installed. Level %d." % int(upgrade_levels[system_id])
 
 
+
+func set_hull_color(next_color: Color) -> void:
+	hull_color = next_color
+	_apply_hull_color()
+	_save_ship_config()
+	ship_status_changed.emit("Hull finish updated.")
+
+func _apply_hull_color() -> void:
+	if not is_instance_valid(ship_root):
+		return
+	for node_name in ["MainKeel", "PortHullFore", "PortHullAft", "StarboardHullFore", "StarboardHullAft", "BowHull", "SternHull"]:
+		var mesh_instance := ship_root.get_node_or_null(node_name + "/MeshInstance3D") as MeshInstance3D
+		if not is_instance_valid(mesh_instance):
+			continue
+		var material := mesh_instance.material_override as StandardMaterial3D
+		if is_instance_valid(material):
+			material.albedo_color = hull_color
+
 func _refresh_upgrade_visuals() -> void:
 	var previous := ship_root.get_node_or_null("InstalledShipModules")
 	if is_instance_valid(previous):
@@ -457,6 +477,7 @@ func _load_ship_config() -> void:
 	if ship_config.load("user://terra_ship.cfg") != OK:
 		return
 	ship_name = String(ship_config.get_value("ship", "name", ship_name))
+	hull_color = ship_config.get_value("ship", "hull_color", hull_color)
 	intro_pending = bool(ship_config.get_value("ship", "intro_pending", intro_pending))
 	fuel_kg = float(ship_config.get_value("ship", "fuel_kg", fuel_kg))
 	thrust_newtons = float(ship_config.get_value("ship", "thrust_newtons", thrust_newtons))
@@ -478,6 +499,7 @@ func _load_ship_config() -> void:
 
 func _save_ship_config() -> void:
 	ship_config.set_value("ship", "name", ship_name)
+	ship_config.set_value("ship", "hull_color", hull_color)
 	ship_config.set_value("ship", "intro_pending", intro_pending)
 	ship_config.set_value("ship", "fuel_kg", fuel_kg)
 	ship_config.set_value("ship", "thrust_newtons", thrust_newtons)
