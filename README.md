@@ -6,7 +6,8 @@ Terra is an Android-first realistic 3D open-world survival and creation sandbox,
 - Procedural noise-based terrain mesh and collision.
 - In-game terrain raise/lower/flatten/smooth and surface paint tools.
 - Undo/redo for terrain, paint, and structure placement; persistent foundations, walls, and pillars.
-- Sky, sunlight, and ambient environment lighting.
+- Procedural biome color variation, seeded ground cover and rock scatter, and a translucent sea-level water surface.
+- A continuous day/night lighting cycle with changing sun warmth and ambient illumination.
 - Placeholder player capsule and first-/third-person camera toggle.
 - Touch movement/look input, jump and camera controls.
 - GL Compatibility renderer selected for mobile.
@@ -18,6 +19,6 @@ Terra is an Android-first realistic 3D open-world survival and creation sandbox,
 4. For Android export, install matching Godot export templates and Android build prerequisites.
 
 ## Status
-This is an evolving engineering foundation, not a finished game or APK. Detailed character art, advanced PBR materials, vegetation variety, water, weather, and the full precision build editor remain future work. Large worlds require chunk streaming, level-of-detail, and device profiling before high-frequency detail is enabled on mobile.
+This is an evolving engineering foundation, not a finished game or APK. This environment pass is a procedural visual foundation: advanced PBR assets, animated water, rivers, lakes, weather, detailed vegetation models, and the full precision build editor remain future work. Large worlds require chunk streaming, level-of-detail, and device profiling before high-frequency detail is enabled on mobile.
 
 See docs/ROADMAP.md.

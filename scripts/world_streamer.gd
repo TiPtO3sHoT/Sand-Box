@@ -15,6 +15,7 @@ var target: Node3D
 var height_noise := FastNoiseLite.new()
 var detail_noise := FastNoiseLite.new()
 var moisture_noise := FastNoiseLite.new()
+var temperature_noise := FastNoiseLite.new()
 var loaded_chunks: Dictionary = {}
 var terrain_deltas: Dictionary = {}
 var depleted_objects: Dictionary = {}
@@ -50,6 +51,9 @@ func configure(follow_target: Node3D, seed_value: int, saved_harvested: Array = 
 	moisture_noise.seed = world_seed + 202
 	moisture_noise.frequency = 0.0035
 	moisture_noise.fractal_octaves = 3
+	temperature_noise.seed = world_seed + 303
+	temperature_noise.frequency = 0.0018
+	temperature_noise.fractal_octaves = 2
 	_refresh_chunks()
 	for object_data in placed_objects:
 		if object_data is Dictionary:
@@ -377,6 +381,9 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	chunk.position = Vector3(chunk_x * CHUNK_SIZE, 0.0, chunk_z * CHUNK_SIZE)
 	_rebuild_chunk_terrain(chunk, chunk_x, chunk_z)
 	_add_chunk_trees(chunk, chunk_x, chunk_z)
+	_add_chunk_ground_cover(chunk, chunk_x, chunk_z)
+	_add_chunk_rocks(chunk, chunk_x, chunk_z)
+	_add_chunk_water(chunk)
 	_add_resource_deposits(chunk, chunk_x, chunk_z)
 	return chunk
 
@@ -441,15 +448,109 @@ func _terrain_color(height: float, world_x: float, world_z: float, grid_x: int =
 		if not painted.is_empty():
 			return Color.from_string(painted, Color(0.34, 0.43, 0.27))
 	var moisture := moisture_noise.get_noise_2d(world_x, world_z)
-	if height < SEA_LEVEL + 1.2:
-		return Color(0.66, 0.58, 0.40)
-	if height > 9.0:
-		return Color(0.48, 0.48, 0.45)
-	if moisture < -0.28:
-		return Color(0.62, 0.53, 0.34)
-	if moisture > 0.30:
-		return Color(0.22, 0.39, 0.22)
-	return Color(0.34, 0.43, 0.27)
+	var temperature := temperature_noise.get_noise_2d(world_x, world_z) - maxf(height, 0.0) * 0.018
+	if height > 12.5 and temperature < 0.05:
+		return Color(0.83, 0.86, 0.87)
+	if height > 8.5:
+		return Color(0.43, 0.44, 0.43)
+	if height < SEA_LEVEL + 1.6:
+		return Color(0.72, 0.63, 0.45)
+	if moisture < -0.30:
+		return Color(0.64, 0.53, 0.32)
+	if moisture > 0.34:
+		return Color(0.19, 0.36, 0.20)
+	if moisture > 0.12:
+		return Color(0.28, 0.43, 0.25)
+	return Color(0.36, 0.44, 0.28)
+
+func _add_chunk_ground_cover(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = abs((world_seed + 11939) ^ (chunk_x * 73856093) ^ (chunk_z * 19349663))
+	var blade := BoxMesh.new()
+	blade.size = Vector3(0.075, 0.42, 0.055)
+	var grass_material := StandardMaterial3D.new()
+	grass_material.albedo_color = Color(0.27, 0.43, 0.19)
+	grass_material.roughness = 1.0
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = blade
+	var transforms: Array[Transform3D] = []
+	for i in range(86):
+		var lx := rng.randf_range(1.0, CHUNK_SIZE - 1.0)
+		var lz := rng.randf_range(1.0, CHUNK_SIZE - 1.0)
+		var wx := chunk_x * CHUNK_SIZE + lx
+		var wz := chunk_z * CHUNK_SIZE + lz
+		var height := get_height_at(wx, wz)
+		var moisture := moisture_noise.get_noise_2d(wx, wz)
+		if height < SEA_LEVEL + 1.8 or height > 8.5 or moisture < -0.22:
+			continue
+		var scale_value := rng.randf_range(0.55, 1.35)
+		var rotation := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(scale_value, scale_value, scale_value))
+		transforms.append(Transform3D(rotation, Vector3(lx, height + 0.18 * scale_value, lz)))
+	multimesh.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		multimesh.set_instance_transform(i, transforms[i])
+	var cover := MultiMeshInstance3D.new()
+	cover.name = "GroundCover"
+	cover.multimesh = multimesh
+	cover.material_override = grass_material
+	cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chunk.add_child(cover)
+
+func _add_chunk_rocks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = abs((world_seed + 2837) ^ (chunk_x * 83492791) ^ (chunk_z * 297121507))
+	var rock_mesh := SphereMesh.new()
+	rock_mesh.radius = 0.48
+	rock_mesh.height = 0.72
+	rock_mesh.radial_segments = 7
+	rock_mesh.rings = 4
+	var rock_material := StandardMaterial3D.new()
+	rock_material.albedo_color = Color(0.39, 0.40, 0.38)
+	rock_material.roughness = 0.96
+	var transforms: Array[Transform3D] = []
+	for i in range(12):
+		var lx := rng.randf_range(2.0, CHUNK_SIZE - 2.0)
+		var lz := rng.randf_range(2.0, CHUNK_SIZE - 2.0)
+		var wx := chunk_x * CHUNK_SIZE + lx
+		var wz := chunk_z * CHUNK_SIZE + lz
+		var height := get_height_at(wx, wz)
+		if height < SEA_LEVEL + 1.5:
+			continue
+		var scale_value := rng.randf_range(0.35, 1.15)
+		var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(scale_value, scale_value * rng.randf_range(0.7, 1.25), scale_value))
+		transforms.append(Transform3D(basis, Vector3(lx, height + 0.12, lz)))
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = rock_mesh
+	multimesh.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		multimesh.set_instance_transform(i, transforms[i])
+	var rocks := MultiMeshInstance3D.new()
+	rocks.name = "RockScatter"
+	rocks.multimesh = multimesh
+	rocks.material_override = rock_material
+	rocks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chunk.add_child(rocks)
+
+func _add_chunk_water(chunk: Node3D) -> void:
+	var water_mesh := PlaneMesh.new()
+	water_mesh.size = Vector2(CHUNK_SIZE, CHUNK_SIZE)
+	var water := MeshInstance3D.new()
+	water.name = "WaterSurface"
+	water.mesh = water_mesh
+	water.position = Vector3(CHUNK_SIZE * 0.5, SEA_LEVEL + 0.025, CHUNK_SIZE * 0.5)
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.10, 0.34, 0.48, 0.78)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	material.roughness = 0.16
+	material.metallic = 0.08
+	material.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	water.material_override = material
+	chunk.add_child(water)
 
 func _add_chunk_trees(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var rng := RandomNumberGenerator.new()
