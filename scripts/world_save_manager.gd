@@ -242,13 +242,36 @@ func save_world_data(world_id: String, world_name: String, world_seed: int, play
 	return _write_payload(world_id, payload)
 
 func _write_payload(world_id: String, payload: Dictionary) -> bool:
-	# Reuse the existing user:// folder; an existing folder is not a failure.
 	if not _ensure_save_directory():
 		return false
-	var temp_path := _temp_path(world_id)
-	var file := FileAccess.open(temp_path, FileAccess.WRITE)
+	var save_path := _world_path(world_id)
+	var backup_path := _backup_path(world_id)
+
+	# Keep the last-known-good save without relying on absolute-path rename,
+	# which can fail on some Android app-private storage implementations.
+	if FileAccess.file_exists(save_path):
+		var previous_bytes := FileAccess.get_file_as_bytes(save_path)
+		if previous_bytes.is_empty():
+			last_storage_error = "Could not read the previous save before updating it."
+			push_error("Terra: " + last_storage_error)
+			return false
+		var backup_file := FileAccess.open(backup_path, FileAccess.WRITE)
+		if backup_file == null:
+			last_storage_error = "Could not create the recovery backup (FileAccess error %d)." % FileAccess.get_open_error()
+			push_error("Terra: " + last_storage_error)
+			return false
+		backup_file.store_buffer(previous_bytes)
+		backup_file.flush()
+		var backup_error := backup_file.get_error()
+		backup_file.close()
+		if backup_error != OK:
+			last_storage_error = "Could not finish writing the recovery backup (error %d)." % backup_error
+			push_error("Terra: " + last_storage_error)
+			return false
+
+	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
-		last_storage_error = "Could not open temporary save (FileAccess error %d)." % FileAccess.get_open_error()
+		last_storage_error = "Could not open world save for writing (FileAccess error %d)." % FileAccess.get_open_error()
 		push_error("Terra: " + last_storage_error)
 		return false
 	file.store_string(JSON.stringify(payload))
@@ -256,27 +279,7 @@ func _write_payload(world_id: String, payload: Dictionary) -> bool:
 	var write_error := file.get_error()
 	file.close()
 	if write_error != OK:
-		last_storage_error = "Writing the save failed (error %d)." % write_error
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
-		push_error("Terra: " + last_storage_error)
-		return false
-	var absolute_save := ProjectSettings.globalize_path(_world_path(world_id))
-	var absolute_backup := ProjectSettings.globalize_path(_backup_path(world_id))
-	var absolute_temp := ProjectSettings.globalize_path(temp_path)
-	if FileAccess.file_exists(_backup_path(world_id)):
-		DirAccess.remove_absolute(absolute_backup)
-	if FileAccess.file_exists(_world_path(world_id)):
-		var backup_error := DirAccess.rename_absolute(absolute_save, absolute_backup)
-		if backup_error != OK:
-			last_storage_error = "Could not preserve previous save (rename error %d)." % backup_error
-			DirAccess.remove_absolute(absolute_temp)
-			push_error("Terra: " + last_storage_error)
-			return false
-	var rename_error := DirAccess.rename_absolute(absolute_temp, absolute_save)
-	if rename_error != OK:
-		if FileAccess.file_exists(_backup_path(world_id)):
-			DirAccess.rename_absolute(absolute_backup, absolute_save)
-		last_storage_error = "Could not finalize save file (rename error %d)." % rename_error
+		last_storage_error = "Writing the world save failed (error %d)." % write_error
 		push_error("Terra: " + last_storage_error)
 		return false
 	last_storage_error = ""
