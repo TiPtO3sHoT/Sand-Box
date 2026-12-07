@@ -233,13 +233,13 @@ func set_world_title(world_name: String) -> void:
 
 func _on_inventory_changed(items: Dictionary, status: String) -> void:
 	if inventory_label:
-		inventory_label.text = "BACKPACK\nWood %d  Soil %d\nStone %d  Sand %d\nClay %d  Iron %d\nCoal %d  Gold %d\nCrystal %d\nSea glass %d  Pearls %d\nAbyssal crystal %d  Relics %d" % [
+		inventory_label.text = "BACKPACK\nWood %d  Soil %d\nStone %d  Sand %d\nClay %d  Iron %d\nCoal %d  Gold %d\nCrystal %d\nSea glass %d  Pearls %d\nAbyssal crystal %d  Glow kelp %d\nRelics %d" % [
 			int(items.get("wood", 0)), int(items.get("soil", 0)),
 			int(items.get("stone", 0)), int(items.get("sand", 0)),
 			int(items.get("clay", 0)), int(items.get("iron_ore", 0)),
 			int(items.get("coal", 0)), int(items.get("gold_ore", 0)),
 			int(items.get("crystal", 0)), int(items.get("sea_glass", 0)),
-			int(items.get("pearl", 0)), int(items.get("abyssal_crystal", 0)), int(items.get("relic_compass", 0)) + int(items.get("relic_urn", 0)) + int(items.get("relic_tablet", 0)) + int(items.get("ancient_artifact", 0))
+			int(items.get("pearl", 0)), int(items.get("abyssal_crystal", 0)), int(items.get("glow_kelp", 0)), int(items.get("relic_compass", 0)) + int(items.get("relic_urn", 0)) + int(items.get("relic_tablet", 0)) + int(items.get("ancient_artifact", 0))
 		]
 	if status_label:
 		status_label.text = status
