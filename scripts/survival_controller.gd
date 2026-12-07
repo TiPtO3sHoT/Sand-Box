@@ -12,7 +12,7 @@ var held_abyssal_lantern: OmniLight3D
 var inventory: Dictionary = {
 	"wood": 0, "stone": 0, "sand": 0, "clay": 0, "soil": 0,
 	"iron_ore": 0, "coal": 0, "gold_ore": 0, "crystal": 0,
-	"copper_ore": 0, "sea_glass": 0, "pearl": 0, "abyssal_crystal": 0, "ancient_artifact": 0,
+	"copper_ore": 0, "sea_glass": 0, "pearl": 0, "abyssal_crystal": 0, "glow_kelp": 0, "ancient_artifact": 0,
 	"relic_compass": 0, "relic_urn": 0, "relic_tablet": 0,
 	"diving_suit": 0, "diving_suit_equipped": 0, "swim_fins": 0, "swim_fins_equipped": 0,
 	"abyssal_rebreather": 0, "abyssal_rebreather_equipped": 0, "abyssal_lantern": 0,
