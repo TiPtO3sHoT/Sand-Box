@@ -187,6 +187,15 @@ func _open_backpack_menu() -> void:
 		_refresh_backpack_inventory(inventory_grid)
 	)
 	equipment_row.add_child(torch_button)
+	var flashlight_button := Button.new()
+	flashlight_button.text = "FLASHLIGHT ON / OFF"
+	flashlight_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	flashlight_button.custom_minimum_size = Vector2(0, 48)
+	flashlight_button.pressed.connect(func():
+		survival.call("toggle_flashlight")
+		_refresh_backpack_inventory(inventory_grid)
+	)
+	equipment_row.add_child(flashlight_button)
 	var campfire_button := Button.new()
 	campfire_button.text = "PLACE CAMPFIRE"
 	campfire_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -282,7 +291,7 @@ func _open_exploration_map() -> void:
 	map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map_view.custom_minimum_size = Vector2(280, 280)
-	map_view.call("configure", main_node.get("world"), player, main_node.get("map_markers"))
+	map_view.call("configure", main_node.get("world"), player, main_node.get("map_markers"), main_node.get("explored_cells"))
 	layout.add_child(map_view)
 	var waypoint_row := HBoxContainer.new()
 	var marker_list := Label.new()
