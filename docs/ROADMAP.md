@@ -245,3 +245,11 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] At zero oxygen, confirm OXYGEN DEPLETED warning appears and existing emergency ascent assist remains active.
 - [ ] Surface and confirm the warning hides; dive again and confirm warning state follows the remaining oxygen.
 - [ ] Check warning and gear rows do not overlap on narrow Android displays.
+
+
+## Oxygen meter validation
+- [ ] Confirm the oxygen meter appears only while underwater.
+- [ ] Confirm the fill decreases proportionally as oxygen drains and increases while surfaced.
+- [ ] Confirm the meter changes from cyan to amber at 15 seconds and red at 8 seconds.
+- [ ] Confirm equipment bonuses correctly change the meter's full capacity.
+- [ ] Check the meter, capsule button, depth and warning labels on narrow Android screens.
