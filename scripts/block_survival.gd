@@ -23,6 +23,7 @@ const BLOCK_COLORS := {
 	9: Color(0.83,0.69,0.28), 10: Color(0.25,0.85,0.95)
 }
 const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore"}
+const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit"}
 
 var world_seed := 0
 var blocks: Dictionary = {}
@@ -568,7 +569,7 @@ func _update_inventory_panel() -> void:
 	if not is_instance_valid(inventory_label): return
 	var lines := []
 	for id in range(1,16):
-		var label := String(BLOCK_NAMES.get(id,"Planks" if id == 11 else "Sticks" if id == 12 else "Pickaxe" if id == 13 else "Torch" if id == 14 else "Fruit"))
+		var label := String(ITEM_NAMES.get(id,"Unknown"))
 		lines.append("%s: %d" % [label,int(inventory.get(id,0))])
 	inventory_label.text = "\n".join(lines)
 
