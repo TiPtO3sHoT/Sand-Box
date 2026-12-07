@@ -1204,6 +1204,42 @@ func _add_chunk_rocks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	rocks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chunk.add_child(rocks)
 
+func _make_water_material(base_color: Color, ripple_strength: float = 1.0) -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
+uniform vec4 water_tint : source_color = vec4(0.08, 0.30, 0.43, 0.86);
+uniform float ripple_strength : hint_range(0.0, 1.5) = 1.0;
+uniform float wave_speed = 0.55;
+varying vec3 world_position;
+void vertex() {
+	vec3 world_vertex = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float wave_a = sin(world_vertex.x * 0.19 + TIME * wave_speed) * cos(world_vertex.z * 0.13 - TIME * wave_speed * 0.72);
+	float wave_b = sin(world_vertex.x * 0.075 - world_vertex.z * 0.11 + TIME * wave_speed * 0.48);
+	VERTEX.y += (wave_a * 0.018 + wave_b * 0.012) * ripple_strength;
+	world_position = world_vertex;
+}
+void fragment() {
+	float ripple_a = sin(world_position.x * 0.22 + TIME * wave_speed) * cos(world_position.z * 0.17 - TIME * wave_speed * 0.8);
+	float ripple_b = sin((world_position.x + world_position.z) * 0.12 - TIME * wave_speed * 0.55);
+	float ripple = (ripple_a * 0.5 + ripple_b * 0.5) * ripple_strength;
+	float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.2);
+	vec3 deep_color = water_tint.rgb * 0.72;
+	vec3 surface_color = water_tint.rgb * 1.18;
+	ALBEDO = mix(deep_color, surface_color, clamp(0.42 + ripple * 0.12 + fresnel * 0.24, 0.0, 1.0));
+	ROUGHNESS = mix(0.24, 0.12, clamp(fresnel + ripple * 0.15, 0.0, 1.0));
+	METALLIC = 0.04;
+	SPECULAR = 0.55;
+	ALPHA = water_tint.a;
+}
+"""
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("water_tint", base_color)
+	material.set_shader_parameter("ripple_strength", ripple_strength)
+	return material
+
 func _add_chunk_river(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var river_half_width := 5.5
 	var river_surface := SEA_LEVEL + 0.28
@@ -1246,13 +1282,7 @@ func _add_chunk_river(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	river.name = "RiverSurface"
 	river.mesh = river_mesh
 	river.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.06, 0.28, 0.40, 0.88)
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.roughness = 0.2
-	material.metallic = 0.06
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	river.material_override = material
+	river.material_override = _make_water_material(Color(0.06, 0.28, 0.40, 0.88), 1.25)
 	chunk.add_child(river)
 
 func _add_chunk_lakes(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
@@ -1307,13 +1337,7 @@ func _add_chunk_lakes(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	lake.name = "LakeSurfaces"
 	lake.mesh = lake_mesh
 	lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.08, 0.30, 0.43, 0.86)
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.roughness = 0.18
-	material.metallic = 0.05
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	lake.material_override = material
+	lake.material_override = _make_water_material(Color(0.08, 0.30, 0.43, 0.86), 0.72)
 	chunk.add_child(lake)
 
 func _add_chunk_water(chunk: Node3D) -> void:
@@ -1324,15 +1348,7 @@ func _add_chunk_water(chunk: Node3D) -> void:
 	water.mesh = water_mesh
 	water.position = Vector3(CHUNK_SIZE * 0.5, SEA_LEVEL + 0.025, CHUNK_SIZE * 0.5)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.10, 0.34, 0.48, 0.78)
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	material.roughness = 0.16
-	material.metallic = 0.08
-	material.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	water.material_override = material
+	water.material_override = _make_water_material(Color(0.10, 0.34, 0.48, 0.78), 1.0)
 	chunk.add_child(water)
 
 func _add_chunk_landmarks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
