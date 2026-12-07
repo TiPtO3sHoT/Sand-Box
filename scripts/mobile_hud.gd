@@ -326,6 +326,15 @@ func _open_backpack_menu() -> void:
 		_refresh_backpack_inventory(inventory_grid)
 	)
 	layout.add_child(rebreather_button)
+	var lantern_button := Button.new()
+	lantern_button.text = "ABYSSAL LANTERN ON / OFF"
+	lantern_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lantern_button.custom_minimum_size = Vector2(0, 48)
+	lantern_button.pressed.connect(func():
+		survival.call("toggle_abyssal_lantern")
+		_refresh_backpack_inventory(inventory_grid)
+	)
+	layout.add_child(lantern_button)
 	var recipe_heading := Label.new()
 	recipe_heading.text = "CRAFTING RECIPES"
 	recipe_heading.add_theme_font_size_override("font_size", 18)
