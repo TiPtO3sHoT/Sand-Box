@@ -192,3 +192,12 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Confirm the emissive fronds remain visible in underwater lighting without excessive brightness.
 - [ ] Save, reload, and revisit the patch location; confirm harvested Glow Kelp does not respawn.
 - [ ] Check visual readability and performance on the Galaxy A15.
+
+
+## Glow Kelp Flare validation
+- [ ] Gather 2 Glow Kelp and 1 Sea Glass; craft two Glow Kelp Flares.
+- [ ] Confirm crafting fails without sufficient ingredients and does not consume partial costs.
+- [ ] Toggle the flare on and confirm the teal bulb follows the camera and lights nearby underwater terrain within 9 meters.
+- [ ] Toggle it off and confirm the light node is removed without consuming the flare.
+- [ ] Save/reload and confirm crafted flare counts persist while the active light starts off.
+- [ ] Check visual brightness, backpack control sizing, and performance on the Galaxy A15.

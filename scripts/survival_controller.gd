@@ -9,13 +9,14 @@ var active_tool := "shovel"
 var held_torch: Node3D
 var held_flashlight: SpotLight3D
 var held_abyssal_lantern: OmniLight3D
+var held_glow_kelp_flare: Node3D
 var inventory: Dictionary = {
 	"wood": 0, "stone": 0, "sand": 0, "clay": 0, "soil": 0,
 	"iron_ore": 0, "coal": 0, "gold_ore": 0, "crystal": 0,
 	"copper_ore": 0, "sea_glass": 0, "pearl": 0, "abyssal_crystal": 0, "glow_kelp": 0, "ancient_artifact": 0,
 	"relic_compass": 0, "relic_urn": 0, "relic_tablet": 0,
 	"diving_suit": 0, "diving_suit_equipped": 0, "swim_fins": 0, "swim_fins_equipped": 0,
-	"abyssal_rebreather": 0, "abyssal_rebreather_equipped": 0, "abyssal_lantern": 0,
+	"abyssal_rebreather": 0, "abyssal_rebreather_equipped": 0, "abyssal_lantern": 0, "glow_kelp_flare": 0,
 	"wood_plank": 0, "stone_brick": 0, "campfire_kit": 0, "torch": 0, "flashlight": 0
 }
 var tools: Array[String] = ["axe", "shovel", "pickaxe", "map", "flashlight"]
@@ -29,7 +30,8 @@ const CRAFTING_RECIPES: Dictionary = {
 	"diving_suit": {"name": "Reinforced Diving Suit", "output": 1, "cost": {"sea_glass": 4, "copper_ore": 3, "pearl": 1}, "description": "A pressure-resistant suit. Equip it for 10 extra seconds of underwater oxygen."},
 	"swim_fins": {"name": "Reinforced Swim Fins", "output": 1, "cost": {"sea_glass": 3, "copper_ore": 2, "pearl": 1}, "description": "Equip these fins to swim 50% faster underwater."},
 	"abyssal_rebreather": {"name": "Abyssal Rebreather", "output": 1, "cost": {"abyssal_crystal": 2, "copper_ore": 2, "sea_glass": 2}, "description": "A crystal-powered breathing regulator. Equip it for 15 extra seconds of underwater oxygen."},
-	"abyssal_lantern": {"name": "Abyssal Lantern", "output": 1, "cost": {"abyssal_crystal": 1, "sea_glass": 2, "copper_ore": 1}, "description": "A cool crystal-powered light that follows your view and illuminates dark underwater spaces."}
+	"abyssal_lantern": {"name": "Abyssal Lantern", "output": 1, "cost": {"abyssal_crystal": 1, "sea_glass": 2, "copper_ore": 1}, "description": "A cool crystal-powered light that follows your view and illuminates dark underwater spaces."},
+	"glow_kelp_flare": {"name": "Glow Kelp Flare", "output": 2, "cost": {"glow_kelp": 2, "sea_glass": 1}, "description": "A reusable bioluminescent hand light with a soft teal glow for nearby underwater visibility."}
 }
 
 func get_crafting_recipes() -> Dictionary:
@@ -203,6 +205,53 @@ func toggle_abyssal_lantern() -> bool:
 	held_abyssal_lantern.shadow_enabled = false
 	camera.add_child(held_abyssal_lantern)
 	inventory_changed.emit(inventory, "Abyssal Lantern on. Cool crystal light follows your view.")
+	return true
+
+
+func is_glow_kelp_flare_active() -> bool:
+	return is_instance_valid(held_glow_kelp_flare)
+
+
+func toggle_glow_kelp_flare() -> bool:
+	if is_instance_valid(held_glow_kelp_flare):
+		held_glow_kelp_flare.queue_free()
+		held_glow_kelp_flare = null
+		inventory_changed.emit(inventory, "Glow Kelp Flare switched off.")
+		return true
+	if int(inventory.get("glow_kelp_flare", 0)) < 1:
+		inventory_changed.emit(inventory, "Craft a Glow Kelp Flare first.")
+		return false
+	if not is_instance_valid(player):
+		return false
+	var camera := player.get_node_or_null("CameraPivot/Camera3D") as Camera3D
+	if camera == null:
+		return false
+	var flare := Node3D.new()
+	flare.name = "HeldGlowKelpFlare"
+	var bulb := MeshInstance3D.new()
+	var bulb_mesh := SphereMesh.new()
+	bulb_mesh.radius = 0.085
+	bulb_mesh.height = 0.17
+	bulb.mesh = bulb_mesh
+	var glow_material := StandardMaterial3D.new()
+	glow_material.albedo_color = Color(0.12, 0.88, 0.72)
+	glow_material.emission_enabled = true
+	glow_material.emission = Color(0.08, 1.0, 0.72)
+	glow_material.emission_energy_multiplier = 2.2
+	bulb.material_override = glow_material
+	bulb.position = Vector3(0.32, -0.22, -0.52)
+	flare.add_child(bulb)
+	var light := OmniLight3D.new()
+	light.position = Vector3(0.32, -0.22, -0.52)
+	light.light_color = Color(0.22, 1.0, 0.78)
+	light.light_energy = 1.1
+	light.omni_range = 9.0
+	light.omni_attenuation = 1.35
+	light.shadow_enabled = false
+	flare.add_child(light)
+	camera.add_child(flare)
+	held_glow_kelp_flare = flare
+	inventory_changed.emit(inventory, "Glow Kelp Flare on. Soft teal light follows your view.")
 	return true
 
 

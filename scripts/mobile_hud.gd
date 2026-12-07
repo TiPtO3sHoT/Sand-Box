@@ -344,6 +344,15 @@ func _open_backpack_menu() -> void:
 		_refresh_backpack_inventory(inventory_grid)
 	)
 	layout.add_child(lantern_button)
+	var kelp_flare_button := Button.new()
+	kelp_flare_button.text = "GLOW KELP FLARE ON / OFF"
+	kelp_flare_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kelp_flare_button.custom_minimum_size = Vector2(0, 48)
+	kelp_flare_button.pressed.connect(func():
+		survival.call("toggle_glow_kelp_flare")
+		_refresh_backpack_inventory(inventory_grid)
+	)
+	layout.add_child(kelp_flare_button)
 	var recipe_heading := Label.new()
 	recipe_heading.text = "CRAFTING RECIPES"
 	recipe_heading.add_theme_font_size_override("font_size", 18)
