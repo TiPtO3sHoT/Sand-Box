@@ -20,6 +20,7 @@ var is_underwater := false
 var oxygen_remaining := 30.0
 var oxygen_depleted_announced := false
 var oxygen_label: Label
+var oxygen_meter: ProgressBar
 var oxygen_warning_label: Label
 var oxygen_capsule_button: Button
 var depth_label: Label
@@ -57,9 +58,34 @@ func _ready() -> void:
 	oxygen_label.visible = false
 	oxygen_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(oxygen_label)
+	oxygen_meter = ProgressBar.new()
+	oxygen_meter.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	oxygen_meter.position = Vector2(-110, 132)
+	oxygen_meter.custom_minimum_size = Vector2(180, 10)
+	oxygen_meter.min_value = 0.0
+	oxygen_meter.max_value = 1.0
+	oxygen_meter.value = 1.0
+	oxygen_meter.show_percentage = false
+	oxygen_meter.visible = false
+	oxygen_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var oxygen_track := StyleBoxFlat.new()
+	oxygen_track.bg_color = Color(0.04, 0.10, 0.14, 0.85)
+	oxygen_track.corner_radius_top_left = 5
+	oxygen_track.corner_radius_top_right = 5
+	oxygen_track.corner_radius_bottom_left = 5
+	oxygen_track.corner_radius_bottom_right = 5
+	oxygen_meter.add_theme_stylebox_override("background", oxygen_track)
+	var oxygen_fill := StyleBoxFlat.new()
+	oxygen_fill.bg_color = Color(0.22, 0.82, 0.94, 1.0)
+	oxygen_fill.corner_radius_top_left = 5
+	oxygen_fill.corner_radius_top_right = 5
+	oxygen_fill.corner_radius_bottom_left = 5
+	oxygen_fill.corner_radius_bottom_right = 5
+	oxygen_meter.add_theme_stylebox_override("fill", oxygen_fill)
+	root.add_child(oxygen_meter)
 	oxygen_warning_label = Label.new()
 	oxygen_warning_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	oxygen_warning_label.position = Vector2(-125, 180)
+	oxygen_warning_label.position = Vector2(-125, 194)
 	oxygen_warning_label.add_theme_font_size_override("font_size", 15)
 	oxygen_warning_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.30))
 	oxygen_warning_label.visible = false
@@ -75,7 +101,7 @@ func _ready() -> void:
 	root.add_child(oxygen_capsule_button)
 	depth_label = Label.new()
 	depth_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	depth_label.position = Vector2(-110, 136)
+	depth_label.position = Vector2(-110, 150)
 	depth_label.add_theme_font_size_override("font_size", 16)
 	depth_label.add_theme_color_override("font_color", Color(0.72, 0.82, 1.0))
 	depth_label.visible = false
@@ -83,7 +109,7 @@ func _ready() -> void:
 	root.add_child(depth_label)
 	pressure_label = Label.new()
 	pressure_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	pressure_label.position = Vector2(-110, 158)
+	pressure_label.position = Vector2(-110, 172)
 	pressure_label.add_theme_font_size_override("font_size", 14)
 	pressure_label.add_theme_color_override("font_color", Color(1.0, 0.72, 0.42))
 	pressure_label.visible = false
@@ -91,7 +117,7 @@ func _ready() -> void:
 	root.add_child(pressure_label)
 	dive_gear_label = Label.new()
 	dive_gear_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	dive_gear_label.position = Vector2(-170, 202)
+	dive_gear_label.position = Vector2(-170, 216)
 	dive_gear_label.add_theme_font_size_override("font_size", 12)
 	dive_gear_label.add_theme_color_override("font_color", Color(0.68, 0.94, 0.90))
 	dive_gear_label.visible = false
@@ -925,6 +951,7 @@ func _process(delta: float) -> void:
 		underwater_overlay.visible = is_underwater
 		underwater_label.visible = is_underwater
 		oxygen_label.visible = is_underwater
+		oxygen_meter.visible = is_underwater
 		oxygen_warning_label.visible = is_underwater and oxygen_remaining <= 15.0
 		var inventory_items: Dictionary = survival.get("inventory") if is_instance_valid(survival) else {}
 		oxygen_capsule_button.visible = is_underwater and int(inventory_items.get("oxygen_capsule", 0)) > 0
@@ -962,6 +989,11 @@ func _process(delta: float) -> void:
 			var oxygen_seconds := int(ceil(oxygen_remaining))
 			var oxygen_max := int(_get_max_oxygen_seconds())
 			oxygen_label.text = "OXYGEN  %02d:%02d / %02d:%02d" % [int(oxygen_seconds / 60), oxygen_seconds % 60, int(oxygen_max / 60), oxygen_max % 60]
+			oxygen_meter.value = clampf(oxygen_remaining / maxf(_get_max_oxygen_seconds(), 0.01), 0.0, 1.0)
+			var meter_color := Color(1.0, 0.24, 0.18) if oxygen_remaining <= 8.0 else (Color(1.0, 0.64, 0.24) if oxygen_remaining <= 15.0 else Color(0.22, 0.82, 0.94))
+			var meter_fill := oxygen_meter.get_theme_stylebox("fill") as StyleBoxFlat
+			if meter_fill:
+				meter_fill.bg_color = meter_color
 			oxygen_label.add_theme_color_override("font_color", Color(1.0, 0.48, 0.30) if oxygen_remaining <= 8.0 else Color(0.72, 0.94, 1.0))
 			if oxygen_remaining <= 0.0:
 				oxygen_warning_label.text = "OXYGEN DEPLETED — ASCEND NOW"
