@@ -6,6 +6,7 @@ var world_seed: int
 var world_id := "default"
 var world_name := "My First World"
 var survival: Node
+var impact_feedback: Node3D
 var save_manager: Node
 var loaded_world_data: Dictionary = {}
 var world_environment: WorldEnvironment
@@ -27,6 +28,7 @@ func _ready() -> void:
 	if settings_config.load("user://terra_settings.cfg") == OK:
 		quality_level = String(settings_config.get_value("graphics", "quality", "medium"))
 	_setup_environment()
+	_setup_impact_feedback()
 	_setup_player()
 	_setup_world()
 	_setup_lighting()
@@ -58,6 +60,12 @@ func _setup_lighting() -> void:
 	sun_light.light_energy = 1.25
 	sun_light.shadow_enabled = quality_level != "low"
 	add_child(sun_light)
+
+func _setup_impact_feedback() -> void:
+	impact_feedback = Node3D.new()
+	impact_feedback.name = "ImpactFeedback"
+	impact_feedback.set_script(load("res://scripts/impact_feedback.gd"))
+	add_child(impact_feedback)
 
 func _setup_player() -> void:
 	player = CharacterBody3D.new()
@@ -224,6 +232,8 @@ func apply_creation_tool(tool_name: String) -> bool:
 			survival.inventory_changed.emit(survival.get("inventory"), String(paint_result.get("message", "Paint ready.")))
 		return bool(paint_result.get("ok", false))
 	var result: Dictionary = world.call("edit_terrain_at", point, tool_name, 3.4, 0.72)
+	if bool(result.get("ok", false)) and is_instance_valid(impact_feedback):
+		impact_feedback.call("play_impact", point, "rock")
 	if survival:
 		survival.inventory_changed.emit(survival.get("inventory"), String(result.get("message", "Creation tool ready.")))
 	return bool(result.get("ok", false))
