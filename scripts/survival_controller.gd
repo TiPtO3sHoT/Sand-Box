@@ -175,6 +175,10 @@ func toggle_flashlight() -> bool:
 	inventory_changed.emit(inventory, "Flashlight on. Focused beam follows your view.")
 	return true
 
+func is_abyssal_lantern_active() -> bool:
+	return is_instance_valid(held_abyssal_lantern)
+
+
 func toggle_abyssal_lantern() -> bool:
 	if is_instance_valid(held_abyssal_lantern):
 		held_abyssal_lantern.queue_free()

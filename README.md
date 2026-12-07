@@ -124,3 +124,7 @@ The backpack crafting menu includes an Abyssal Rebreather requiring 2 Abyssal Cr
 
 ## Abyssal Lantern
 Craft an Abyssal Lantern in the backpack using 1 Abyssal Crystal, 2 sea glass, and 1 copper ore. Its equipment control toggles a cool cyan OmniLight attached to the camera, giving the player a view-following 18-meter light source for exploring dark underwater areas. The crafted lantern is stored in the existing inventory save; its light turns off when toggled off or when the session ends.
+
+
+## Dive Status HUD
+While underwater, a compact gear line appears beneath the depth readout. It reports equipped diving suit, Abyssal Rebreather, and swim fins, plus whether the Abyssal Lantern is currently switched on. With no active upgrades it reports STANDARD KIT. The line hides at the surface and does not alter oxygen, movement, or equipment behavior.

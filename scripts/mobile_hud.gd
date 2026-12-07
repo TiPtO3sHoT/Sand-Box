@@ -21,6 +21,7 @@ var oxygen_remaining := 30.0
 var oxygen_depleted_announced := false
 var oxygen_label: Label
 var depth_label: Label
+var dive_gear_label: Label
 const BASE_MAX_OXYGEN_SECONDS := 30.0
 const BASE_OXYGEN_RECOVERY_PER_SECOND := 6.0
 const WATER_SURFACE_LEVEL := -2.0
@@ -61,6 +62,14 @@ func _ready() -> void:
 	depth_label.visible = false
 	depth_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(depth_label)
+	dive_gear_label = Label.new()
+	dive_gear_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	dive_gear_label.position = Vector2(-170, 160)
+	dive_gear_label.add_theme_font_size_override("font_size", 12)
+	dive_gear_label.add_theme_color_override("font_color", Color(0.68, 0.94, 0.90))
+	dive_gear_label.visible = false
+	dive_gear_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(dive_gear_label)
 	var stick := Panel.new()
 	stick.custom_minimum_size = Vector2(150, 150)
 	stick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -858,11 +867,22 @@ func _process(delta: float) -> void:
 		underwater_label.visible = is_underwater
 		oxygen_label.visible = is_underwater
 		depth_label.visible = is_underwater
+		dive_gear_label.visible = is_underwater
 		if is_underwater:
 			var depth := maxf(WATER_SURFACE_LEVEL - player.global_position.y, 0.0)
 			underwater_overlay.color = Color(0.035, 0.22, 0.34, lerpf(0.08, 0.19, clampf(depth / 18.0, 0.0, 1.0)))
 			var depth_zone := "ABYSS" if depth >= 8.0 else ("REEF" if depth >= 4.0 else "SHELF")
 			depth_label.text = "DEPTH  %.1f m  •  %s" % [depth, depth_zone]
+			var gear_parts: Array[String] = []
+			if _get_relic_count("diving_suit_equipped") > 0:
+				gear_parts.append("SUIT")
+			if _get_relic_count("abyssal_rebreather_equipped") > 0:
+				gear_parts.append("REBREATHER")
+			if _get_relic_count("swim_fins_equipped") > 0:
+				gear_parts.append("FINS")
+			if is_instance_valid(survival) and bool(survival.call("is_abyssal_lantern_active")):
+				gear_parts.append("LANTERN")
+			dive_gear_label.text = "GEAR  " + ("  •  ".join(gear_parts) if not gear_parts.is_empty() else "STANDARD KIT")
 			depth_label.add_theme_color_override("font_color", Color(0.78, 0.66, 1.0) if depth_zone == "ABYSS" else Color(0.72, 0.88, 1.0))
 			var oxygen_seconds := int(ceil(oxygen_remaining))
 			var oxygen_max := int(_get_max_oxygen_seconds())
