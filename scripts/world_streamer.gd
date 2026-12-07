@@ -587,8 +587,8 @@ func _add_chunk_rocks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	chunk.add_child(rocks)
 
 func _add_chunk_river(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
-	const RIVER_HALF_WIDTH := 5.5
-	const RIVER_SURFACE := SEA_LEVEL + 0.28
+	var river_half_width := 5.5
+	var river_surface := SEA_LEVEL + 0.28
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var indices := PackedInt32Array()
@@ -599,14 +599,14 @@ func _add_chunk_river(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 		var local_z := float(step) / float(GRID_STEPS) * CHUNK_SIZE
 		var world_z := float(chunk_z) * CHUNK_SIZE + local_z
 		var center_x := get_river_center_x(world_z)
-		var river_left := center_x - RIVER_HALF_WIDTH
-		var river_right := center_x + RIVER_HALF_WIDTH
+		var river_left := center_x - river_half_width
+		var river_right := center_x + river_half_width
 		if river_right >= chunk_min_x and river_left <= chunk_max_x:
 			intersects_chunk = true
 		var left_x := clampf(river_left, chunk_min_x, chunk_max_x) - chunk_min_x
 		var right_x := clampf(river_right, chunk_min_x, chunk_max_x) - chunk_min_x
-		vertices.append(Vector3(left_x, RIVER_SURFACE, local_z))
-		vertices.append(Vector3(right_x, RIVER_SURFACE, local_z))
+		vertices.append(Vector3(left_x, river_surface, local_z))
+		vertices.append(Vector3(right_x, river_surface, local_z))
 		normals.append(Vector3.UP)
 		normals.append(Vector3.UP)
 	if not intersects_chunk:
