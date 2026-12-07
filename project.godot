@@ -10,6 +10,7 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.48, 0.68, 0.82, 1)
+textures/vram_compression/import_etc2_astc=true
 
 [display]
 window/size/viewport_width=1280
@@ -18,3 +19,4 @@ window/stretch/mode="canvas_items"
 
 [physics]
 3d/default_gravity=9.8
+
