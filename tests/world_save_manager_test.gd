@@ -44,5 +44,17 @@ func _run() -> void:
 	assert(not backup_data.is_empty(), "Damaged primary did not recover from backup")
 	assert(String(backup_data.get("world_name", "")) == "My First World", "Backup did not preserve the previous valid world state")
 
+	# New-world creation records the selected playstyle for later game setup.
+	var creative_id := String(manager.call("create_world", "Creative Test", 24680, "Creative"))
+	assert(not creative_id.is_empty(), "Could not create a playstyle world")
+	var creative_data: Dictionary = manager.call("load_world_data", creative_id)
+	assert(String(creative_data.get("playstyle", "")) == "Creative", "New world did not preserve its selected playstyle")
+	var listed_worlds: Array = manager.call("list_worlds")
+	var found_creative := false
+	for world_entry in listed_worlds:
+		if world_entry is Dictionary and String(world_entry.get("id", "")) == creative_id:
+			found_creative = String(world_entry.get("playstyle", "")) == "Creative"
+	assert(found_creative, "World library did not expose the saved playstyle")
+
 	print("TERRA_WORLD_SAVE_TESTS: PASS")
 	quit(0)
