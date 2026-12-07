@@ -40,6 +40,7 @@
 - [x] Per-world explored-area memory with fog-of-discovery on the local map.
 - [x] Nearest-waypoint guidance with distance, compass bearing, and an on-map direction line/edge indicator.
 - [x] Proximity-based resource discovery with persistent, type-colored markers on the exploration map; unknown resources remain hidden until approached.
+- [x] Add deterministic underwater seabed deposits: sea glass, copper ore, and rare pearls, harvestable with the existing tools and persisted depletion IDs.
 - [x] Seeded landmark variety: Ancient Standing Stones, Abandoned Campsites, and Mineral Outcrops, with proximity discovery and persistent map markers.
 - [x] Selectable clear, overcast, and rain weather with mobile-scaled rain particles, fog, and weather-aware lighting.
 - [x] Persist weather independently in each world save, with older worlds defaulting safely to clear skies.
