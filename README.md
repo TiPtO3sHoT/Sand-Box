@@ -74,3 +74,7 @@ Seeded, flattened low-poly moss cushions add dark and light green accents to moi
 
 ## Mossy woodland stones
 Small deterministic stone clusters with muted moss accents appear in suitable moist, gentle woodland clearings. Each chunk uses two MultiMesh batches, with no collision, harvesting, or save data; they are decorative ground scenery.
+
+
+## Procedural ambient soundscape
+Terra generates a lightweight looping ambience locally at runtime: soft wind and subtle bird/insect tones vary by day/night and clear/overcast/rain weather. Audio is generated in memory with no external sound assets or network dependency, and volume follows the Low/Medium/High quality preset.
