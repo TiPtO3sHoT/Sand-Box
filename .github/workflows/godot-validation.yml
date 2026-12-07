@@ -46,6 +46,9 @@ jobs:
       - name: Test voxel cave meshing and chunk seams
         run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/terra_voxel_mesher_test.gd
 
+      - name: Test voxel chunk scene, collision, and save restoration
+        run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/terra_voxel_chunk_scene_test.gd
+
       - name: Launch configured main scene and fail on script errors
         shell: bash
         run: |
