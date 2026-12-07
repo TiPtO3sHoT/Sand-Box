@@ -127,6 +127,12 @@ func _physics_process(delta: float) -> void:
 		player.velocity.y = 7.0
 	player.move_and_slide()
 	_update_mobs(delta)
+	if health <= 0.0:
+		player.global_position = Vector3(0,_terrain_height(0,0)+3.0,0)
+		player.velocity = Vector3.ZERO
+		health = 20.0
+		hunger = 10.0
+		_update_hud()
 	if player.global_position.distance_to(last_saved_player_position) >= 1.5:
 		_mark_save()
 
@@ -564,7 +570,7 @@ func _update_inventory_panel() -> void:
 	for id in range(1,16):
 		var label := String(BLOCK_NAMES.get(id,"Planks" if id == 11 else "Sticks" if id == 12 else "Pickaxe" if id == 13 else "Torch" if id == 14 else "Fruit"))
 		lines.append("%s: %d" % [label,int(inventory.get(id,0))])
-	inventory_label.text = "\\n".join(lines)
+	inventory_label.text = "\n".join(lines)
 
 func _build_crafting_panel(parent: Node) -> void:
 	crafting_panel = PanelContainer.new()
