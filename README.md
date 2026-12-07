@@ -156,3 +156,7 @@ The underwater quick-use control disables itself and displays AIR FULL when the 
 
 ## Underwater oxygen alerts
 The dive HUD now adds an explicit warning below 15 seconds of remaining oxygen, escalates to a critical ascent warning at 8 seconds, and reports depleted oxygen at zero. Existing emergency-ascent movement behavior is unchanged.
+
+
+## Underwater oxygen meter
+The underwater HUD includes a compact visual oxygen meter beneath the numeric timer. Its fill tracks the current oxygen fraction and changes from cyan to amber and red as oxygen becomes low or critical. The meter is hidden while above water.
