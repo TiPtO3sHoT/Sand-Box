@@ -65,6 +65,7 @@
 - [x] Deterministic low-poly cloud formations drift above the player, tint with time and weather, and scale with graphics quality.
 - [x] Medium/High quality cloud formations cast moving directional-light shadows; Low quality disables the extra shadow workload.
 - [x] Configure the sun shadow distance and bias for the mobile outdoor scene.
+- [x] Add a smooth golden-hour sunlight and horizon tint at dawn and dusk, with quality-scaled directional shadow softness.
 - [x] Seeded fern-like understory plants add layered greenery in moist, gentle terrain with quality-scaled MultiMesh batches.
 - [x] Seeded woodland shrubs add compact leafy clumps and subtle berry accents, scaled for mobile quality tiers.
 - [x] Seeded low-profile leaf litter adds subtle woodland floor color variation using chunk-batched MultiMesh rendering.

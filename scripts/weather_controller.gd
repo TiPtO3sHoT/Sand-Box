@@ -97,12 +97,13 @@ func set_weather(next_weather: String) -> bool:
 func get_weather() -> String:
 	return weather
 
-func apply_weather_lighting(daylight: float) -> void:
+func apply_weather_lighting(daylight: float, golden_hour: float = 0.0) -> void:
 	if not is_instance_valid(sun) or not is_instance_valid(environment):
 		return
 	var day_top := Color(0.16, 0.32, 0.52).lerp(Color(0.22, 0.48, 0.72), daylight)
 	var day_horizon := Color(0.16, 0.22, 0.34).lerp(Color(0.72, 0.82, 0.88), daylight)
 	var night_factor := 1.0 - daylight
+	var warm_factor := clampf(golden_hour, 0.0, 1.0)
 	match weather:
 		"overcast":
 			target_sky_top = day_top.lerp(Color(0.22, 0.28, 0.38), 0.38)
@@ -117,22 +118,23 @@ func apply_weather_lighting(daylight: float) -> void:
 	target_ground_horizon = Color(0.12, 0.16, 0.23).lerp(Color(0.55, 0.62, 0.52), daylight)
 	if night_factor > 0.72:
 		target_sky_horizon = target_sky_horizon.lerp(Color(0.045, 0.065, 0.12), (night_factor - 0.72) * 0.75)
-	var base_sun := 0.025 + daylight * 1.35
+	target_sky_horizon = target_sky_horizon.lerp(Color(0.98, 0.49, 0.28), warm_factor * (0.42 if weather == "clear" else 0.2))
+	var base_sun := (0.025 + daylight * 1.35) * (1.0 + warm_factor * 0.06)
 	var base_ambient := 0.12 + daylight * 0.58
 	match weather:
 		"overcast":
 			sun.light_energy = base_sun * 0.66
-			sun.light_color = Color(0.66, 0.72, 0.80)
+			sun.light_color = Color(0.66, 0.72, 0.80).lerp(Color(0.92, 0.62, 0.43), warm_factor * 0.28)
 			environment.ambient_light_energy = base_ambient * 0.82
 			environment.ambient_light_color = Color(0.48, 0.54, 0.64)
 		"rain":
 			sun.light_energy = base_sun * 0.48
-			sun.light_color = Color(0.52, 0.61, 0.72)
+			sun.light_color = Color(0.52, 0.61, 0.72).lerp(Color(0.78, 0.52, 0.39), warm_factor * 0.18)
 			environment.ambient_light_energy = base_ambient * 0.68
 			environment.ambient_light_color = Color(0.38, 0.46, 0.58)
 		_:
 			sun.light_energy = base_sun
-			sun.light_color = Color(1.0, 0.72, 0.48).lerp(Color(1.0, 0.97, 0.88), daylight)
+			sun.light_color = Color(1.0, 0.97, 0.88).lerp(Color(1.0, 0.58, 0.32), warm_factor)
 			environment.ambient_light_energy = base_ambient
 			environment.ambient_light_color = Color(0.30, 0.34, 0.48).lerp(Color(0.88, 0.91, 1.0), daylight)
 
