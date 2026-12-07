@@ -1343,6 +1343,10 @@ func _open_controller_settings() -> void:
 	close_button.text = "DONE"
 	close_button.pressed.connect(window.queue_free)
 	layout.add_child(close_button)
+	window.close_requested.connect(window.queue_free)
+	window.popup_centered()
+	call_deferred("_focus_first_window_control", window)
+
 
 func _apply_controller_deadzone(value: Vector2) -> Vector2:
 	var strength := value.length()
