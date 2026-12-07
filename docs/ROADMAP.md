@@ -43,6 +43,7 @@
 - [x] Add deterministic underwater seabed deposits: sea glass, copper ore, and rare pearls, harvestable with the existing tools and persisted depletion IDs.
 - [x] Add seeded submerged stone-ruin landmarks on deep ocean floors, discovered through the existing journal and waypoint system.
 - [x] Place one persistent, harvestable ancient-artifact chest at each seeded submerged ruin and show it through nearby resource discovery.
+- [x] Add three distinct collectible underwater relic types and a saved collection tracker in the Discovery Journal.
 - [x] Seeded landmark variety: Ancient Standing Stones, Abandoned Campsites, and Mineral Outcrops, with proximity discovery and persistent map markers.
 - [x] Selectable clear, overcast, and rain weather with mobile-scaled rain particles, fog, and weather-aware lighting.
 - [x] Persist weather independently in each world save, with older worlds defaulting safely to clear skies.
@@ -99,3 +100,12 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Confirm unopened chests appear as gold resource markers after entering discovery range.
 - [ ] Check chest placement and collision at chunk edges and on uneven seabeds.
 - [ ] Profile the added nodes on Low/Medium/High quality on the target phone.
+
+
+## Underwater relic collection validation
+- [ ] Explore multiple submerged ruins and verify chests award the three relic types deterministically for the world seed.
+- [ ] Verify each relic has its own backpack counter and the journal tracks each type separately.
+- [ ] Collect duplicates and confirm counts increment without overwriting earlier relics.
+- [ ] Save and reload; confirm all relic counts and collection progress remain.
+- [ ] Confirm opened treasure caches stay depleted and unopened caches retain their map markers.
+- [ ] Check journal scrolling and readability on the Android phone screen.
