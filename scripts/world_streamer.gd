@@ -926,39 +926,120 @@ func _add_chunk_landmarks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 			var height := get_height_at(world_x, world_z)
 			if height < 2.5 or height > 12.5 or absf(world_x - get_river_center_x(world_z)) < 22.0:
 				continue
+			var landmark_kind := rng.randi_range(0, 2)
 			var landmark := Node3D.new()
-			landmark.name = "AncientStandingStones"
+			var landmark_id := ""
+			if landmark_kind == 0:
+				landmark.name = "AncientStandingStones"
+				landmark_id = "landmark:standing_stones:%d:%d" % [cell_x, cell_z]
+				landmark.set_meta("landmark_name", "Ancient Standing Stones")
+				landmark.set_meta("landmark_type", "standing_stones")
+				_create_standing_stones(landmark, rng)
+			elif landmark_kind == 1:
+				landmark.name = "AbandonedCampsite"
+				landmark_id = "landmark:abandoned_campsite:%d:%d" % [cell_x, cell_z]
+				landmark.set_meta("landmark_name", "Abandoned Campsite")
+				landmark.set_meta("landmark_type", "abandoned_campsite")
+				_create_abandoned_campsite(landmark, rng)
+			else:
+				landmark.name = "MineralOutcrop"
+				landmark_id = "landmark:mineral_outcrop:%d:%d" % [cell_x, cell_z]
+				landmark.set_meta("landmark_name", "Mineral Outcrop")
+				landmark.set_meta("landmark_type", "mineral_outcrop")
+				_create_mineral_outcrop(landmark, rng)
 			landmark.position = Vector3(world_x - min_x, height, world_z - min_z)
-			var landmark_id := "landmark:standing_stones:%d:%d" % [cell_x, cell_z]
 			landmark.set_meta("landmark_id", landmark_id)
-			landmark.set_meta("landmark_name", "Ancient Standing Stones")
-			landmark.set_meta("landmark_type", "standing_stones")
-			var stone_material := StandardMaterial3D.new()
-			stone_material.albedo_color = Color(0.39, 0.40, 0.37)
-			stone_material.roughness = 0.94
-			for stone_index in range(5):
-				var angle := TAU * float(stone_index) / 5.0
-				var radius := 3.0 if stone_index > 0 else 0.0
-				var stone_body := StaticBody3D.new()
-				var stone := MeshInstance3D.new()
-				var shape := CylinderMesh.new()
-				shape.top_radius = rng.randf_range(0.48, 0.72)
-				shape.bottom_radius = rng.randf_range(0.62, 0.86)
-				shape.height = rng.randf_range(3.0, 4.8) if stone_index == 0 else rng.randf_range(2.0, 3.4)
-				shape.radial_segments = 6
-				stone.mesh = shape
-				stone.material_override = stone_material
-				stone_body.position = Vector3(cos(angle) * radius, shape.height * 0.5, sin(angle) * radius)
-				stone_body.rotation_degrees = Vector3(rng.randf_range(-5.0, 5.0), rng.randf_range(0.0, 360.0), rng.randf_range(-7.0, 7.0))
-				var collision := CollisionShape3D.new()
-				var collision_shape := CylinderShape3D.new()
-				collision_shape.radius = maxf(shape.top_radius, shape.bottom_radius)
-				collision_shape.height = shape.height
-				collision.shape = collision_shape
-				stone_body.add_child(collision)
-				stone_body.add_child(stone)
-				landmark.add_child(stone_body)
 			chunk.add_child(landmark)
+
+
+func _create_standing_stones(landmark: Node3D, rng: RandomNumberGenerator) -> void:
+	var stone_material := StandardMaterial3D.new()
+	stone_material.albedo_color = Color(0.39, 0.40, 0.37)
+	stone_material.roughness = 0.94
+	for stone_index in range(5):
+		var angle := TAU * float(stone_index) / 5.0
+		var radius := 3.0 if stone_index > 0 else 0.0
+		var height := rng.randf_range(3.0, 4.8) if stone_index == 0 else rng.randf_range(2.0, 3.4)
+		_add_landmark_rock(landmark, Vector3(cos(angle) * radius, height * 0.5, sin(angle) * radius), rng.randf_range(0.48, 0.72), rng.randf_range(0.62, 0.86), height, stone_material, rng)
+
+func _create_abandoned_campsite(landmark: Node3D, rng: RandomNumberGenerator) -> void:
+	var stone_material := StandardMaterial3D.new()
+	stone_material.albedo_color = Color(0.31, 0.32, 0.29)
+	stone_material.roughness = 1.0
+	for i in range(7):
+		var angle := TAU * float(i) / 7.0
+		_add_landmark_rock(landmark, Vector3(cos(angle) * 0.85, 0.16, sin(angle) * 0.85), 0.22, 0.30, 0.32, stone_material, rng)
+	var ash := MeshInstance3D.new()
+	var ash_mesh := CylinderMesh.new()
+	ash_mesh.top_radius = 0.62
+	ash_mesh.bottom_radius = 0.72
+	ash_mesh.height = 0.06
+	ash_mesh.radial_segments = 12
+	ash.mesh = ash_mesh
+	var ash_material := StandardMaterial3D.new()
+	ash_material.albedo_color = Color(0.12, 0.11, 0.10)
+	ash_material.roughness = 1.0
+	ash.material_override = ash_material
+	ash.position.y = 0.04
+	landmark.add_child(ash)
+	var log_material := StandardMaterial3D.new()
+	log_material.albedo_color = Color(0.22, 0.13, 0.075)
+	log_material.roughness = 1.0
+	for i in range(2):
+		var log_body := StaticBody3D.new()
+		var log_mesh := MeshInstance3D.new()
+		var log_shape := CylinderMesh.new()
+		log_shape.top_radius = 0.13
+		log_shape.bottom_radius = 0.16
+		log_shape.height = 1.7
+		log_shape.radial_segments = 7
+		log_mesh.mesh = log_shape
+		log_mesh.material_override = log_material
+		log_body.position = Vector3(0.0, 0.22, 0.0)
+		log_body.rotation_degrees = Vector3(90.0, 0.0, 35.0 + float(i) * 90.0)
+		var collision := CollisionShape3D.new()
+		var shape := CylinderShape3D.new()
+		shape.radius = 0.16
+		shape.height = 1.7
+		collision.shape = shape
+		log_body.add_child(collision)
+		log_body.add_child(log_mesh)
+		landmark.add_child(log_body)
+
+func _create_mineral_outcrop(landmark: Node3D, rng: RandomNumberGenerator) -> void:
+	var rock_material := StandardMaterial3D.new()
+	rock_material.albedo_color = Color(0.27, 0.30, 0.31)
+	rock_material.roughness = 0.88
+	for i in range(4):
+		var angle := TAU * float(i) / 4.0
+		var height := rng.randf_range(1.4, 2.8)
+		var crystal_material := StandardMaterial3D.new()
+		crystal_material.albedo_color = Color(0.30, 0.62, 0.72).lerp(Color(0.55, 0.43, 0.72), rng.randf())
+		crystal_material.metallic = 0.18
+		crystal_material.roughness = 0.28
+		_add_landmark_rock(landmark, Vector3(cos(angle) * 1.0, height * 0.5, sin(angle) * 1.0), 0.20, 0.48, height, crystal_material, rng)
+	_add_landmark_rock(landmark, Vector3(0.0, 0.48, 0.0), 0.72, 0.92, 0.96, rock_material, rng)
+
+func _add_landmark_rock(parent: Node3D, rock_position: Vector3, top_radius: float, bottom_radius: float, rock_height: float, material: Material, rng: RandomNumberGenerator) -> void:
+	var body := StaticBody3D.new()
+	var mesh_instance := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = top_radius
+	mesh.bottom_radius = bottom_radius
+	mesh.height = rock_height
+	mesh.radial_segments = 6
+	mesh_instance.mesh = mesh
+	mesh_instance.material_override = material
+	body.position = rock_position
+	body.rotation_degrees = Vector3(rng.randf_range(-7.0, 7.0), rng.randf_range(0.0, 360.0), rng.randf_range(-8.0, 8.0))
+	var collision := CollisionShape3D.new()
+	var collision_shape := CylinderShape3D.new()
+	collision_shape.radius = maxf(top_radius, bottom_radius)
+	collision_shape.height = rock_height
+	collision.shape = collision_shape
+	body.add_child(collision)
+	body.add_child(mesh_instance)
+	parent.add_child(body)
 
 func _add_chunk_trees(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var rng := RandomNumberGenerator.new()
