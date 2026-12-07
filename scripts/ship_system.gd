@@ -22,6 +22,10 @@ var autopilot_target := Vector3.ZERO
 var engine_online := true
 var control_mode := "manual"
 var environment_mode := "surface"
+var orbit_transfer_requested := false
+var orbit_hold_enabled := false
+var life_support_online := true
+var cabin_oxygen_percent := 100.0
 var fuel_kg := 750000.0
 var dry_mass_kg := 2500000.0
 var thrust_newtons := 50000000.0
@@ -176,6 +180,9 @@ func set_control_mode(next_mode: String) -> void:
 		return
 	control_mode = next_mode
 	autopilot_enabled = next_mode == "autopilot"
+	if next_mode == "manual":
+		orbit_hold_enabled = false
+		orbit_transfer_requested = false
 	ship_status_changed.emit("Flight control: " + control_mode.to_upper())
 
 func engage_autopilot(target: Vector3) -> void:
@@ -186,18 +193,30 @@ func engage_autopilot(target: Vector3) -> void:
 
 func engage_orbit_autopilot() -> void:
 	var altitude := _current_altitude()
+	orbit_transfer_requested = true
+	orbit_hold_enabled = false
 	autopilot_target = Vector3(ship_root.global_position.x, _terrain_height(ship_root.global_position.x, ship_root.global_position.z) + maxf(altitude, 1400.0), ship_root.global_position.z)
 	set_control_mode("autopilot")
+	orbit_transfer_requested = true
 	engine_online = true
 	ship_status_changed.emit("Autopilot: ascending to high-altitude survey orbit.")
 
 func cancel_autopilot() -> void:
 	autopilot_enabled = false
+	orbit_transfer_requested = false
+	orbit_hold_enabled = false
 	control_mode = "manual"
 	manual_forward = 0.0
 	manual_vertical = 0.0
 	manual_yaw = 0.0
 	ship_status_changed.emit("Autopilot disengaged. Manual helm active.")
+
+func toggle_life_support() -> void:
+	life_support_online = not life_support_online
+	ship_status_changed.emit("Life support " + ("ONLINE" if life_support_online else "OFFLINE"))
+
+func medical_diagnostics() -> String:
+	return "MEDICAL BAY DIAGNOSTICS\\nCabin oxygen: %.1f%%\\nLife support: %s\\nHull pressure boundary: %s\\nCrew systems: nominal simulation status." % [cabin_oxygen_percent, "ONLINE" if life_support_online else "OFFLINE", "SEALED" if hull_integrity > 0.0 else "BREACHED"]
 
 func toggle_engine() -> void:
 	engine_online = not engine_online
@@ -235,10 +254,20 @@ func _physics_process(delta: float) -> void:
 			desired_direction = flat_target.normalized()
 			desired_vertical = signf(to_target.y) if absf(to_target.y) > 3.0 else 0.0
 			if to_target.length() < 4.0:
-				autopilot_enabled = false
-				control_mode = "manual"
-				velocity = velocity.move_toward(Vector3.ZERO, 2.0 * delta)
-				ship_status_changed.emit("Autopilot destination reached.")
+				if orbit_transfer_requested:
+					var radial := ship_root.global_position - Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0)
+					var tangent := Vector3.FORWARD.cross(radial).normalized()
+					velocity = tangent * sqrt(PLANET_MU_UNITS / maxf(radial.length(), 1.0))
+					orbit_hold_enabled = true
+					orbit_transfer_requested = false
+					autopilot_enabled = false
+					control_mode = "autopilot"
+					ship_status_changed.emit("Stable orbital insertion achieved. Gravity is maintaining the trajectory.")
+				else:
+					autopilot_enabled = false
+					control_mode = "manual"
+					velocity = velocity.move_toward(Vector3.ZERO, 2.0 * delta)
+					ship_status_changed.emit("Autopilot destination reached.")
 		else:
 			desired_direction = forward * manual_forward
 			desired_vertical = manual_vertical
@@ -264,8 +293,14 @@ func _physics_process(delta: float) -> void:
 		elif environment_mode == "water":
 			velocity.y = move_toward(velocity.y, desired_vertical * 2.0, 1.2 * delta)
 		else:
-			var gravity := PLANET_MU_UNITS / pow(PLANET_RADIUS_UNITS + maxf(altitude, 0.0), 2.0)
-			velocity.y += (desired_vertical * game_acceleration - gravity) * delta
+			if environment_mode == "space":
+				var radial_vector := ship_root.global_position - Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0)
+				var radial_distance := maxf(radial_vector.length(), 1.0)
+				var gravity_vector := -radial_vector.normalized() * (PLANET_MU_UNITS / pow(radial_distance, 2.0))
+				velocity += (gravity_vector + Vector3.UP * desired_vertical * game_acceleration) * delta
+			else:
+				var gravity := PLANET_MU_UNITS / pow(PLANET_RADIUS_UNITS + maxf(altitude, 0.0), 2.0)
+				velocity.y += (desired_vertical * game_acceleration - gravity) * delta
 			if environment_mode == "air":
 				var density_ratio := exp(-altitude * METRES_PER_UNIT / AIR_SCALE_HEIGHT_METRES)
 				velocity *= 1.0 - clampf(0.035 * density_ratio * delta, 0.0, 0.2)
@@ -283,6 +318,10 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 0.0
 	if player_inside_before and is_instance_valid(player):
 		player.global_position = ship_root.to_global(player_local_before)
+	if life_support_online:
+		cabin_oxygen_percent = minf(cabin_oxygen_percent + 0.08 * delta, 100.0)
+	else:
+		cabin_oxygen_percent = maxf(cabin_oxygen_percent - 0.018 * delta, 0.0)
 	status_elapsed += delta
 
 func _carry_player(old_position: Vector3, new_position: Vector3) -> void:
@@ -295,6 +334,9 @@ func _carry_player(old_position: Vector3, new_position: Vector3) -> void:
 	player_was_inside = inside
 
 func _current_altitude() -> float:
+	if orbit_hold_enabled:
+		var radial := ship_root.global_position - Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0)
+		return maxf(radial.length() - PLANET_RADIUS_UNITS, 0.0)
 	return maxf(ship_root.global_position.y - _terrain_height(ship_root.global_position.x, ship_root.global_position.z), 0.0)
 
 func _terrain_height(x: float, z: float) -> float:
@@ -309,7 +351,7 @@ func get_status_report() -> String:
 	var gravity := PLANET_MU_UNITS / pow(PLANET_RADIUS_UNITS + altitude, 2.0)
 	var orbital_speed := sqrt(PLANET_MU_UNITS / (PLANET_RADIUS_UNITS + altitude))
 	var density := 1.225 * exp(-(altitude * METRES_PER_UNIT) / AIR_SCALE_HEIGHT_METRES)
-	return "SHIP: %s\nMODE: %s  •  CONTROL: %s\nALTITUDE: %.1f m\nVELOCITY: %.1f m/s\nMASS: %.0f kg  •  FUEL: %.0f kg\nTHRUST: %.2f MN  •  a = F/m = %.2f m/s²\nLOCAL g: %.3f m/s²\nORBITAL SPEED ESTIMATE: %.0f m/s\nAIR DENSITY ESTIMATE: %.3f kg/m³\nHULL: %.0f%%  •  ENGINE: %s" % [ship_name, environment_mode.to_upper(), control_mode.to_upper(), altitude * METRES_PER_UNIT, velocity.length() * METRES_PER_UNIT, mass, fuel_kg, thrust_newtons / 1000000.0, acceleration, gravity * METRES_PER_UNIT, orbital_speed * METRES_PER_UNIT, density, hull_integrity, "ONLINE" if engine_online else "OFFLINE"]
+	return "SHIP: %s\nMODE: %s  •  CONTROL: %s\nALTITUDE: %.1f m\nVELOCITY: %.1f m/s\nMASS: %.0f kg  •  FUEL: %.0f kg\nTHRUST: %.2f MN  •  a = F/m = %.2f m/s²\nLOCAL g: %.3f m/s²\nORBITAL SPEED ESTIMATE: %.0f m/s\nAIR DENSITY ESTIMATE: %.3f kg/m³\nHULL: %.0f%%  •  ENGINE: %s  •  LIFE SUPPORT: %s  •  ORBIT HOLD: %s" % [ship_name, environment_mode.to_upper(), control_mode.to_upper(), altitude * METRES_PER_UNIT, velocity.length() * METRES_PER_UNIT, mass, fuel_kg, thrust_newtons / 1000000.0, acceleration, gravity * METRES_PER_UNIT, orbital_speed * METRES_PER_UNIT, density, hull_integrity, "ONLINE" if engine_online else "OFFLINE", "ONLINE" if life_support_online else "OFFLINE", "ACTIVE" if orbit_hold_enabled else "OFF"]
 
 func scan_environment() -> String:
 	var altitude := _current_altitude() * METRES_PER_UNIT
@@ -365,6 +407,8 @@ func _load_ship_config() -> void:
 	sensor_range_km = float(ship_config.get_value("ship", "sensor_range_km", sensor_range_km))
 	cargo_capacity_tonnes = float(ship_config.get_value("ship", "cargo_capacity_tonnes", cargo_capacity_tonnes))
 	upgrade_levels = ship_config.get_value("ship", "upgrade_levels", upgrade_levels)
+	life_support_online = bool(ship_config.get_value("ship", "life_support_online", life_support_online))
+	cabin_oxygen_percent = float(ship_config.get_value("ship", "cabin_oxygen_percent", cabin_oxygen_percent))
 	var saved_position: Variant = ship_config.get_value("ship", "position", [])
 	if saved_position is Array and saved_position.size() == 3:
 		saved_ship_position = Vector3(float(saved_position[0]), float(saved_position[1]), float(saved_position[2]))
@@ -378,6 +422,8 @@ func _save_ship_config() -> void:
 	ship_config.set_value("ship", "sensor_range_km", sensor_range_km)
 	ship_config.set_value("ship", "cargo_capacity_tonnes", cargo_capacity_tonnes)
 	ship_config.set_value("ship", "upgrade_levels", upgrade_levels)
+	ship_config.set_value("ship", "life_support_online", life_support_online)
+	ship_config.set_value("ship", "cabin_oxygen_percent", cabin_oxygen_percent)
 	if is_instance_valid(ship_root):
 		ship_config.set_value("ship", "position", [ship_root.global_position.x, ship_root.global_position.y, ship_root.global_position.z])
 		ship_config.set_value("ship", "rotation_y", ship_root.rotation.y)
