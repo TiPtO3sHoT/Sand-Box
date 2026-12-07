@@ -701,6 +701,21 @@ func _terrain_color(height: float, world_x: float, world_z: float, grid_x: int =
 	var temperature := temperature_noise.get_noise_2d(world_x, world_z) - maxf(height, 0.0) * 0.018
 	if absf(world_x - get_river_center_x(world_z)) < 10.0 and height < SEA_LEVEL + 3.0:
 		return Color(0.58, 0.52, 0.38)
+	# Color submerged terrain by water depth so shallow shelves read as sandy teal
+	# while deeper seabeds transition toward cooler, darker blue-green.
+	if height < SEA_LEVEL:
+		var depth := SEA_LEVEL - height
+		var seabed_noise := detail_noise.get_noise_2d(world_x * 0.42 - 13.0, world_z * 0.42 + 41.0)
+		var shallow_sand := Color(0.48, 0.57, 0.48)
+		var shallow_teal := Color(0.20, 0.48, 0.48)
+		var mid_water := Color(0.10, 0.31, 0.39)
+		var deep_water := Color(0.055, 0.17, 0.25)
+		var shallow_blend := smoothstep(0.0, 2.8, depth)
+		var deep_blend := smoothstep(2.8, 13.0, depth)
+		var seabed_color := shallow_sand.lerp(shallow_teal, shallow_blend)
+		seabed_color = seabed_color.lerp(mid_water, deep_blend)
+		seabed_color = seabed_color.lerp(deep_water, smoothstep(13.0, 32.0, depth))
+		return seabed_color.lightened(maxf(seabed_noise, 0.0) * 0.035).darkened(maxf(-seabed_noise, 0.0) * 0.035)
 	if height > 12.5 and temperature < 0.05:
 		return Color(0.83, 0.86, 0.87)
 	if slope > 0.48:
