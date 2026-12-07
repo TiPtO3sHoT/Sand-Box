@@ -70,11 +70,24 @@ func _run_test() -> void:
 	if game.find_child("Hotbar",true,false) == null:
 		_fail("The visible hotbar is missing.")
 		return
+	if game.find_child("OceanSurface",true,false) == null:
+		_fail("The generated world is missing its water surface.")
+		return
+	game.call("_save_world")
+	if not FileAccess.file_exists("user://block_world.json"):
+		_fail("The survival world did not write a save file.")
+		return
+	var save_file := FileAccess.open("user://block_world.json",FileAccess.READ)
+	var saved_data: Variant = JSON.parse_string(save_file.get_as_text()) if save_file != null else null
+	if save_file != null: save_file.close()
+	if not saved_data is Dictionary or not saved_data.has("seed") or not saved_data.has("inventory") or not saved_data.has("player") or not saved_data.has("health") or not saved_data.has("hunger"):
+		_fail("The save file is missing required world, player, or survival data.")
+		return
 	for action in ["move_forward","move_back","move_left","move_right","jump","sprint"]:
 		if not InputMap.has_action(action):
 			_fail("Missing player input mapping: " + action)
 			return
-	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, mobs, crafting, food, and hotbar.")
+	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, mobs, crafting, food, hotbar, ocean, and persistent saves.")
 	quit(0)
 
 func _fail(message: String) -> void:
