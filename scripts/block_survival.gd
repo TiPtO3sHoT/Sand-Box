@@ -18,25 +18,36 @@ const FACE_VERTS := [
 const BLOCK_COLORS := {
 	1: Color(0.28,0.66,0.23), 2: Color(0.39,0.25,0.15),
 	3: Color(0.43,0.45,0.47), 4: Color(0.72,0.62,0.39),
-	5: Color(0.17,0.48,0.18), 6: Color(0.48,0.31,0.18)
+	5: Color(0.17,0.48,0.18), 6: Color(0.48,0.31,0.18),
+	7: Color(0.12,0.12,0.13), 8: Color(0.72,0.43,0.25),
+	9: Color(0.83,0.69,0.28), 10: Color(0.25,0.85,0.95)
 }
-const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood"}
+const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore"}
 
 var world_seed := 0
 var blocks: Dictionary = {}
 var chunks: Dictionary = {}
 var edits: Dictionary = {}
-var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0}
+var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0}
 var selected_block := 1
 var saved_player_position := Vector3.ZERO
 var last_saved_player_position := Vector3.ZERO
 var terrain_noise := FastNoiseLite.new()
 var cave_noise := FastNoiseLite.new()
+var biome_noise := FastNoiseLite.new()
+var ore_noise := FastNoiseLite.new()
 var player: CharacterBody3D
 var camera: Camera3D
 var hud: Label
 var info_label: Label
 var hotbar_buttons: Dictionary = {}
+var crafting_panel: PanelContainer
+var crafting_status: Label
+var health := 20.0
+var hunger := 20.0
+var survival_timer := 0.0
+var mob_attack_cooldown := 0.0
+var mobs: Array[CharacterBody3D] = []
 var touch_move := Vector2.ZERO
 var move_origin := Vector2.ZERO
 var look_finger := -1
@@ -56,13 +67,18 @@ func _ready() -> void:
 	terrain_noise.frequency = 0.035
 	terrain_noise.fractal_octaves = 4
 	cave_noise.frequency = 0.12
+	biome_noise.frequency = 0.012
+	ore_noise.frequency = 0.19
 	_load_world()
 	terrain_noise.seed = world_seed
 	cave_noise.seed = world_seed + 771
+	biome_noise.seed = world_seed + 1771
+	ore_noise.seed = world_seed + 2771
 	_generate_terrain()
 	_build_environment()
 	_build_player()
 	_build_hud()
+	_spawn_mobs()
 	_update_hud()
 
 func _process(delta: float) -> void:
@@ -70,6 +86,15 @@ func _process(delta: float) -> void:
 	if is_instance_valid(sun):
 		sun.rotation.x = lerp(-1.2, 1.2, day_clock)
 		sun.light_energy = 0.25 + 0.9 * maxf(0.0, sin(day_clock * TAU))
+	survival_timer += delta
+	if survival_timer >= 45.0:
+		survival_timer = 0.0
+		hunger = maxf(0.0, hunger - 1.0)
+		if hunger <= 0.0:
+			health = maxf(0.0, health - 1.0)
+		_update_hud()
+	if mob_attack_cooldown > 0.0:
+		mob_attack_cooldown -= delta
 	if save_dirty:
 		save_elapsed += delta
 		if save_elapsed > 1.5:
@@ -99,6 +124,7 @@ func _physics_process(delta: float) -> void:
 	elif Input.is_action_just_pressed("jump"):
 		player.velocity.y = 7.0
 	player.move_and_slide()
+	_update_mobs(delta)
 	if player.global_position.distance_to(last_saved_player_position) >= 1.5:
 		_mark_save()
 
@@ -159,6 +185,9 @@ func _generate_terrain() -> void:
 				if height < 5 and y >= height - 1: block_id = 4
 				if y > 3 and y < height - 4 and cave_noise.get_noise_3d(x, y, z) > 0.48:
 					continue
+				if y < height - 3:
+					var ore := ore_noise.get_noise_3d(x, y, z)
+					if ore > 0.78: block_id = 10 if y < 5 else 9 if y < 9 else 8 if y < 14 else 7 if ore > 0.86 else 3
 				blocks[Vector3i(x,y,z)] = block_id
 	_add_trees()
 	for key in edits.keys():
@@ -171,11 +200,15 @@ func _generate_terrain() -> void:
 			_build_chunk(Vector2i(cx,cz))
 
 func _terrain_height(x: int, z: int) -> int:
-	return clampi(8 + int(round(terrain_noise.get_noise_2d(x,z) * 8.0)), 3, WORLD_HEIGHT - 2)
+	var broad := biome_noise.get_noise_2d(x, z)
+	var detail := terrain_noise.get_noise_2d(x, z)
+	var amplitude := 5.0 if broad < -0.25 else 11.0 if broad > 0.3 else 7.0
+	return clampi(8 + int(round(detail * amplitude + broad * 5.0)), 3, WORLD_HEIGHT - 2)
 
 func _add_trees() -> void:
 	for x in range(-WORLD_RADIUS * CHUNK + 3, (WORLD_RADIUS + 1) * CHUNK - 3, 7):
 		for z in range(-WORLD_RADIUS * CHUNK + 3, (WORLD_RADIUS + 1) * CHUNK - 3, 7):
+			if biome_noise.get_noise_2d(x,z) < -0.25: continue
 			if absf(terrain_noise.get_noise_2d(x + 191,z - 83)) < 0.55: continue
 			var y := _terrain_height(x,z) + 1
 			for trunk in range(4): blocks[Vector3i(x,y+trunk,z)] = 6
@@ -341,6 +374,13 @@ func _build_hud() -> void:
 	jump.button_up.connect(func(): Input.action_release("jump"))
 	var mine := _make_button(layer,"MINE",Vector2(-112,-82),Vector2(96,58))
 	mine.pressed.connect(_mine_block)
+	var attack := _make_button(layer,"ATTACK",Vector2(-112,-218),Vector2(96,58))
+	attack.pressed.connect(_attack_target)
+	var craft := _make_button(layer,"CRAFT",Vector2(-328,-82),Vector2(96,58))
+	craft.pressed.connect(_toggle_crafting)
+	var eat := _make_button(layer,"EAT",Vector2(-328,-150),Vector2(96,58))
+	eat.pressed.connect(_eat_food)
+	_build_crafting_panel(layer)
 	var place := _make_button(layer,"PLACE",Vector2(-220,-82),Vector2(96,58))
 	place.pressed.connect(_place_block)
 	var select := _make_button(layer,"BLOCK",Vector2(18,-82),Vector2(96,58))
@@ -372,7 +412,9 @@ func _mine_block() -> void:
 	var id := int(blocks.get(p,0))
 	if id <= 0: return
 	blocks.erase(p)
-	inventory[id] = int(inventory.get(id,0)) + 1
+	var drop_id := id
+	if id == 5 and randf() < 0.12: drop_id = 14
+	inventory[drop_id] = int(inventory.get(drop_id,0)) + 1
 	edits[_coord_key(p)] = 0
 	_rebuild_chunk_at(p)
 	_mark_save()
@@ -435,7 +477,7 @@ func _cycle_block() -> void:
 func _update_hud() -> void:
 	if not is_instance_valid(hud): return
 	hud.text = "BLOCK SURVIVAL   |   Seed %d" % world_seed
-	info_label.text = "Selected: %s  |  Grass %d  Dirt %d  Stone %d" % [BLOCK_NAMES[selected_block],int(inventory.get(1,0)),int(inventory.get(2,0)),int(inventory.get(3,0))]
+	info_label.text = "HP %.0f/20   Hunger %.0f/20   |   %s x%d" % [health,hunger,BLOCK_NAMES[selected_block],int(inventory.get(selected_block,0))]
 	for id in hotbar_buttons.keys():
 		var slot: Button = hotbar_buttons[id]
 		slot.text = "%s\\n%d" % [BLOCK_NAMES[id], int(inventory.get(id, 0))]
@@ -446,7 +488,7 @@ func _mark_save() -> void:
 	save_elapsed = 0.0
 
 func _save_world() -> void:
-	var data := {"seed":world_seed,"edits":edits,"inventory":inventory,"day":day_clock,"player":[player.position.x,player.position.y,player.position.z] if is_instance_valid(player) else [0,12,0]}
+	var data := {"seed":world_seed,"edits":edits,"inventory":inventory,"day":day_clock,"health":health,"hunger":hunger,"player":[player.position.x,player.position.y,player.position.z] if is_instance_valid(player) else [0,12,0]}
 	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -473,6 +515,155 @@ func _load_world() -> void:
 	if saved_inventory is Dictionary:
 		for key in saved_inventory.keys(): inventory[int(key)] = int(saved_inventory[key])
 	day_clock = float(parsed.get("day",0.25))
+	health = clampf(float(parsed.get("health",20.0)),0.0,20.0)
+	hunger = clampf(float(parsed.get("hunger",20.0)),0.0,20.0)
+
+
+func _build_crafting_panel(parent: Node) -> void:
+	crafting_panel = PanelContainer.new()
+	crafting_panel.name = "CraftingPanel"
+	crafting_panel.anchor_left = 0.5
+	crafting_panel.anchor_right = 0.5
+	crafting_panel.anchor_top = 0.5
+	crafting_panel.anchor_bottom = 0.5
+	crafting_panel.offset_left = -190
+	crafting_panel.offset_right = 190
+	crafting_panel.offset_top = -180
+	crafting_panel.offset_bottom = 180
+	parent.add_child(crafting_panel)
+	var column := VBoxContainer.new()
+	crafting_panel.add_child(column)
+	var heading := Label.new()
+	heading.text = "CRAFTING"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(heading)
+	crafting_status = Label.new()
+	crafting_status.text = "Turn wood into materials and tools."
+	crafting_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(crafting_status)
+	var recipes := [
+		["4 PLANKS  |  1 WOOD", 1],
+		["4 STICKS  |  2 PLANKS", 2],
+		["STONE PICKAXE  |  3 STONE + 2 STICKS", 3],
+		["4 TORCHES  |  1 COAL + 1 STICK", 4]
+	]
+	for recipe in recipes:
+		var button := Button.new()
+		button.text = recipe[0]
+		button.pressed.connect(_craft_recipe.bind(int(recipe[1])))
+		column.add_child(button)
+	var close := Button.new()
+	close.text = "CLOSE"
+	close.pressed.connect(func(): crafting_panel.hide())
+	column.add_child(close)
+	crafting_panel.hide()
+
+func _toggle_crafting() -> void:
+	crafting_panel.visible = not crafting_panel.visible
+	if crafting_panel.visible:
+		_update_crafting_status()
+
+func _update_crafting_status() -> void:
+	if is_instance_valid(crafting_status):
+		crafting_status.text = "Wood %d | Planks %d | Sticks %d | Stone %d | Coal %d" % [int(inventory.get(6,0)),int(inventory.get(11,0)),int(inventory.get(12,0)),int(inventory.get(3,0)),int(inventory.get(7,0))]
+
+func _craft_recipe(recipe: int) -> void:
+	match recipe:
+		1:
+			if int(inventory.get(6,0)) < 1: crafting_status.text = "Need 1 wood."; return
+			inventory[6] = int(inventory[6])-1
+			inventory[11] = int(inventory.get(11,0))+4
+		2:
+			if int(inventory.get(11,0)) < 2: crafting_status.text = "Need 2 planks."; return
+			inventory[11] = int(inventory[11])-2
+			inventory[12] = int(inventory.get(12,0))+4
+		3:
+			if int(inventory.get(3,0)) < 3 or int(inventory.get(12,0)) < 2: crafting_status.text = "Need 3 stone and 2 sticks."; return
+			inventory[3] = int(inventory[3])-3
+			inventory[12] = int(inventory[12])-2
+			inventory[13] = int(inventory.get(13,0))+1
+		4:
+			if int(inventory.get(7,0)) < 1 or int(inventory.get(12,0)) < 1: crafting_status.text = "Need 1 coal and 1 stick."; return
+			inventory[7] = int(inventory[7])-1
+			inventory[12] = int(inventory[12])-1
+			inventory[14] = int(inventory.get(14,0))+4
+	_update_crafting_status()
+	_mark_save()
+	_update_hud()
+
+func _eat_food() -> void:
+	if int(inventory.get(14,0)) <= 0:
+		info_label.text = "No food. Mine leaf blocks for a chance to find fruit."
+		return
+	inventory[14] = int(inventory[14])-1
+	hunger = minf(20.0,hunger+5.0)
+	health = minf(20.0,health+1.0)
+	_mark_save()
+	_update_hud()
+
+func _spawn_mobs() -> void:
+	for i in range(4):
+		var x := -22 + i * 14
+		var z := 12 if i % 2 == 0 else -12
+		var y := _terrain_height(x,z)+1.2
+		var mob := CharacterBody3D.new()
+		mob.name = "CaveCrawler_%d" % i
+		mob.position = Vector3(x,y,z)
+		mob.set_meta("health",3)
+		var shape := CollisionShape3D.new()
+		var capsule := CapsuleShape3D.new()
+		capsule.radius = 0.48
+		capsule.height = 1.0
+		shape.shape = capsule
+		mob.add_child(shape)
+		var visual := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.85,0.85,0.85)
+		visual.mesh = mesh
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(0.38,0.12,0.52)
+		visual.material_override = material
+		visual.position.y = 0.45
+		mob.add_child(visual)
+		add_child(mob)
+		mobs.append(mob)
+
+func _update_mobs(delta: float) -> void:
+	for mob in mobs:
+		if not is_instance_valid(mob): continue
+		var offset := player.global_position - mob.global_position
+		var distance := offset.length()
+		if distance < 18.0 and distance > 1.25:
+			var direction := offset.normalized()
+			mob.velocity.x = direction.x * 2.1
+			mob.velocity.z = direction.z * 2.1
+			mob.look_at(Vector3(player.global_position.x,mob.global_position.y,player.global_position.z),Vector3.UP)
+		else:
+			mob.velocity.x = move_toward(mob.velocity.x,0.0,4.0*delta)
+			mob.velocity.z = move_toward(mob.velocity.z,0.0,4.0*delta)
+		if not mob.is_on_floor(): mob.velocity.y -= 18.0*delta
+		mob.move_and_slide()
+		if distance < 1.35 and mob_attack_cooldown <= 0.0:
+			health = maxf(0.0,health-1.0)
+			mob_attack_cooldown = 1.2
+			_update_hud()
+
+func _attack_target() -> void:
+	var origin := camera.global_position
+	var query := PhysicsRayQueryParameters3D.create(origin,origin-camera.global_basis.z*3.0)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty(): return
+	var target: Object = hit.get("collider")
+	if not is_instance_valid(target) or not target is CharacterBody3D or not target.has_meta("health"): return
+	var hp := int(target.get_meta("health"))-1
+	if hp <= 0:
+		mobs.erase(target)
+		target.queue_free()
+		inventory[14] = int(inventory.get(14,0))+1
+	else:
+		target.set_meta("health",hp)
+	_mark_save()
+	_update_hud()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
