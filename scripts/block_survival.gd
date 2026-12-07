@@ -29,6 +29,7 @@ var edits: Dictionary = {}
 var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0}
 var selected_block := 1
 var saved_player_position := Vector3.ZERO
+var last_saved_player_position := Vector3.ZERO
 var terrain_noise := FastNoiseLite.new()
 var cave_noise := FastNoiseLite.new()
 var player: CharacterBody3D
@@ -97,6 +98,8 @@ func _physics_process(delta: float) -> void:
 	elif Input.is_action_just_pressed("jump"):
 		player.velocity.y = 7.0
 	player.move_and_slide()
+	if player.global_position.distance_to(last_saved_player_position) >= 1.5:
+		_mark_save()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -272,6 +275,7 @@ func _build_player() -> void:
 	player.name = "Player"
 	var spawn_y := _terrain_height(0,0) + 3.0
 	player.position = saved_player_position if saved_player_position.length_squared() > 0.01 else Vector3(0,spawn_y,0)
+	last_saved_player_position = player.position
 	add_child(player)
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.36
@@ -418,6 +422,8 @@ func _save_world() -> void:
 		file.close()
 		save_dirty = false
 		save_elapsed = 0.0
+		if is_instance_valid(player):
+			last_saved_player_position = player.global_position
 
 func _load_world() -> void:
 	if not FileAccess.file_exists(SAVE_PATH): return
