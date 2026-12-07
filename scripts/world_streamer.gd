@@ -151,7 +151,8 @@ func set_quality_preset(preset: String) -> void:
 			shrub_instance_budget = 4
 			leaf_litter_instance_budget = 12
 			moss_instance_budget = 7
-			VIEW_RADIUS = 1
+			# Keep only the current terrain tile resident on mobile-class hardware.
+			VIEW_RADIUS = 0
 		"high":
 			grass_instance_budget = 86
 			rock_instance_budget = 12

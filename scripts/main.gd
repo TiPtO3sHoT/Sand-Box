@@ -35,7 +35,7 @@ var ambient_clouds: Node3D
 var saved_weather := "clear"
 var day_clock := 0.25
 const DAY_LENGTH_SECONDS := 720.0
-var quality_level := "medium"
+var quality_level := "low"
 var settings_config := ConfigFile.new()
 
 func _ready() -> void:
@@ -53,8 +53,15 @@ func _ready() -> void:
 	saved_weather = String(loaded_world_data.get("weather", "clear"))
 	day_clock = clampf(float(loaded_world_data.get("day_clock", 0.25)), 0.0, 0.999999)
 	world_seed = int(loaded_world_data.get("world_seed", randi()))
+	# Android starts with the low-cost preset until the player explicitly chooses a graphics level.
+	var is_mobile_device := OS.has_feature("mobile") or OS.has_feature("android")
+	if not is_mobile_device:
+		quality_level = "medium"
 	if settings_config.load("user://terra_settings.cfg") == OK:
-		quality_level = String(settings_config.get_value("graphics", "quality", "medium"))
+		var saved_quality := String(settings_config.get_value("graphics", "quality", quality_level))
+		var mobile_quality_configured := bool(settings_config.get_value("graphics", "mobile_quality_configured", false))
+		if not is_mobile_device or mobile_quality_configured:
+			quality_level = saved_quality
 	_setup_environment()
 	_setup_impact_feedback()
 	_setup_player()
@@ -223,6 +230,8 @@ func set_graphics_quality(preset: String) -> bool:
 		return false
 	quality_level = normalized
 	settings_config.set_value("graphics", "quality", quality_level)
+	if OS.has_feature("mobile") or OS.has_feature("android"):
+		settings_config.set_value("graphics", "mobile_quality_configured", true)
 	if settings_config.save("user://terra_settings.cfg") != OK:
 		push_warning("Terra graphics setting could not be saved.")
 	if is_instance_valid(world):
