@@ -15,6 +15,10 @@ func configure(world_node: Node3D, player_node: Node3D, saved_markers: Array = [
 	markers = saved_markers.duplicate(true)
 	queue_redraw()
 
+func set_markers(saved_markers: Array) -> void:
+	markers = saved_markers.duplicate(true)
+	queue_redraw()
+
 func _process(delta: float) -> void:
 	refresh_elapsed += delta
 	if refresh_elapsed >= 0.75:
