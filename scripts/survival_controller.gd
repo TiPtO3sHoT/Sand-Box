@@ -7,10 +7,11 @@ var player: CharacterBody3D
 var world: Node3D
 var active_tool := "shovel"
 var held_torch: Node3D
+var held_flashlight: SpotLight3D
 var inventory: Dictionary = {
 	"wood": 0, "stone": 0, "sand": 0, "clay": 0, "soil": 0,
 	"iron_ore": 0, "coal": 0, "gold_ore": 0, "crystal": 0,
-	"wood_plank": 0, "stone_brick": 0, "campfire_kit": 0, "torch": 0
+	"wood_plank": 0, "stone_brick": 0, "campfire_kit": 0, "torch": 0, "flashlight": 0
 }
 var tools: Array[String] = ["axe", "shovel", "pickaxe", "map", "flashlight"]
 
@@ -18,7 +19,8 @@ const CRAFTING_RECIPES: Dictionary = {
 	"wood_plank": {"name": "Wood Planks", "output": 4, "cost": {"wood": 2}, "description": "Cut timber into useful building pieces."},
 	"stone_brick": {"name": "Stone Bricks", "output": 2, "cost": {"stone": 3}, "description": "Shape rough stone into sturdy blocks."},
 	"campfire_kit": {"name": "Campfire Kit", "output": 1, "cost": {"wood": 4, "stone": 6}, "description": "A portable kit for a future campfire placement system."},
-	"torch": {"name": "Torches", "output": 3, "cost": {"wood": 1, "coal": 1}, "description": "A basic light source supply for future equipment use."}
+	"torch": {"name": "Torches", "output": 3, "cost": {"wood": 1, "coal": 1}, "description": "Portable flame light."},
+	"flashlight": {"name": "Flashlight", "output": 1, "cost": {"wood": 2, "iron_ore": 3, "crystal": 1}, "description": "A focused rechargeable-style beam; no battery drain yet."}
 }
 
 func get_crafting_recipes() -> Dictionary:
@@ -94,6 +96,35 @@ func toggle_torch() -> bool:
 	held_torch.add_child(light)
 	camera.add_child(held_torch)
 	inventory_changed.emit(inventory, "Torch equipped. Light follows your view.")
+	return true
+
+func toggle_flashlight() -> bool:
+	if is_instance_valid(held_flashlight):
+		held_flashlight.queue_free()
+		held_flashlight = null
+		inventory_changed.emit(inventory, "Flashlight switched off.")
+		return true
+	if int(inventory.get("flashlight", 0)) < 1:
+		inventory_changed.emit(inventory, "Craft a flashlight first.")
+		return false
+	if not is_instance_valid(player):
+		return false
+	var camera := player.get_node_or_null("CameraPivot/Camera3D") as Camera3D
+	if camera == null:
+		return false
+	var beam := SpotLight3D.new()
+	beam.name = "HeldFlashlight"
+	beam.position = Vector3(0.0, -0.08, -0.22)
+	beam.rotation = Vector3.ZERO
+	beam.light_color = Color(0.88, 0.94, 1.0)
+	beam.light_energy = 2.2
+	beam.spot_range = 24.0
+	beam.spot_angle = 34.0
+	beam.spot_attenuation = 1.35
+	beam.shadow_enabled = false
+	camera.add_child(beam)
+	held_flashlight = beam
+	inventory_changed.emit(inventory, "Flashlight on. Focused beam follows your view.")
 	return true
 
 func place_campfire() -> bool:
