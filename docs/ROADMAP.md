@@ -62,6 +62,7 @@
 - [x] Seeded woodland shrubs add compact leafy clumps and subtle berry accents, scaled for mobile quality tiers.
 - [x] Seeded low-profile leaf litter adds subtle woodland floor color variation using chunk-batched MultiMesh rendering.
 - [x] Seeded moisture-biased moss patches add subtle green accents to suitable woodland floor terrain.
+- [x] Seeded moss-tinted stone clusters add small natural accents to moist woodland clearings.
 - [x] Initial foliage/rock scatter, water surface, and day/night lighting cycle.
 - [ ] Advanced PBR materials, animated water, and detailed vegetation assets.
 - [x] Add deterministic tree silhouette and foliage-palette variation while retaining a single-crown mid-distance LOD.
