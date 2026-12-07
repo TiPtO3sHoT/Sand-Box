@@ -63,6 +63,14 @@ func _ready() -> void:
 	shovel.pressed.connect(_select_tool.bind("shovel"))
 	root.add_child(shovel)
 
+	var pickaxe := Button.new()
+	pickaxe.text = "PICK"
+	pickaxe.custom_minimum_size = Vector2(76, 44)
+	pickaxe.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	pickaxe.position = Vector2(-258, 14)
+	pickaxe.pressed.connect(_select_tool.bind("pickaxe"))
+	root.add_child(pickaxe)
+
 	var action := Button.new()
 	action.text = "GATHER"
 	action.custom_minimum_size = Vector2(104, 58)
@@ -93,7 +101,7 @@ func _ready() -> void:
 
 func _on_inventory_changed(items: Dictionary, status: String) -> void:
 	if inventory_label:
-		inventory_label.text = "BACKPACK\nWood %d  Stone %d\nSand %d  Clay %d\nIron %d  Coal %d" % [
+		inventory_label.text = "BACKPACK\nWood %d  Stone %d\nSand %d  Clay %d\nIron %d  Coal %d\nGold %d  Crystal %d" % [
 			int(items.get("wood", 0)), int(items.get("stone", 0)),
 			int(items.get("sand", 0)), int(items.get("clay", 0)),
 			int(items.get("iron_ore", 0)), int(items.get("coal", 0))
