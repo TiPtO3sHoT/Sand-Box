@@ -50,6 +50,12 @@ func _ready() -> void:
 	save_button.position = Vector2(18, 158)
 	save_button.pressed.connect(_save_world)
 	root.add_child(save_button)
+	var edit_button := Button.new()
+	edit_button.text = "CREATE"
+	edit_button.custom_minimum_size = Vector2(100, 42)
+	edit_button.position = Vector2(260, 158)
+	edit_button.pressed.connect(_open_creation_menu)
+	root.add_child(edit_button)
 	var worlds_button := Button.new()
 	worlds_button.text = "WORLDS"
 	worlds_button.custom_minimum_size = Vector2(100, 42)
@@ -220,6 +226,63 @@ func _open_world_menu() -> void:
 	layout.add_child(close_button)
 	window.close_requested.connect(window.queue_free)
 	window.popup_centered()
+
+func _open_creation_menu() -> void:
+	var window := Window.new()
+	window.title = "Terra Creation Tools"
+	window.size = Vector2i(500, 520)
+	window.transient = true
+	window.exclusive = true
+	window.unresizable = false
+	add_child(window)
+	var panel := PanelContainer.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	window.add_child(panel)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 9)
+	panel.add_child(layout)
+	var heading := Label.new()
+	heading.text = "SHAPE YOUR WORLD"
+	heading.add_theme_font_size_override("font_size", 22)
+	layout.add_child(heading)
+	var help := Label.new()
+	help.text = "Aim at the ground, then choose a tool. Each terrain/material edit can be undone."
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(help)
+	_add_creation_row(layout, window, ["RAISE", "LOWER", "FLATTEN", "SMOOTH"], ["raise", "lower", "flatten", "smooth"])
+	_add_creation_row(layout, window, ["PAINT GRASS", "FOUNDATION", "WALL", "PILLAR"], ["paint", "foundation", "wall", "pillar"])
+	_add_creation_row(layout, window, ["UNDO", "REDO"], ["undo", "redo"])
+	var close_button := Button.new()
+	close_button.text = "CLOSE"
+	close_button.pressed.connect(window.queue_free)
+	layout.add_child(close_button)
+	window.close_requested.connect(window.queue_free)
+	window.popup_centered()
+
+func _add_creation_row(layout: VBoxContainer, window: Window, labels: Array, tools: Array) -> void:
+	var row := HBoxContainer.new()
+	for index in range(labels.size()):
+		var tool_name := String(tools[index])
+		var tool_button := Button.new()
+		tool_button.text = String(labels[index])
+		tool_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tool_button.custom_minimum_size = Vector2(0, 48)
+		tool_button.pressed.connect(_run_creation_tool.bind(tool_name))
+		row.add_child(tool_button)
+	layout.add_child(row)
+
+func _run_creation_tool(tool_name: String) -> void:
+	if not is_instance_valid(main_node):
+		return
+	var success := false
+	if tool_name == "undo":
+		success = bool(main_node.call("undo_creation_edit"))
+	elif tool_name == "redo":
+		success = bool(main_node.call("redo_creation_edit"))
+	else:
+		success = bool(main_node.call("apply_creation_tool", tool_name))
+	var message := "Applied %s." % tool_name if success else "Aim at nearby terrain or check the edit limit."
+	_on_inventory_changed(survival.get("inventory"), message)
 
 func _select_tool(tool_name: String) -> void:
 	if survival:

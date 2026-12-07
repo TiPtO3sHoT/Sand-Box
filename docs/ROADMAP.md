@@ -24,10 +24,11 @@
 - [ ] Material feedback, sound, and digging impact effects.
 
 ## Milestone 4 — Creation engine
-- [ ] Terrain sculpt, move, erase, replace, and paint operations.
-- [ ] Undo/redo history and edit transaction model.
-- [ ] Object placement at variable precision and scale.
+- [x] Terrain raise, lower, flatten, smooth, and paint operations (initial brush tools).
+- [x] Session undo/redo history for terrain, material, and placed-structure edits.
+- [x] Place and persist foundation, wall, and pillar building pieces.
 - [ ] Efficient local detail with coarser distant geometry.
+- [ ] Object move, rotate, delete, and precision snapping tools.
 
 ## Milestone 5 — Inventory and persistence
 - [ ] Organized expandable backpack and crafting.

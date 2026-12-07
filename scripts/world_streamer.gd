@@ -18,14 +18,26 @@ var moisture_noise := FastNoiseLite.new()
 var loaded_chunks: Dictionary = {}
 var terrain_deltas: Dictionary = {}
 var depleted_objects: Dictionary = {}
+var paint_deltas: Dictionary = {}
+var placed_objects: Array = []
+var undo_stack: Array[Dictionary] = []
+var redo_stack: Array[Dictionary] = []
+const MAX_UNDO_STEPS := 40
 var last_center := Vector2i(999999, 999999)
 
-func configure(follow_target: Node3D, seed_value: int, saved_harvested: Array = []) -> void:
+func configure(follow_target: Node3D, seed_value: int, saved_harvested: Array = [], saved_paint: Array = [], saved_objects: Array = []) -> void:
 	target = follow_target
 	world_seed = seed_value
 	depleted_objects.clear()
 	for object_id in saved_harvested:
 		depleted_objects[String(object_id)] = true
+	paint_deltas.clear()
+	for entry in saved_paint:
+		if entry is Dictionary:
+			paint_deltas[Vector2i(int(entry.get("x", 0)), int(entry.get("z", 0)))] = String(entry.get("color", ""))
+	placed_objects = saved_objects.duplicate(true)
+	undo_stack.clear()
+	redo_stack.clear()
 	height_noise.seed = world_seed
 	height_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
 	height_noise.frequency = 0.006
@@ -39,6 +51,9 @@ func configure(follow_target: Node3D, seed_value: int, saved_harvested: Array = 
 	moisture_noise.frequency = 0.0035
 	moisture_noise.fractal_octaves = 3
 	_refresh_chunks()
+	for object_data in placed_objects:
+		if object_data is Dictionary:
+			_spawn_placed_object(object_data)
 
 func get_height_at(world_x: float, world_z: float) -> float:
 	return height_noise.get_noise_2d(world_x, world_z) * HEIGHT_SCALE + detail_noise.get_noise_2d(world_x, world_z) * 2.0
@@ -83,7 +98,8 @@ func dig_at(world_position: Vector3, radius: float = DIG_RADIUS, depth: float = 
 	var center_world_x := float(center_x) * grid_step
 	var center_world_z := float(center_z) * grid_step
 	var grid_radius := ceili(radius / grid_step)
-	var changed := false
+	var before: Dictionary = {}
+	var after: Dictionary = {}
 	for gz in range(center_z - grid_radius, center_z + grid_radius + 1):
 		for gx in range(center_x - grid_radius, center_x + grid_radius + 1):
 			var dx := float(gx - center_x) * grid_step
@@ -97,10 +113,13 @@ func dig_at(world_position: Vector3, radius: float = DIG_RADIUS, depth: float = 
 			var previous := float(terrain_deltas.get(key, 0.0))
 			var next_delta := maxf(previous - depth * falloff, -MAX_DIG_DEPTH)
 			if not is_equal_approx(previous, next_delta):
+				var encoded := "%d:%d" % [gx, gz]
+				before[encoded] = previous if terrain_deltas.has(key) else null
+				after[encoded] = next_delta
 				terrain_deltas[key] = next_delta
-				changed = true
-	if not changed:
+	if after.is_empty():
 		return {"ok": false, "message": "That spot is already at the digging limit."}
+	_push_edit("terrain", before, after)
 	_rebuild_chunks_near(center_world_x, center_world_z, radius + grid_step)
 	return {"ok": true, "amount": 1, "message": "Dug the ground and collected a soil sample."}
 
@@ -114,6 +133,216 @@ func _rebuild_chunks_near(world_x: float, world_z: float, radius: float) -> void
 		var nearest_z := clampf(world_z, min_z, min_z + CHUNK_SIZE)
 		if Vector2(nearest_x - world_x, nearest_z - world_z).length() <= radius:
 			_rebuild_chunk_terrain(loaded_chunks[key], chunk_x, chunk_z)
+
+func get_paint_save_data() -> Array:
+	var result: Array = []
+	for key in paint_deltas.keys():
+		result.append({"x": key.x, "z": key.y, "color": String(paint_deltas[key])})
+	return result
+
+func get_placed_objects_save_data() -> Array:
+	return placed_objects.duplicate(true)
+
+func _push_edit(kind: String, before: Dictionary, after: Dictionary) -> void:
+	if before.is_empty() and after.is_empty():
+		return
+	undo_stack.append({"kind": kind, "before": before, "after": after})
+	if undo_stack.size() > MAX_UNDO_STEPS:
+		undo_stack.pop_front()
+	redo_stack.clear()
+
+func _apply_edit_snapshot(kind: String, snapshot: Dictionary) -> void:
+	for encoded_key in snapshot.keys():
+		var value: Variant = snapshot[encoded_key]
+		if kind == "placement":
+			var object_id := String(encoded_key)
+			if value == null:
+				for index in range(placed_objects.size() - 1, -1, -1):
+					if String(placed_objects[index].get("id", "")) == object_id:
+						placed_objects.remove_at(index)
+				var existing := get_node_or_null(NodePath(object_id))
+				if existing:
+					existing.queue_free()
+			else:
+				var object_data: Dictionary = value
+				var found := false
+				for index in range(placed_objects.size()):
+					if String(placed_objects[index].get("id", "")) == object_id:
+						placed_objects[index] = object_data
+						found = true
+				if not found:
+					placed_objects.append(object_data)
+					_spawn_placed_object(object_data)
+			continue
+		var parts := String(encoded_key).split(":")
+		if parts.size() != 2:
+			continue
+		var key := Vector2i(int(parts[0]), int(parts[1]))
+		if kind == "terrain":
+			if value == null:
+				terrain_deltas.erase(key)
+			else:
+				terrain_deltas[key] = float(value)
+		elif kind == "paint":
+			if value == null or String(value).is_empty():
+				paint_deltas.erase(key)
+			else:
+				paint_deltas[key] = String(value)
+
+func undo_edit() -> bool:
+	if undo_stack.is_empty():
+		return false
+	var edit: Dictionary = undo_stack.pop_back()
+	_apply_edit_snapshot(String(edit.kind), edit.before)
+	redo_stack.append(edit)
+	_rebuild_all_loaded_terrain()
+	return true
+
+func redo_edit() -> bool:
+	if redo_stack.is_empty():
+		return false
+	var edit: Dictionary = redo_stack.pop_back()
+	_apply_edit_snapshot(String(edit.kind), edit.after)
+	undo_stack.append(edit)
+	_rebuild_all_loaded_terrain()
+	return true
+
+func _rebuild_all_loaded_terrain() -> void:
+	for key in loaded_chunks.keys():
+		_rebuild_chunk_terrain(loaded_chunks[key], key.x, key.y)
+
+func edit_terrain_at(world_position: Vector3, mode: String, radius: float = 3.0, strength: float = 0.8) -> Dictionary:
+	if radius <= 0.1:
+		return {"ok": false, "message": "Brush radius is too small."}
+	var step := CHUNK_SIZE / float(GRID_STEPS)
+	var cx := roundi(world_position.x / step)
+	var cz := roundi(world_position.z / step)
+	var grid_radius := ceili(radius / step)
+	var center_height := get_height_at(float(cx) * step, float(cz) * step) + float(terrain_deltas.get(Vector2i(cx, cz), 0.0))
+	var before: Dictionary = {}
+	var after: Dictionary = {}
+	for gz in range(cz - grid_radius, cz + grid_radius + 1):
+		for gx in range(cx - grid_radius, cx + grid_radius + 1):
+			var distance := Vector2(float(gx - cx) * step, float(gz - cz) * step).length()
+			if distance > radius:
+				continue
+			var key := Vector2i(gx, gz)
+			var old_delta := float(terrain_deltas.get(key, 0.0))
+			var base_height := get_height_at(float(gx) * step, float(gz) * step)
+			var current_height := base_height + old_delta
+			var falloff := 1.0 - distance / radius
+			falloff = falloff * falloff * (3.0 - 2.0 * falloff)
+			var next_height := current_height
+			match mode:
+				"raise":
+					next_height += strength * falloff
+				"lower":
+					next_height -= strength * falloff
+				"flatten":
+					next_height = lerpf(current_height, center_height, strength * falloff)
+				"smooth":
+					var neighbor_total := 0.0
+					var neighbor_count := 0
+					for oz in range(-1, 2):
+						for ox in range(-1, 2):
+							var neighbor_key := Vector2i(gx + ox, gz + oz)
+							neighbor_total += get_height_at(float(gx + ox) * step, float(gz + oz) * step) + float(terrain_deltas.get(neighbor_key, 0.0))
+							neighbor_count += 1
+					next_height = lerpf(current_height, neighbor_total / float(neighbor_count), strength * falloff)
+				_:
+					return {"ok": false, "message": "Unknown terrain tool."}
+			var next_delta := clampf(next_height - base_height, -MAX_DIG_DEPTH, MAX_DIG_DEPTH)
+			if is_equal_approx(old_delta, next_delta):
+				continue
+			var encoded := "%d:%d" % [gx, gz]
+			before[encoded] = old_delta if terrain_deltas.has(key) else null
+			after[encoded] = next_delta
+			terrain_deltas[key] = next_delta
+	if after.is_empty():
+		return {"ok": false, "message": "No terrain changes were made."}
+	_push_edit("terrain", before, after)
+	_rebuild_chunks_near(float(cx) * step, float(cz) * step, radius + step)
+	return {"ok": true, "message": "Terrain %s applied." % mode}
+
+func paint_at(world_position: Vector3, color: Color, radius: float = 3.0) -> Dictionary:
+	var step := CHUNK_SIZE / float(GRID_STEPS)
+	var cx := roundi(world_position.x / step)
+	var cz := roundi(world_position.z / step)
+	var grid_radius := ceili(radius / step)
+	var before: Dictionary = {}
+	var after: Dictionary = {}
+	var encoded_color := color.to_html(true)
+	for gz in range(cz - grid_radius, cz + grid_radius + 1):
+		for gx in range(cx - grid_radius, cx + grid_radius + 1):
+			var distance := Vector2(float(gx - cx) * step, float(gz - cz) * step).length()
+			if distance > radius:
+				continue
+			var key := Vector2i(gx, gz)
+			var encoded := "%d:%d" % [gx, gz]
+			var old_value := String(paint_deltas.get(key, ""))
+			if old_value == encoded_color:
+				continue
+			before[encoded] = old_value if paint_deltas.has(key) else null
+			after[encoded] = encoded_color
+			paint_deltas[key] = encoded_color
+	if after.is_empty():
+		return {"ok": false, "message": "That surface already has this material."}
+	_push_edit("paint", before, after)
+	_rebuild_chunks_near(float(cx) * step, float(cz) * step, radius + step)
+	return {"ok": true, "message": "Surface material painted."}
+
+func place_build_piece(world_position: Vector3, piece_type: String, piece_scale: float = 1.0) -> bool:
+	if piece_type not in ["foundation", "wall", "pillar"]:
+		return false
+	var data := {
+		"id": "build_%d_%d" % [int(Time.get_unix_time_from_system()), randi_range(1000, 9999)],
+		"type": piece_type,
+		"position": [world_position.x, world_position.y, world_position.z],
+		"scale": clampf(piece_scale, 0.5, 2.0)
+	}
+	placed_objects.append(data)
+	_spawn_placed_object(data)
+	_push_edit("placement", {String(data.id): null}, {String(data.id): data})
+	return true
+
+func _spawn_placed_object(data: Dictionary) -> void:
+	var position_data: Variant = data.get("position", [])
+	if not position_data is Array or position_data.size() != 3:
+		return
+	var kind := String(data.get("type", "foundation"))
+	if kind not in ["foundation", "wall", "pillar"]:
+		return
+	var scale_value := clampf(float(data.get("scale", 1.0)), 0.5, 2.0)
+	var body := StaticBody3D.new()
+	body.name = String(data.get("id", "BuildPiece"))
+	var mesh_instance := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	match kind:
+		"foundation":
+			box.size = Vector3(3.0, 0.35, 3.0)
+		"wall":
+			box.size = Vector3(3.0, 2.4, 0.28)
+		"pillar":
+			box.size = Vector3(0.45, 2.4, 0.45)
+	mesh_instance.mesh = box
+	mesh_instance.scale = Vector3.ONE * scale_value
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.42, 0.38, 0.31) if kind == "foundation" else Color(0.56, 0.49, 0.38)
+	material.roughness = 0.88
+	mesh_instance.material_override = material
+	body.add_child(mesh_instance)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = box.size * scale_value
+	collision.shape = shape
+	body.add_child(collision)
+	var world_position := Vector3(float(position_data[0]), float(position_data[1]), float(position_data[2]))
+	if kind == "foundation":
+		world_position.y += 0.18 * scale_value
+	else:
+		world_position.y += 1.2 * scale_value
+	body.position = world_position
+	add_child(body)
 
 func _process(_delta: float) -> void:
 	if not is_instance_valid(target):
@@ -173,7 +402,7 @@ func _rebuild_chunk_terrain(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 			var grid_z := chunk_z * GRID_STEPS + z
 			var h := _height_with_edits(wx, wz, grid_x, grid_z)
 			vertices.append(Vector3(lx, h, lz))
-			colors.append(_terrain_color(h, wx, wz))
+			colors.append(_terrain_color(h, wx, wz, grid_x, grid_z))
 	for z in range(GRID_STEPS):
 		for x in range(GRID_STEPS):
 			var a := z * (GRID_STEPS + 1) + x
@@ -206,7 +435,11 @@ func _rebuild_chunk_terrain(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	body.add_child(collision)
 	chunk.add_child(body)
 
-func _terrain_color(height: float, world_x: float, world_z: float) -> Color:
+func _terrain_color(height: float, world_x: float, world_z: float, grid_x: int = 2147483647, grid_z: int = 2147483647) -> Color:
+	if grid_x != 2147483647:
+		var painted := String(paint_deltas.get(Vector2i(grid_x, grid_z), ""))
+		if not painted.is_empty():
+			return Color.from_string(painted, Color(0.34, 0.43, 0.27))
 	var moisture := moisture_noise.get_noise_2d(world_x, world_z)
 	if height < SEA_LEVEL + 1.2:
 		return Color(0.66, 0.58, 0.40)
