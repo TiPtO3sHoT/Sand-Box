@@ -1,6 +1,6 @@
 # Terra voxel-planet terrain architecture
 
-Status: architecture decision plus initial voxel terrain core. The deterministic planet density sampler, editable CPU chunk data, marching-tetrahedra surface mesher, and chunk scene wrapper with static collision generation are implemented and covered by Godot tests. Runtime chunk streaming, player/ship integration, radial-gravity movement, and live gameplay migration are not implemented yet.
+Status: integrated first playable voxel-world path. Deterministic planetary density, editable chunks, cave meshing, chunk collision, bounded runtime streaming, radial player gravity outside the ship, shovel/pickaxe voxel excavation, and per-world sparse voxel edit persistence are implemented. New worlds select voxel mode; pre-existing saves without that field remain on the legacy path. Full center-of-planet traversal, construction, fluids, wildlife, final character art, and Galaxy A15 performance certification remain incomplete.
 
 ## Decision
 
@@ -82,8 +82,8 @@ The current heightfield remains the compatibility path for existing saves until 
 1. [x] Add and test the deterministic planet coordinate and density model without replacing the live world.
 2. [x] Add CPU-side chunk storage, cross-chunk border sampling, spherical edits, and sparse edit serialization tests.
 3. [x] Add chunk surface meshing, seam validation, and a chunk scene wrapper that builds static collision from generated geometry.
-4. Add runtime chunk streaming and an isolated playable test planet with a ship, player spawn, and basic mining.
-5. Integrate tools, inventory, building, depth hazards, and planetary gravity.
+4. [x] Add bounded runtime chunk streaming and wire new worlds into the voxel planet path alongside the existing ship/player scene.
+5. [x] Route shovel/pickaxe excavation through the voxel edit API, preserve sparse edits in world saves, and apply radial player gravity outside the ship. Full construction and depth-hazard systems remain future work.
 6. Add planetary biomes, caves, underground water/magma, and larger geological features.
 7. Make voxel planets the default for newly created worlds only after all delivery gates pass. Keep legacy saves supported.
 8. Replace placeholder character visuals and upgrade surface assets/materials as a separate art pipeline, without coupling art readiness to terrain correctness.
