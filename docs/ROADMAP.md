@@ -73,6 +73,7 @@
 - [x] Seeded moss-tinted stone clusters add small natural accents to moist woodland clearings.
 - [x] Initial foliage/rock scatter, water surface, and day/night lighting cycle.
 - [x] Add lightweight shader-driven animated ripples to ocean, river, and pond surfaces; retain mobile-friendly geometry and no water collision.
+- [x] Add subtle animated foam ribbons along riverbanks and seeded pond shorelines.
 - [ ] Advanced PBR materials and detailed vegetation assets.
 - [x] Add deterministic tree silhouette and foliage-palette variation while retaining a single-crown mid-distance LOD.
 
