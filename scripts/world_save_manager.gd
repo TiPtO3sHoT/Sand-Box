@@ -31,10 +31,23 @@ func _read_save(path: String) -> Dictionary:
 		return {}
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
+		push_warning("Terra could not open world save: " + path)
 		return {}
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var save_size := file.get_length()
+	if save_size <= 0 or save_size > 67108864:
+		push_warning("Terra skipped an empty or oversized world save: " + path)
+		file.close()
+		return {}
+	var save_text := file.get_as_text()
 	file.close()
+	var json := JSON.new()
+	var parse_error := json.parse(save_text)
+	if parse_error != OK:
+		push_warning("Terra world save JSON error at line %d: %s" % [json.get_error_line(), json.get_error_message()])
+		return {}
+	var parsed: Variant = json.data
 	if not parsed is Dictionary:
+		push_warning("Terra world save did not contain a JSON object: " + path)
 		return {}
 	var version := int(parsed.get("schema_version", 0))
 	if version < 1 or version > SCHEMA_VERSION:
@@ -74,10 +87,12 @@ func set_active_world(world_id: String) -> bool:
 
 func load_world_data(world_id: String = "") -> Dictionary:
 	var selected_id := _safe_id(world_id if not world_id.is_empty() else get_active_world_id())
+	print("Terra save load: checking primary file for ", selected_id)
 	var data := _read_save(_world_path(selected_id))
 	if not data.is_empty():
 		data["world_id"] = selected_id
 		return data
+	print("Terra save load: primary unavailable; checking backup for ", selected_id)
 	data = _read_save(_backup_path(selected_id))
 	if not data.is_empty():
 		push_warning("Terra loaded a backup save for world " + selected_id)
