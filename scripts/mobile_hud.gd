@@ -267,7 +267,7 @@ func _add_creation_row(layout: VBoxContainer, window: Window, labels: Array, too
 		tool_button.text = String(labels[index])
 		tool_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tool_button.custom_minimum_size = Vector2(0, 48)
-		tool_button.pressed.connect(func(): _run_creation_tool(tool_name))
+		tool_button.pressed.connect(_run_creation_tool.bind(tool_name))
 		row.add_child(tool_button)
 	layout.add_child(row)
 
