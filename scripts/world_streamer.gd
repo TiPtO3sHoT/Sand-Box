@@ -588,7 +588,8 @@ func _terrain_color(height: float, world_x: float, world_z: float, grid_x: int =
 		var mineral_variation := geology_noise.get_noise_2d(world_x * 0.72, world_z * 0.72)
 		var strata_variation := geology_noise.get_noise_2d(world_x * 1.9 + 37.0, world_z * 1.9 - 19.0)
 		var layer_signal := sin((height + mineral_variation * 1.8 + strata_variation * 0.45) * 1.55)
-		var layer_strength := smoothstep(0.48, 1.25, slope)
+		var layer_strength := clampf((slope - 0.48) / 0.77, 0.0, 1.0)
+		layer_strength = layer_strength * layer_strength * (3.0 - 2.0 * layer_strength)
 		var band := absf(layer_signal) > 0.78
 		var rock_base := Color(0.39, 0.40, 0.39)
 		if mineral_variation < -0.28:
