@@ -982,6 +982,7 @@ func _process(delta: float) -> void:
 			surface_recovery_label.text = "AIR SUPPLY FULL"
 		if is_underwater:
 			var depth := maxf(WATER_SURFACE_LEVEL - player.global_position.y, 0.0)
+			underwater_label.text = "UNDERWATER  •  SURFACE %.1f m ABOVE" % depth
 			underwater_overlay.color = Color(0.035, 0.22, 0.34, lerpf(0.08, 0.19, clampf(depth / 18.0, 0.0, 1.0)))
 			var depth_zone := "ABYSS" if depth >= 8.0 else ("REEF" if depth >= 4.0 else "SHELF")
 			depth_label.text = "DEPTH  %.1f m  •  %s" % [depth, depth_zone]
