@@ -33,8 +33,8 @@
 - [ ] Object move, rotate, delete, and precision snapping tools.
 
 ## Milestone 5 — Inventory and persistence
-- [ ] Organized expandable backpack and crafting.
-- [ ] Map, flashlight, and crafting interface.
+- [x] Organized expandable backpack with live material counts and starter crafting recipes.
+- [ ] Map and flashlight interfaces and usable crafted equipment/placement.
 - [x] Versioned local world saves with last-known-good backups.
 - [x] Manual save and save on app pause/close.
 - [x] Multiple named worlds with create, open, rename, and delete controls.

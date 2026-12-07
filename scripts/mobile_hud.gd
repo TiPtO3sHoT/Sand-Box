@@ -62,6 +62,12 @@ func _ready() -> void:
 	edit_button.position = Vector2(260, 158)
 	edit_button.pressed.connect(_open_creation_menu)
 	root.add_child(edit_button)
+	var bag_button := Button.new()
+	bag_button.text = "BAG / CRAFT"
+	bag_button.custom_minimum_size = Vector2(112, 42)
+	bag_button.position = Vector2(480, 158)
+	bag_button.pressed.connect(_open_backpack_menu)
+	root.add_child(bag_button)
 	var worlds_button := Button.new()
 	worlds_button.text = "WORLDS"
 	worlds_button.custom_minimum_size = Vector2(100, 42)
@@ -134,6 +140,94 @@ func _save_world() -> void:
 	if is_instance_valid(main_node):
 		var saved := bool(main_node.call("save_world"))
 		_on_inventory_changed(survival.get("inventory"), "World saved." if saved else "Save failed. Check the game log.")
+
+
+func _open_backpack_menu() -> void:
+	var window := Window.new()
+	window.title = "Terra Backpack & Crafting"
+	window.size = Vector2i(560, 620)
+	window.transient = true
+	window.exclusive = true
+	window.unresizable = false
+	add_child(window)
+	var panel := PanelContainer.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	window.add_child(panel)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 8)
+	panel.add_child(layout)
+	var heading := Label.new()
+	heading.text = "BACKPACK  •  MATERIALS & CRAFTING"
+	heading.add_theme_font_size_override("font_size", 20)
+	layout.add_child(heading)
+	var inventory_scroll := ScrollContainer.new()
+	inventory_scroll.custom_minimum_size = Vector2(0, 170)
+	layout.add_child(inventory_scroll)
+	var inventory_grid := GridContainer.new()
+	inventory_grid.columns = 2
+	inventory_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inventory_scroll.add_child(inventory_grid)
+	var recipe_heading := Label.new()
+	recipe_heading.text = "CRAFTING RECIPES"
+	recipe_heading.add_theme_font_size_override("font_size", 18)
+	layout.add_child(recipe_heading)
+	var recipe_scroll := ScrollContainer.new()
+	recipe_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_child(recipe_scroll)
+	var recipe_list := VBoxContainer.new()
+	recipe_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	recipe_scroll.add_child(recipe_list)
+	var recipes: Dictionary = survival.call("get_crafting_recipes")
+	for recipe_id in recipes.keys():
+		var recipe: Dictionary = recipes[recipe_id]
+		var row := HBoxContainer.new()
+		var details := VBoxContainer.new()
+		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var title := Label.new()
+		title.text = "%s  ×%d" % [String(recipe.get("name", recipe_id)), int(recipe.get("output", 1))]
+		details.add_child(title)
+		var ingredients: Array[String] = []
+		for material in recipe.get("cost", {}).keys():
+			ingredients.append("%s ×%d" % [String(material).replace("_", " "), int(recipe["cost"][material])])
+		var description := Label.new()
+		description.text = ", ".join(ingredients) + "  •  " + String(recipe.get("description", ""))
+		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		details.add_child(description)
+		row.add_child(details)
+		var craft_button := Button.new()
+		craft_button.text = "CRAFT"
+		craft_button.custom_minimum_size = Vector2(96, 48)
+		craft_button.pressed.connect(func():
+			survival.call("craft_item", String(recipe_id))
+			_refresh_backpack_inventory(inventory_grid)
+		)
+		row.add_child(craft_button)
+		recipe_list.add_child(row)
+		var separator := HSeparator.new()
+		recipe_list.add_child(separator)
+	_refresh_backpack_inventory(inventory_grid)
+	var close_button := Button.new()
+	close_button.text = "CLOSE"
+	close_button.pressed.connect(window.queue_free)
+	layout.add_child(close_button)
+	window.close_requested.connect(window.queue_free)
+	window.popup_centered()
+
+func _refresh_backpack_inventory(grid: GridContainer) -> void:
+	for child in grid.get_children():
+		child.queue_free()
+	var items: Dictionary = survival.get("inventory")
+	var item_names := items.keys()
+	item_names.sort()
+	for item in item_names:
+		var name_label := Label.new()
+		name_label.text = String(item).replace("_", " ").capitalize()
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(name_label)
+		var count_label := Label.new()
+		count_label.text = str(int(items[item]))
+		count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		grid.add_child(count_label)
 
 func _open_quality_menu() -> void:
 	var window := Window.new()
