@@ -31,13 +31,14 @@ func _run_test() -> void:
 		return
 	var visible_meshes := 0
 	var collision_chunks := 0
-	for chunk in chunks.values():
+	for chunk_variant in chunks.values():
+		var chunk: Node = chunk_variant as Node
 		if not is_instance_valid(chunk):
 			continue
 		var visual := chunk.get_node_or_null("MeshInstance3D") as MeshInstance3D
 		if visual != null and visual.mesh != null and visual.mesh.get_surface_count() > 0:
 			visible_meshes += 1
-		var body := chunk.get_child(1) if chunk.get_child_count() > 1 else null
+		var body: Node = chunk.get_child(1) if chunk.get_child_count() > 1 else null
 		if body is StaticBody3D and body.get_child_count() > 0:
 			var shape := body.get_child(0) as CollisionShape3D
 			if shape != null and shape.shape != null:
