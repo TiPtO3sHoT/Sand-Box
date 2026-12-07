@@ -26,6 +26,7 @@ var last_explored_cell := Vector2i(2147483647, 2147483647)
 var world_environment: WorldEnvironment
 var sun_light: DirectionalLight3D
 var weather_controller: Node3D
+var saved_weather := "clear"
 var day_clock := 0.25
 const DAY_LENGTH_SECONDS := 720.0
 var quality_level := "medium"
@@ -43,6 +44,7 @@ func _ready() -> void:
 	explored_cells = loaded_world_data.get("explored_cells", []).duplicate()
 	discovered_resources = loaded_world_data.get("discovered_resources", []).duplicate(true)
 	discovered_landmarks = loaded_world_data.get("discovered_landmarks", []).duplicate(true)
+	saved_weather = String(loaded_world_data.get("weather", "clear"))
 	world_seed = int(loaded_world_data.get("world_seed", randi()))
 	if settings_config.load("user://terra_settings.cfg") == OK:
 		quality_level = String(settings_config.get_value("graphics", "quality", "medium"))
@@ -93,6 +95,7 @@ func _setup_weather() -> void:
 	weather_controller.set_script(load("res://scripts/weather_controller.gd"))
 	add_child(weather_controller)
 	weather_controller.call("configure", player, world_environment.environment, sun_light, quality_level)
+	weather_controller.call("set_weather", saved_weather)
 
 func _setup_player() -> void:
 	player = CharacterBody3D.new()
@@ -189,7 +192,8 @@ func save_world() -> bool:
 		map_markers,
 		explored_cells,
 		discovered_resources,
-		discovered_landmarks
+		discovered_landmarks,
+		saved_weather
 	))
 	if saved:
 		print("Terra world saved: ", world_name)
@@ -210,6 +214,18 @@ func _update_exploration_memory() -> void:
 		# Save a bounded discovery set to protect mobile save size.
 		if explored_cells.size() > 12000:
 			explored_cells.pop_front()
+
+func set_world_weather(next_weather: String) -> bool:
+	var normalized := next_weather.to_lower()
+	if normalized not in ["clear", "overcast", "rain"] or not is_instance_valid(weather_controller):
+		return false
+	if not bool(weather_controller.call("set_weather", normalized)):
+		return false
+	saved_weather = normalized
+	return save_world()
+
+func get_world_weather() -> String:
+	return saved_weather
 
 func get_explored_cells() -> Array:
 	return explored_cells
