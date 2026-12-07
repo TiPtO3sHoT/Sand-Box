@@ -78,3 +78,5 @@ Small deterministic stone clusters with muted moss accents appear in suitable mo
 
 ## Procedural ambient soundscape
 Terra generates a lightweight looping ambience locally at runtime: soft wind and subtle bird/insect tones vary by day/night and clear/overcast/rain weather. Audio is generated in memory with no external sound assets or network dependency, and volume follows the Low/Medium/High quality preset.
+
+Rainy weather can also produce occasional distant, low-volume thunder. Thunder is synthesized locally, occurs at randomized intervals, and does not require external audio assets.
