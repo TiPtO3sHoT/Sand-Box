@@ -1,0 +1,48 @@
+extends SceneTree
+
+const MANAGER_SCRIPT := preload("res://scripts/world_save_manager.gd")
+const SAVE_DIR := "user://terra_worlds"
+const ACTIVE_PATH := SAVE_DIR + "/active_world.txt"
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var manager := Node.new()
+	manager.set_script(MANAGER_SCRIPT)
+	root.add_child(manager)
+	await process_frame
+
+	# A clean install must create a usable world without a pre-existing save.
+	var first_id := String(manager.call("get_active_world_id"))
+	assert(not first_id.is_empty(), "Fresh install did not create an active world")
+	var first_data: Dictionary = manager.call("load_world_data", first_id)
+	assert(not first_data.is_empty(), "Freshly created world could not be loaded")
+
+	# Removing the active pointer must recover an existing world, not fail startup.
+	if FileAccess.file_exists(ACTIVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(ACTIVE_PATH))
+	var recovered_id := String(manager.call("get_active_world_id"))
+	assert(recovered_id == first_id, "Missing active pointer did not recover the existing world")
+
+	# A stale pointer must also recover the existing library entry.
+	var pointer := FileAccess.open(ACTIVE_PATH, FileAccess.WRITE)
+	assert(pointer != null, "Could not create active pointer for test")
+	pointer.store_string("world_that_does_not_exist")
+	pointer.close()
+	recovered_id = String(manager.call("get_active_world_id"))
+	assert(recovered_id == first_id, "Invalid active pointer did not recover the existing world")
+
+	# A damaged primary save should remain recoverable from its last-known-good backup.
+	var renamed := bool(manager.call("rename_world", first_id, "Backup Recovery Test"))
+	assert(renamed, "Could not create a last-known-good backup")
+	var primary := FileAccess.open(SAVE_DIR + "/" + first_id + ".json", FileAccess.WRITE)
+	assert(primary != null, "Could not corrupt primary save for recovery test")
+	primary.store_string("{ definitely not valid json")
+	primary.close()
+	var backup_data: Dictionary = manager.call("load_world_data", first_id)
+	assert(not backup_data.is_empty(), "Damaged primary did not recover from backup")
+	assert(String(backup_data.get("world_name", "")) == "My First World", "Backup did not preserve the previous valid world state")
+
+	print("TERRA_WORLD_SAVE_TESTS: PASS")
+	quit(0)
