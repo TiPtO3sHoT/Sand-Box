@@ -18,6 +18,6 @@ Terra is an Android-first realistic 3D open-world survival and creation sandbox,
 4. For Android export, install matching Godot export templates and Android build prerequisites.
 
 ## Status
-This is the first engineering foundation, not a finished game or APK. This is not a finished game or APK. Detailed character art, advanced PBR materials, vegetation variety, water, weather, and the full precision build editor remain future work. Large worlds require chunk streaming, level-of-detail, and device profiling before high-frequency detail is enabled on mobile.
+This is an evolving engineering foundation, not a finished game or APK. Detailed character art, advanced PBR materials, vegetation variety, water, weather, and the full precision build editor remain future work. Large worlds require chunk streaming, level-of-detail, and device profiling before high-frequency detail is enabled on mobile.
 
 See docs/ROADMAP.md.
