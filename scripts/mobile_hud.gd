@@ -44,6 +44,12 @@ func _ready() -> void:
 	status_label.position = Vector2(28, -218)
 	status_label.custom_minimum_size = Vector2(300, 32)
 	root.add_child(status_label)
+	var quality_button := Button.new()
+	quality_button.text = "QUALITY"
+	quality_button.custom_minimum_size = Vector2(100, 42)
+	quality_button.position = Vector2(370, 158)
+	quality_button.pressed.connect(_open_quality_menu)
+	root.add_child(quality_button)
 	var save_button := Button.new()
 	save_button.text = "SAVE WORLD"
 	save_button.custom_minimum_size = Vector2(124, 42)
@@ -128,6 +134,36 @@ func _save_world() -> void:
 	if is_instance_valid(main_node):
 		var saved := bool(main_node.call("save_world"))
 		_on_inventory_changed(survival.get("inventory"), "World saved." if saved else "Save failed. Check the game log.")
+
+func _open_quality_menu() -> void:
+	var window := Window.new()
+	window.title = "Graphics Quality"
+	window.size = Vector2i(360, 260)
+	window.transient = true
+	window.exclusive = true
+	add_child(window)
+	var layout := VBoxContainer.new()
+	layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	window.add_child(layout)
+	var heading := Label.new()
+	heading.text = "CHOOSE A PERFORMANCE PRESET"
+	layout.add_child(heading)
+	for preset in ["low", "medium", "high"]:
+		var choice := Button.new()
+		choice.text = preset.to_upper() + ("  •  CURRENT" if preset == String(main_node.get("quality_level")) else "")
+		choice.custom_minimum_size = Vector2(0, 44)
+		choice.pressed.connect(func():
+			if bool(main_node.call("set_graphics_quality", preset)):
+				_on_inventory_changed(survival.get("inventory"), "Graphics quality: %s." % preset)
+				window.queue_free()
+		)
+		layout.add_child(choice)
+	var note := Label.new()
+	note.text = "Low reduces foliage and disables sun shadows. High restores full scatter."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(note)
+	window.close_requested.connect(window.queue_free)
+	window.popup_centered()
 
 func _open_world_menu() -> void:
 	var window := Window.new()

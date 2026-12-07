@@ -44,7 +44,8 @@
 - [x] Initial foliage/rock scatter, water surface, and day/night lighting cycle.
 - [ ] Advanced PBR materials, animated water, weather, and detailed vegetation assets.
 - [ ] Profile CPU, GPU, memory, thermals, and battery on Galaxy A15.
-- [ ] Tune quality presets and safe mobile defaults.
+- [x] Add Low/Medium/High mobile foliage-density presets with saved preference and reduced shadows on Low.
+- [ ] Tune quality presets and safe mobile defaults on-device.
 
 ## Performance rule
 Keep high-frequency detail near the player, use chunked geometry and LOD at distance, and profile each quality tier on the target phone before increasing world complexity.
