@@ -184,3 +184,7 @@ Terra detects connected Godot-compatible gamepads, including supported DualShock
 
 ## Controller tuning
 The controller settings panel includes configurable stick dead zones, right-stick camera sensitivity, vibration feedback, and PlayStation/Xbox-style profile presets. Settings and button mappings are stored locally on the device. Actual vibration availability depends on the connected controller, Android, and device drivers.
+
+
+## Controller gameplay shortcuts
+Controller button mappings now include quick access to the backpack and crafting, exploration map, landmark journal, and world management. These shortcuts can be reassigned in Controller Settings and are saved alongside movement and action mappings. Standard Godot focus navigation remains available for interactive controls and menus.
