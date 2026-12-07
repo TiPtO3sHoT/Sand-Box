@@ -40,7 +40,7 @@
 - [x] Per-world explored-area memory with fog-of-discovery on the local map.
 - [x] Nearest-waypoint guidance with distance, compass bearing, and an on-map direction line/edge indicator.
 - [x] Proximity-based resource discovery with persistent, type-colored markers on the exploration map; unknown resources remain hidden until approached.
-- [x] Seeded Ancient Standing Stones landmarks with proximity discovery and persistent map markers.
+- [x] Seeded landmark variety: Ancient Standing Stones, Abandoned Campsites, and Mineral Outcrops, with proximity discovery and persistent map markers.
 - [x] Landmark discovery journal with one-tap waypoint saving for discovered locations.
 - [x] Equip crafted torches with a view-following light.
 - [x] Place persistent campfires from crafted kits; placement participates in world save and undo/redo.
