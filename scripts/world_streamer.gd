@@ -98,7 +98,8 @@ func dig_at(world_position: Vector3, radius: float = DIG_RADIUS, depth: float = 
 	var center_world_x := float(center_x) * grid_step
 	var center_world_z := float(center_z) * grid_step
 	var grid_radius := ceili(radius / grid_step)
-	var changed := false
+	var before: Dictionary = {}
+	var after: Dictionary = {}
 	for gz in range(center_z - grid_radius, center_z + grid_radius + 1):
 		for gx in range(center_x - grid_radius, center_x + grid_radius + 1):
 			var dx := float(gx - center_x) * grid_step
@@ -112,10 +113,13 @@ func dig_at(world_position: Vector3, radius: float = DIG_RADIUS, depth: float = 
 			var previous := float(terrain_deltas.get(key, 0.0))
 			var next_delta := maxf(previous - depth * falloff, -MAX_DIG_DEPTH)
 			if not is_equal_approx(previous, next_delta):
+				var encoded := "%d:%d" % [gx, gz]
+				before[encoded] = previous if terrain_deltas.has(key) else null
+				after[encoded] = next_delta
 				terrain_deltas[key] = next_delta
-				changed = true
-	if not changed:
+	if after.is_empty():
 		return {"ok": false, "message": "That spot is already at the digging limit."}
+	_push_edit("terrain", before, after)
 	_rebuild_chunks_near(center_world_x, center_world_z, radius + grid_step)
 	return {"ok": true, "amount": 1, "message": "Dug the ground and collected a soil sample."}
 
