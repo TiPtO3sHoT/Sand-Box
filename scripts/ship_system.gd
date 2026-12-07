@@ -65,8 +65,14 @@ func _build_ship() -> void:
 
 func _build_hull() -> void:
 	_add_box(ship_root, "MainKeel", Vector3(25.0, 1.1, 70.0), Vector3(0.0, -0.65, 0.0), Color(0.075, 0.105, 0.15), true)
-	_add_box(ship_root, "PortHull", Vector3(1.2, 5.5, 70.0), Vector3(-13.0, 2.1, 0.0), Color(0.12, 0.19, 0.26), true)
-	_add_box(ship_root, "StarboardHull", Vector3(1.2, 5.5, 70.0), Vector3(13.0, 2.1, 0.0), Color(0.12, 0.19, 0.26), true)
+	_add_box(ship_root, "PortHullFore", Vector3(1.2, 5.5, 33.0), Vector3(-13.0, 2.1, -18.5), Color(0.12, 0.19, 0.26), true)
+	_add_box(ship_root, "PortHullAft", Vector3(1.2, 5.5, 33.0), Vector3(-13.0, 2.1, 18.5), Color(0.12, 0.19, 0.26), true)
+	# A starboard airlock opening and landing ramp let the player leave the ship.
+	_add_box(ship_root, "StarboardHullFore", Vector3(1.2, 5.5, 33.0), Vector3(13.0, 2.1, -18.5), Color(0.12, 0.19, 0.26), true)
+	_add_box(ship_root, "StarboardHullAft", Vector3(1.2, 5.5, 33.0), Vector3(13.0, 2.1, 18.5), Color(0.12, 0.19, 0.26), true)
+	_add_box(ship_root, "AirlockLanding", Vector3(6.0, 0.35, 5.0), Vector3(16.0, -0.28, 0.0), Color(0.20, 0.28, 0.32), true)
+	_add_box(ship_root, "AirlockFrameFore", Vector3(1.0, 4.2, 0.35), Vector3(13.0, 2.0, -2.55), Color(0.24, 0.42, 0.49), false)
+	_add_box(ship_root, "AirlockFrameAft", Vector3(1.0, 4.2, 0.35), Vector3(13.0, 2.0, 2.55), Color(0.24, 0.42, 0.49), false)
 	_add_box(ship_root, "BowHull", Vector3(26.0, 5.5, 1.2), Vector3(0.0, 2.1, -35.0), Color(0.16, 0.24, 0.32), true)
 	_add_box(ship_root, "SternHull", Vector3(26.0, 5.5, 1.2), Vector3(0.0, 2.1, 35.0), Color(0.10, 0.15, 0.22), true)
 	_add_box(ship_root, "UpperSpine", Vector3(5.0, 1.2, 56.0), Vector3(0.0, 5.0, 0.0), Color(0.12, 0.18, 0.24), false)
@@ -81,8 +87,10 @@ func _build_interior() -> void:
 	for z_pos in [-18.0, -7.0, 5.0, 17.0, 28.0]:
 		_add_box(ship_root, "PortRoomDivider", Vector3(9.0, 3.5, 0.35), Vector3(-8.0, 1.8, z_pos), Color(0.20, 0.29, 0.36), true)
 		_add_box(ship_root, "StarboardRoomDivider", Vector3(9.0, 3.5, 0.35), Vector3(8.0, 1.8, z_pos), Color(0.20, 0.29, 0.36), true)
-	_add_box(ship_root, "PortCorridorWall", Vector3(0.35, 3.5, 60.0), Vector3(-3.2, 1.8, 2.0), Color(0.14, 0.22, 0.29), true)
-	_add_box(ship_root, "StarboardCorridorWall", Vector3(0.35, 3.5, 60.0), Vector3(3.2, 1.8, 2.0), Color(0.14, 0.22, 0.29), true)
+	# Corridor bulkheads are split around door openings so every compartment is accessible.
+	for segment in [[-20.9, 14.2], [-6.75, 8.9], [5.0, 9.4], [16.75, 8.9], [27.9, 8.2]]:
+		_add_box(ship_root, "PortCorridorBulkhead", Vector3(0.35, 3.5, float(segment[1])), Vector3(-3.2, 1.8, float(segment[0])), Color(0.14, 0.22, 0.29), true)
+		_add_box(ship_root, "StarboardCorridorBulkhead", Vector3(0.35, 3.5, float(segment[1])), Vector3(3.2, 1.8, float(segment[0])), Color(0.14, 0.22, 0.29), true)
 	_add_room_label("COMMAND BRIDGE", Vector3(0.0, 4.2, -25.0))
 	_add_room_label("SCIENCE LAB", Vector3(-8.0, 3.9, -12.0))
 	_add_room_label("ENGINEERING", Vector3(8.0, 3.9, -12.0))
