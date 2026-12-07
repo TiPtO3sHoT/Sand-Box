@@ -12,7 +12,7 @@ Terra is an Android-first realistic 3D open-world survival and creation sandbox,
 - Touch movement/look input, jump and camera controls.
 - GL Compatibility renderer selected for mobile.
 - Expandable backpack with starter crafting recipes, equipable torches with view-following light, and persistent placeable campfires.
-- Live local exploration map with persistent named waypoints, nearest-waypoint compass guidance, fog-of-discovery, and proximity-discovered resource markers.
+- Live local exploration map with persistent named waypoints, nearest-waypoint compass guidance, fog-of-discovery, proximity-discovered resource markers, and discoverable world landmarks.
 
 ## Open the project
 1. Install Godot 4.3 or newer on a desktop.

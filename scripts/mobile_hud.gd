@@ -293,6 +293,7 @@ func _open_exploration_map() -> void:
 	map_view.custom_minimum_size = Vector2(280, 280)
 	map_view.call("configure", main_node.get("world"), player, main_node.get("map_markers"), main_node.get("explored_cells"), main_node)
 	map_view.call("set_resource_markers", main_node.call("get_discovered_resources"))
+	map_view.call("set_landmark_markers", main_node.call("get_discovered_landmarks"))
 	layout.add_child(map_view)
 	var waypoint_row := HBoxContainer.new()
 	var marker_list := Label.new()
@@ -330,7 +331,7 @@ func _open_exploration_map() -> void:
 	layout.add_child(waypoint_row)
 	layout.add_child(marker_list)
 	var legend := Label.new()
-	legend.text = "Discovered terrain is colored; unexplored terrain stays dark. Resource dots: green wood • tan soil • blue crystal • gold ore • brown iron • grey coal. Markers appear only after you approach a resource."
+	legend.text = "Discovered terrain is colored; unexplored terrain stays dark. Resource dots show nearby materials. Gold P markers show discovered landmarks such as Ancient Standing Stones."
 	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	layout.add_child(legend)
 	var close_button := Button.new()

@@ -12,10 +12,15 @@ var loaded_world_data: Dictionary = {}
 var map_markers: Array = []
 var explored_cells: Array = []
 var discovered_resources: Array = []
+var discovered_landmarks: Array = []
 var resource_scan_elapsed := 0.0
+var landmark_scan_elapsed := 0.0
 const RESOURCE_DISCOVERY_RADIUS := 24.0
+const LANDMARK_DISCOVERY_RADIUS := 36.0
 const RESOURCE_SCAN_INTERVAL := 1.0
+const LANDMARK_SCAN_INTERVAL := 1.25
 const MAX_DISCOVERED_RESOURCES := 2000
+const MAX_DISCOVERED_LANDMARKS := 1000
 const EXPLORE_CELL_SIZE := 16.0
 var last_explored_cell := Vector2i(2147483647, 2147483647)
 var world_environment: WorldEnvironment
@@ -36,6 +41,7 @@ func _ready() -> void:
 	map_markers = loaded_world_data.get("map_markers", []).duplicate(true)
 	explored_cells = loaded_world_data.get("explored_cells", []).duplicate()
 	discovered_resources = loaded_world_data.get("discovered_resources", []).duplicate(true)
+	discovered_landmarks = loaded_world_data.get("discovered_landmarks", []).duplicate(true)
 	world_seed = int(loaded_world_data.get("world_seed", randi()))
 	if settings_config.load("user://terra_settings.cfg") == OK:
 		quality_level = String(settings_config.get_value("graphics", "quality", "medium"))
@@ -173,7 +179,8 @@ func save_world() -> bool:
 		world.call("get_placed_objects_save_data"),
 		map_markers,
 		explored_cells,
-		discovered_resources
+		discovered_resources,
+		discovered_landmarks
 	))
 	if saved:
 		print("Terra world saved: ", world_name)
@@ -207,6 +214,35 @@ func get_discovered_resources() -> Array:
 		if object_id.is_empty() or not is_instance_valid(world) or not bool(world.call("is_object_depleted", object_id)):
 			active.append(resource)
 	return active
+
+func get_discovered_landmarks() -> Array:
+	return discovered_landmarks.duplicate(true)
+
+func _update_landmark_discoveries() -> void:
+	if not is_instance_valid(player) or not is_instance_valid(world):
+		return
+	landmark_scan_elapsed += get_process_delta_time()
+	if landmark_scan_elapsed < LANDMARK_SCAN_INTERVAL:
+		return
+	landmark_scan_elapsed = 0.0
+	var known: Dictionary = {}
+	for entry in discovered_landmarks:
+		if entry is Dictionary:
+			known[String(entry.get("id", ""))] = true
+	var changed := false
+	for entry in world.call("get_landmarks_near", player.global_position, LANDMARK_DISCOVERY_RADIUS):
+		if not entry is Dictionary:
+			continue
+		var landmark_id := String(entry.get("id", ""))
+		if landmark_id.is_empty() or known.has(landmark_id):
+			continue
+		discovered_landmarks.append(entry.duplicate(true))
+		known[landmark_id] = true
+		if discovered_landmarks.size() > MAX_DISCOVERED_LANDMARKS:
+			discovered_landmarks.pop_front()
+		changed = true
+	if changed:
+		save_world()
 
 func _update_resource_discoveries() -> void:
 	if not is_instance_valid(player) or not is_instance_valid(world):
@@ -378,6 +414,7 @@ func _toggle_camera() -> void:
 func _process(delta: float) -> void:
 	_update_exploration_memory()
 	_update_resource_discoveries()
+	_update_landmark_discoveries()
 	day_clock = fposmod(day_clock + delta / DAY_LENGTH_SECONDS, 1.0)
 	var daylight := maxf(sin(day_clock * TAU), 0.0)
 	if is_instance_valid(sun_light):

@@ -211,6 +211,26 @@ func get_resource_nodes_near(world_position: Vector3, radius: float = 24.0) -> A
 			})
 	return discoveries
 
+func get_landmarks_near(world_position: Vector3, radius: float = 36.0) -> Array:
+	var discoveries: Array = []
+	for chunk in loaded_chunks.values():
+		if not is_instance_valid(chunk):
+			continue
+		for child in chunk.get_children():
+			if not child.has_meta("landmark_id"):
+				continue
+			var distance := Vector2(child.global_position.x - world_position.x, child.global_position.z - world_position.z).length()
+			if distance > radius:
+				continue
+			discoveries.append({
+				"id": String(child.get_meta("landmark_id")),
+				"name": String(child.get_meta("landmark_name")),
+				"type": String(child.get_meta("landmark_type")),
+				"x": child.global_position.x,
+				"z": child.global_position.z
+			})
+	return discoveries
+
 func get_harvested_save_data() -> Array:
 	var result: Array = []
 	for object_id in depleted_objects.keys():
@@ -570,6 +590,7 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	_add_chunk_river(chunk, chunk_x, chunk_z)
 	_add_chunk_lakes(chunk, chunk_x, chunk_z)
 	_add_resource_deposits(chunk, chunk_x, chunk_z)
+	_add_chunk_landmarks(chunk, chunk_x, chunk_z)
 	return chunk
 
 func _rebuild_chunk_terrain(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
@@ -885,6 +906,59 @@ func _add_chunk_water(chunk: Node3D) -> void:
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	water.material_override = material
 	chunk.add_child(water)
+
+func _add_chunk_landmarks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
+	# One deterministic landmark candidate per 256 m world cell; only its owning chunk creates it.
+	var min_x := chunk_x * CHUNK_SIZE
+	var min_z := chunk_z * CHUNK_SIZE
+	var first_cell_x := floori(float(min_x) / 256.0)
+	var last_cell_x := floori(float(min_x + CHUNK_SIZE - 0.01) / 256.0)
+	var first_cell_z := floori(float(min_z) / 256.0)
+	var last_cell_z := floori(float(min_z + CHUNK_SIZE - 0.01) / 256.0)
+	for cell_z in range(first_cell_z, last_cell_z + 1):
+		for cell_x in range(first_cell_x, last_cell_x + 1):
+			var rng := RandomNumberGenerator.new()
+			rng.seed = abs((world_seed + 48271) ^ (cell_x * 73856093) ^ (cell_z * 19349663))
+			var world_x := float(cell_x) * 256.0 + rng.randf_range(48.0, 208.0)
+			var world_z := float(cell_z) * 256.0 + rng.randf_range(48.0, 208.0)
+			if floori(world_x / CHUNK_SIZE) != chunk_x or floori(world_z / CHUNK_SIZE) != chunk_z:
+				continue
+			var height := get_height_at(world_x, world_z)
+			if height < 2.5 or height > 12.5 or absf(world_x - get_river_center_x(world_z)) < 22.0:
+				continue
+			var landmark := Node3D.new()
+			landmark.name = "AncientStandingStones"
+			landmark.position = Vector3(world_x - min_x, height, world_z - min_z)
+			var landmark_id := "landmark:standing_stones:%d:%d" % [cell_x, cell_z]
+			landmark.set_meta("landmark_id", landmark_id)
+			landmark.set_meta("landmark_name", "Ancient Standing Stones")
+			landmark.set_meta("landmark_type", "standing_stones")
+			var stone_material := StandardMaterial3D.new()
+			stone_material.albedo_color = Color(0.39, 0.40, 0.37)
+			stone_material.roughness = 0.94
+			for stone_index in range(5):
+				var angle := TAU * float(stone_index) / 5.0
+				var radius := 3.0 if stone_index > 0 else 0.0
+				var stone_body := StaticBody3D.new()
+				var stone := MeshInstance3D.new()
+				var shape := CylinderMesh.new()
+				shape.top_radius = rng.randf_range(0.48, 0.72)
+				shape.bottom_radius = rng.randf_range(0.62, 0.86)
+				shape.height = rng.randf_range(3.0, 4.8) if stone_index == 0 else rng.randf_range(2.0, 3.4)
+				shape.radial_segments = 6
+				stone.mesh = shape
+				stone.material_override = stone_material
+				stone_body.position = Vector3(cos(angle) * radius, shape.height * 0.5, sin(angle) * radius)
+				stone_body.rotation_degrees = Vector3(rng.randf_range(-5.0, 5.0), rng.randf_range(0.0, 360.0), rng.randf_range(-7.0, 7.0))
+				var collision := CollisionShape3D.new()
+				var collision_shape := CylinderShape3D.new()
+				collision_shape.radius = maxf(shape.top_radius, shape.bottom_radius)
+				collision_shape.height = shape.height
+				collision.shape = collision_shape
+				stone_body.add_child(collision)
+				stone_body.add_child(stone)
+				landmark.add_child(stone_body)
+			chunk.add_child(landmark)
 
 func _add_chunk_trees(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var rng := RandomNumberGenerator.new()
