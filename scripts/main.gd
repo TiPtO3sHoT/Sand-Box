@@ -11,6 +11,11 @@ var save_manager: Node
 var loaded_world_data: Dictionary = {}
 var map_markers: Array = []
 var explored_cells: Array = []
+var discovered_resources: Array = []
+var resource_scan_elapsed := 0.0
+const RESOURCE_DISCOVERY_RADIUS := 24.0
+const RESOURCE_SCAN_INTERVAL := 1.0
+const MAX_DISCOVERED_RESOURCES := 2000
 const EXPLORE_CELL_SIZE := 16.0
 var last_explored_cell := Vector2i(2147483647, 2147483647)
 var world_environment: WorldEnvironment
@@ -30,6 +35,7 @@ func _ready() -> void:
 	world_name = String(loaded_world_data.get("world_name", "My First World"))
 	map_markers = loaded_world_data.get("map_markers", []).duplicate(true)
 	explored_cells = loaded_world_data.get("explored_cells", []).duplicate()
+	discovered_resources = loaded_world_data.get("discovered_resources", []).duplicate(true)
 	world_seed = int(loaded_world_data.get("world_seed", randi()))
 	if settings_config.load("user://terra_settings.cfg") == OK:
 		quality_level = String(settings_config.get_value("graphics", "quality", "medium"))
@@ -166,7 +172,8 @@ func save_world() -> bool:
 		world.call("get_paint_save_data"),
 		world.call("get_placed_objects_save_data"),
 		map_markers,
-		explored_cells
+		explored_cells,
+		discovered_resources
 	))
 	if saved:
 		print("Terra world saved: ", world_name)
@@ -190,6 +197,40 @@ func _update_exploration_memory() -> void:
 
 func get_explored_cells() -> Array:
 	return explored_cells
+
+func get_discovered_resources() -> Array:
+	var active: Array = []
+	for resource in discovered_resources:
+		if not resource is Dictionary:
+			continue
+		var object_id := String(resource.get("id", ""))
+		if object_id.is_empty() or not is_instance_valid(world) or not bool(world.call("is_object_depleted", object_id)):
+			active.append(resource)
+	return active
+
+func _update_resource_discoveries() -> void:
+	if not is_instance_valid(player) or not is_instance_valid(world):
+		return
+	resource_scan_elapsed += get_process_delta_time()
+	if resource_scan_elapsed < RESOURCE_SCAN_INTERVAL:
+		return
+	resource_scan_elapsed = 0.0
+	var known: Dictionary = {}
+	for entry in discovered_resources:
+		if entry is Dictionary:
+			known[String(entry.get("id", ""))] = true
+	for entry in world.call("get_resource_nodes_near", player.global_position, RESOURCE_DISCOVERY_RADIUS):
+		if not entry is Dictionary:
+			continue
+		var object_id := String(entry.get("id", ""))
+		if object_id.is_empty() or known.has(object_id):
+			continue
+		discovered_resources.append(entry.duplicate(true))
+		known[object_id] = true
+		if discovered_resources.size() > MAX_DISCOVERED_RESOURCES:
+			discovered_resources.pop_front()
+			save_world()
+
 
 func add_map_marker(marker_name: String) -> bool:
 	var clean_name := marker_name.strip_edges()
@@ -334,6 +375,7 @@ func _toggle_camera() -> void:
 
 func _process(delta: float) -> void:
 	_update_exploration_memory()
+	_update_resource_discoveries()
 	day_clock = fposmod(day_clock + delta / DAY_LENGTH_SECONDS, 1.0)
 	var daylight := maxf(sin(day_clock * TAU), 0.0)
 	if is_instance_valid(sun_light):
