@@ -13,7 +13,7 @@ func configure(kind: String, quantity: int, tool: String, tint: Color, radius: f
 	required_tool = tool
 	persistent_id = object_id
 	set_meta("persistent_id", persistent_id)
-	if resource_type == "ancient_artifact":
+	if resource_type in ["ancient_artifact", "relic_compass", "relic_urn", "relic_tablet"]:
 		_build_treasure_chest(tint)
 		return
 	var mesh_instance := MeshInstance3D.new()
