@@ -208,3 +208,7 @@ Oxygen Capsule stacks expose a dedicated USE control beside the selected invento
 
 ## State-aware equipment controls
 Backpack equipment buttons now show their current on/off or equipped state, disable activation when the matching item is not owned, and display an inventory-aware tooltip. Active equipment can still be switched off even when its owned stack is zero. The survival controller remains responsible for validating every toggle.
+
+
+## Controller focus visibility
+When a menu opens, its focusable controls receive a consistent high-contrast violet focus outline before the first control is focused. Buttons explicitly support keyboard and joypad focus, making the active selection easier to track while navigating inventory, crafting, maps, journals, and other menu windows. Touch and mouse interaction remain available.
