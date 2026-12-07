@@ -88,8 +88,8 @@ func _ready() -> void:
 	root.add_child(cam)
 
 	if survival != null:
-		survival.inventory_changed.connect(_on_inventory_changed)
-		_on_inventory_changed(survival.inventory, "Ready. Explore and gather nearby deposits.")
+		survival.connect("inventory_changed", _on_inventory_changed)
+		_on_inventory_changed(survival.get("inventory"), "Ready. Explore and gather nearby deposits.")
 
 func _on_inventory_changed(items: Dictionary, status: String) -> void:
 	if inventory_label:
@@ -103,11 +103,11 @@ func _on_inventory_changed(items: Dictionary, status: String) -> void:
 
 func _select_tool(tool_name: String) -> void:
 	if survival:
-		survival.set_tool(tool_name)
+		survival.call("set_tool", tool_name)
 
 func _interact() -> void:
 	if survival:
-		survival.interact()
+		survival.call("interact")
 
 func _jump() -> void:
 	if player and player.is_on_floor():
