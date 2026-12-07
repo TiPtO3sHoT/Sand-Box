@@ -42,6 +42,7 @@
 - [x] Proximity-based resource discovery with persistent, type-colored markers on the exploration map; unknown resources remain hidden until approached.
 - [x] Add deterministic underwater seabed deposits: sea glass, copper ore, and rare pearls, harvestable with the existing tools and persisted depletion IDs.
 - [x] Add seeded submerged stone-ruin landmarks on deep ocean floors, discovered through the existing journal and waypoint system.
+- [x] Place one persistent, harvestable ancient-artifact chest at each seeded submerged ruin and show it through nearby resource discovery.
 - [x] Seeded landmark variety: Ancient Standing Stones, Abandoned Campsites, and Mineral Outcrops, with proximity discovery and persistent map markers.
 - [x] Selectable clear, overcast, and rain weather with mobile-scaled rain particles, fog, and weather-aware lighting.
 - [x] Persist weather independently in each world save, with older worlds defaulting safely to clear skies.
@@ -89,3 +90,12 @@
 
 ## Performance rule
 Keep high-frequency detail near the player, use chunked geometry and LOD at distance, and profile each quality tier on the target phone before increasing world complexity.
+
+
+## Underwater treasure validation
+- [ ] Visit several submerged ruins in the same seeded world and confirm each has one chest.
+- [ ] Confirm the chest requires the pickaxe and awards one ancient artifact.
+- [ ] Save, leave, and reload; confirm opened chests stay depleted and artifacts remain in inventory.
+- [ ] Confirm unopened chests appear as gold resource markers after entering discovery range.
+- [ ] Check chest placement and collision at chunk edges and on uneven seabeds.
+- [ ] Profile the added nodes on Low/Medium/High quality on the target phone.
