@@ -86,6 +86,20 @@ func _refresh_desired_chunks() -> void:
 				_desired[key] = true
 				var offset := Vector3(coordinate - center)
 				candidates.append({"coordinate": coordinate, "distance": offset.length_squared()})
+	# Release out-of-range chunks before filling the queue so a full cache can
+	# always make room after the player crosses a chunk boundary.
+	for key_variant in _chunk_nodes.keys():
+		var key := String(key_variant)
+		if not _desired.has(key):
+			var node: Node = _chunk_nodes[key]
+			if is_instance_valid(node):
+				var saved: Dictionary = node.call("get_save_data")
+				var edits: Array = saved.get("edits", [])
+				if not edits.is_empty():
+					_saved_chunk_edits[key] = saved
+				node.queue_free()
+			_chunk_nodes.erase(key)
+			_unloaded_total += 1
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a.distance) < float(b.distance)
 	)
@@ -98,19 +112,6 @@ func _refresh_desired_chunks() -> void:
 		if _generation_queue.size() + _chunk_nodes.size() >= max_loaded_chunks:
 			continue
 		_generation_queue.append(coordinate)
-	for key_variant in _chunk_nodes.keys():
-		var key := String(key_variant)
-		if not _desired.has(key):
-			var node: Node = _chunk_nodes[key]
-			if is_instance_valid(node):
-				var saved: Dictionary = node.call("get_save_data")
-				var edits: Array = saved.get("edits", [])
-				if not edits.is_empty():
-					_saved_chunk_edits[key] = saved
-			if is_instance_valid(node):
-				node.queue_free()
-			_chunk_nodes.erase(key)
-			_unloaded_total += 1
 
 func _process_generation_queue() -> void:
 	var generated_this_frame := 0

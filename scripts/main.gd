@@ -312,8 +312,8 @@ func _setup_world() -> void:
 		voxel_streamer.set_script(load("res://scripts/terra_voxel_streamer.gd"))
 		voxel_streamer.position = VOXEL_PLANET_CENTER
 		add_child(voxel_streamer)
-		var stream_radius := 0 if quality_level == "low" else 1
-		var max_chunks := 1 if quality_level == "low" else 27
+		var stream_radius := 1
+		var max_chunks := 27
 		if not bool(voxel_streamer.call("configure", player, world_seed, 6000.0, 16, 2.0, stream_radius, max_chunks)):
 			_record_startup_stage("ERROR: voxel planet streamer configuration failed")
 			push_error("Terra could not initialize the voxel planet streamer.")
