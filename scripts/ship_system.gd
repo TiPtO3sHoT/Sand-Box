@@ -25,6 +25,7 @@ var engine_online := true
 var control_mode := "manual"
 var environment_mode := "surface"
 var orbit_transfer_requested := false
+var orbit_insertion_active := false
 var orbit_hold_enabled := false
 var life_support_online := true
 var cabin_oxygen_percent := 100.0
@@ -198,6 +199,7 @@ func set_control_mode(next_mode: String) -> void:
 	if next_mode == "manual":
 		orbit_hold_enabled = false
 		orbit_transfer_requested = false
+		orbit_insertion_active = false
 	ship_status_changed.emit("Flight control: " + control_mode.to_upper())
 
 func engage_autopilot(target: Vector3) -> void:
@@ -209,6 +211,7 @@ func engage_autopilot(target: Vector3) -> void:
 func engage_orbit_autopilot() -> void:
 	var altitude := _current_altitude()
 	orbit_transfer_requested = true
+	orbit_insertion_active = false
 	orbit_hold_enabled = false
 	autopilot_target = Vector3(ship_root.global_position.x, _terrain_height(ship_root.global_position.x, ship_root.global_position.z) + maxf(altitude, ORBIT_TARGET_ALTITUDE_UNITS), ship_root.global_position.z)
 	set_control_mode("autopilot")
@@ -219,6 +222,7 @@ func engage_orbit_autopilot() -> void:
 func cancel_autopilot() -> void:
 	autopilot_enabled = false
 	orbit_transfer_requested = false
+	orbit_insertion_active = false
 	orbit_hold_enabled = false
 	control_mode = "manual"
 	manual_forward = 0.0
@@ -256,8 +260,26 @@ func _physics_process(delta: float) -> void:
 		environment_mode = "water"
 	else:
 		environment_mode = "surface"
+	var total_mass := maxf(dry_mass_kg + fuel_kg, 1.0)
+	var acceleration_m_s2 := thrust_newtons / total_mass
+	var game_acceleration := acceleration_m_s2 / METRES_PER_UNIT
 	if not engine_online:
-		velocity = velocity.move_toward(Vector3.ZERO, 0.18 * delta)
+		# Engine shutdown removes thrust, not inertia or gravity.
+		if environment_mode == "space":
+			var coast_radial := ship_root.global_position - Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0)
+			var coast_radius := maxf(coast_radial.length(), 1.0)
+			velocity += -coast_radial.normalized() * (PLANET_MU_UNITS / pow(coast_radius, 2.0)) * delta
+		elif environment_mode == "air":
+			var coast_gravity := PLANET_MU_UNITS / pow(PLANET_RADIUS_UNITS + maxf(altitude, 0.0), 2.0)
+			velocity.y -= coast_gravity * delta
+			var coast_density := exp(-altitude * METRES_PER_UNIT / AIR_SCALE_HEIGHT_METRES)
+			velocity *= 1.0 - clampf(0.035 * coast_density * delta, 0.0, 0.2)
+		elif environment_mode == "surface":
+			velocity.x = move_toward(velocity.x, 0.0, 0.45 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 0.45 * delta)
+		elif environment_mode == "water":
+			velocity.x = move_toward(velocity.x, 0.0, 0.12 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 0.12 * delta)
 	else:
 		var forward := -ship_root.global_transform.basis.z
 		var right := ship_root.global_transform.basis.x
@@ -268,16 +290,13 @@ func _physics_process(delta: float) -> void:
 			var flat_target := Vector3(to_target.x, 0.0, to_target.z)
 			desired_direction = flat_target.normalized()
 			desired_vertical = signf(to_target.y) if absf(to_target.y) > 3.0 else 0.0
-			if to_target.length() < 4.0:
+				if to_target.length() < 4.0:
 				if orbit_transfer_requested:
-					var radial := ship_root.global_position - Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0)
-					var tangent := Vector3.FORWARD.cross(radial).normalized()
-					velocity = tangent * sqrt(PLANET_MU_UNITS / maxf(radial.length(), 1.0))
-					orbit_hold_enabled = true
+					orbit_insertion_active = true
 					orbit_transfer_requested = false
 					autopilot_enabled = false
 					control_mode = "autopilot"
-					ship_status_changed.emit("Stable orbital insertion achieved. Gravity is maintaining the trajectory.")
+					ship_status_changed.emit("Orbit insertion burn started. Autopilot is matching circular orbital velocity.")
 				else:
 					autopilot_enabled = false
 					control_mode = "manual"
@@ -287,9 +306,6 @@ func _physics_process(delta: float) -> void:
 			desired_direction = forward * manual_forward
 			desired_vertical = manual_vertical
 			ship_root.rotate_y(manual_yaw * 0.42 * delta)
-		var total_mass := maxf(dry_mass_kg + fuel_kg, 1.0)
-		var acceleration_m_s2 := thrust_newtons / total_mass
-		var game_acceleration := acceleration_m_s2 / METRES_PER_UNIT
 		var horizontal_accel := game_acceleration
 		if environment_mode == "surface":
 			horizontal_accel *= 0.45
@@ -321,11 +337,28 @@ func _physics_process(delta: float) -> void:
 				velocity *= 1.0 - clampf(0.035 * density_ratio * delta, 0.0, 0.2)
 		if autopilot_enabled and absf(autopilot_target.y - ship_root.global_position.y) < 3.0:
 			velocity.y = move_toward(velocity.y, 0.0, game_acceleration * delta)
-		if fuel_kg > 0.0 and (absf(manual_forward) > 0.01 or absf(manual_vertical) > 0.01 or autopilot_enabled):
-			fuel_kg = maxf(fuel_kg - total_mass * acceleration_m_s2 * delta / 2800000.0, 0.0)
-		elif fuel_kg <= 0.0:
-			engine_online = false
-			ship_status_changed.emit("Propellant depleted. Main drive shutdown.")
+	if orbit_insertion_active and engine_online:
+		var orbit_radial := ship_root.global_position - Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0)
+		var orbit_radius := maxf(orbit_radial.length(), 1.0)
+		var radial_direction := orbit_radial.normalized()
+		var tangent_direction := Vector3.FORWARD.cross(radial_direction).normalized()
+		var desired_orbital_speed := sqrt(PLANET_MU_UNITS / orbit_radius)
+		var radial_speed := velocity.dot(radial_direction)
+		var tangential_speed := velocity.dot(tangent_direction)
+		var velocity_correction := tangent_direction * (desired_orbital_speed - tangential_speed) - radial_direction * radial_speed
+		var remaining_delta_v := velocity_correction.length()
+		if remaining_delta_v > 0.0:
+			velocity += velocity_correction.normalized() * minf(remaining_delta_v, game_acceleration * delta)
+		if remaining_delta_v < 2.0:
+			orbit_insertion_active = false
+			orbit_hold_enabled = true
+			control_mode = "autopilot"
+			ship_status_changed.emit("Stable circular orbit achieved. Main engines can now coast; gravity maintains the trajectory.")
+	if engine_online and fuel_kg > 0.0 and (absf(manual_forward) > 0.01 or absf(manual_vertical) > 0.01 or autopilot_enabled or orbit_insertion_active):
+		fuel_kg = maxf(fuel_kg - total_mass * acceleration_m_s2 * delta / 2800000.0, 0.0)
+	elif engine_online and fuel_kg <= 0.0:
+		engine_online = false
+		ship_status_changed.emit("Propellant depleted. Main drive shutdown.")
 	ship_root.global_position += velocity * delta
 	if environment_mode == "surface" and not autopilot_enabled and manual_vertical <= 0.0:
 		var floor_y := maxf(_terrain_height(ship_root.global_position.x, ship_root.global_position.z), WATER_LEVEL)
@@ -371,7 +404,7 @@ func get_status_report() -> String:
 	var gravity := PLANET_MU_UNITS / pow(PLANET_RADIUS_UNITS + altitude, 2.0)
 	var orbital_speed := sqrt(PLANET_MU_UNITS / (PLANET_RADIUS_UNITS + altitude))
 	var density := 1.225 * exp(-(altitude * METRES_PER_UNIT) / AIR_SCALE_HEIGHT_METRES)
-	return "SHIP: %s\nMODE: %s  •  CONTROL: %s\nALTITUDE: %.1f m\nVELOCITY: %.1f m/s\nMASS: %.0f kg  •  FUEL: %.0f kg\nTHRUST: %.2f MN  •  a = F/m = %.2f m/s²\nLOCAL g: %.3f m/s²\nORBITAL SPEED ESTIMATE: %.0f m/s\nAIR DENSITY ESTIMATE: %.3f kg/m³\nHULL: %.0f%%  •  ENGINE: %s  •  LIFE SUPPORT: %s  •  ORBIT HOLD: %s" % [ship_name, environment_mode.to_upper(), control_mode.to_upper(), altitude * METRES_PER_UNIT, velocity.length() * METRES_PER_UNIT, mass, fuel_kg, thrust_newtons / 1000000.0, acceleration, gravity * METRES_PER_UNIT, orbital_speed * METRES_PER_UNIT, density, hull_integrity, "ONLINE" if engine_online else "OFFLINE", "ONLINE" if life_support_online else "OFFLINE", "ACTIVE" if orbit_hold_enabled else "OFF"]
+	return "SHIP: %s\nMODE: %s  •  CONTROL: %s\nALTITUDE: %.1f m\nVELOCITY: %.1f m/s\nMASS: %.0f kg  •  FUEL: %.0f kg\nTHRUST: %.2f MN  •  a = F/m = %.2f m/s²\nLOCAL g: %.3f m/s²\nORBITAL SPEED ESTIMATE: %.0f m/s\nAIR DENSITY ESTIMATE: %.3f kg/m³\nHULL: %.0f%%  •  ENGINE: %s  •  LIFE SUPPORT: %s  •  ORBIT STATE: %s" % [ship_name, environment_mode.to_upper(), control_mode.to_upper(), altitude * METRES_PER_UNIT, velocity.length() * METRES_PER_UNIT, mass, fuel_kg, thrust_newtons / 1000000.0, acceleration, gravity * METRES_PER_UNIT, orbital_speed * METRES_PER_UNIT, density, hull_integrity, "ONLINE" if engine_online else "OFFLINE", "ONLINE" if life_support_online else "OFFLINE", ("HOLD" if orbit_hold_enabled else ("INSERTION BURN" if orbit_insertion_active else "OFF"))]
 
 func scan_environment() -> String:
 	var altitude := _current_altitude() * METRES_PER_UNIT
@@ -489,6 +522,7 @@ func _load_ship_config() -> void:
 	cabin_oxygen_percent = float(ship_config.get_value("ship", "cabin_oxygen_percent", cabin_oxygen_percent))
 	engine_online = bool(ship_config.get_value("ship", "engine_online", engine_online))
 	orbit_hold_enabled = bool(ship_config.get_value("ship", "orbit_hold_enabled", orbit_hold_enabled))
+	orbit_insertion_active = bool(ship_config.get_value("ship", "orbit_insertion_active", orbit_insertion_active))
 	var saved_velocity: Variant = ship_config.get_value("ship", "velocity", [])
 	if saved_velocity is Array and saved_velocity.size() == 3:
 		velocity = Vector3(float(saved_velocity[0]), float(saved_velocity[1]), float(saved_velocity[2]))
@@ -511,6 +545,7 @@ func _save_ship_config() -> void:
 	ship_config.set_value("ship", "cabin_oxygen_percent", cabin_oxygen_percent)
 	ship_config.set_value("ship", "engine_online", engine_online)
 	ship_config.set_value("ship", "orbit_hold_enabled", orbit_hold_enabled)
+	ship_config.set_value("ship", "orbit_insertion_active", orbit_insertion_active)
 	ship_config.set_value("ship", "velocity", [velocity.x, velocity.y, velocity.z])
 	if is_instance_valid(ship_root):
 		ship_config.set_value("ship", "position", [ship_root.global_position.x, ship_root.global_position.y, ship_root.global_position.z])
