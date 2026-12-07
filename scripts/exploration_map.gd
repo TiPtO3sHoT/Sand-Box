@@ -82,9 +82,6 @@ func _draw() -> void:
 			continue
 		var resource_x := float(resource.get("x", center_x))
 		var resource_z := float(resource.get("z", center_z))
-		var discovery_key := "%d:%d" % [floori(resource_x / 16.0), floori(resource_z / 16.0)]
-		if not explored.has(discovery_key):
-			continue
 		var resource_offset := Vector2(resource_x - center_x, resource_z - center_z) / METERS_PER_CELL * cell_size
 		var resource_point := center + resource_offset
 		if resource_point.x < origin.x or resource_point.x > origin.x + side or resource_point.y < origin.y or resource_point.y > origin.y + side:
