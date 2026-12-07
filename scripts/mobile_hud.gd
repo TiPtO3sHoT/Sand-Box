@@ -40,6 +40,7 @@ var controller_button_names := ["Cross / A", "Circle / B", "Square / X", "Triang
 var controller_deadzone := 0.18
 var controller_look_sensitivity := 7.0
 var controller_vibration_enabled := true
+var selected_inventory_item := ""
 const BASE_MAX_OXYGEN_SECONDS := 30.0
 const BASE_OXYGEN_RECOVERY_PER_SECOND := 6.0
 const WATER_SURFACE_LEVEL := -2.0
@@ -450,7 +451,6 @@ func _open_backpack_menu() -> void:
 		selected_inventory_sort = "NAME"
 	inventory_filter.select(category_options.find(selected_inventory_category))
 	inventory_sort.select(sort_options.find(selected_inventory_sort))
-	var selected_inventory_item := ""
 	var item_detail_title := Label.new()
 	item_detail_title.text = "SELECT AN ITEM"
 	item_detail_title.add_theme_font_size_override("font_size", 16)
@@ -687,7 +687,7 @@ func _open_backpack_menu() -> void:
 		separator.set_meta("terra_recipe_category", recipe_category)
 		recipe_list.add_child(separator)
 	recipe_filter.item_selected.connect(func(index: int):
-		var selected_category := ["ALL", "BUILDING", "LIGHTING", "DIVING", "OTHER"][index]
+		var selected_category: String = String(["ALL", "BUILDING", "LIGHTING", "DIVING", "OTHER"][index])
 		for entry in recipe_list.get_children():
 			var entry_category := String(entry.get_meta("terra_recipe_category", "OTHER"))
 			entry.visible = selected_category == "ALL" or entry_category == selected_category
@@ -1304,12 +1304,11 @@ func _load_controller_config() -> void:
 	var config := ConfigFile.new()
 	if config.load(controller_config_path) != OK:
 		return
-	var saved_buttons: Dictionary = config.get_value("buttons", {})
 	var mapping_version := int(config.get_value("settings", "mapping_version", 1))
 	var legacy_defaults := {"jump": 0, "interact": 1, "camera": 3, "ascend": 4, "dive": 5, "inventory": 8, "map": 2, "journal": 3, "worlds": 9, "cancel": 1}
 	for action in controller_button_map.keys():
 		var fallback_button := int(controller_button_map[action])
-		var saved_button := int(saved_buttons.get(action, fallback_button))
+		var saved_button := int(config.get_value("buttons", String(action), fallback_button))
 		if mapping_version < 2 and saved_button == int(legacy_defaults.get(action, fallback_button)):
 			continue
 		controller_button_map[action] = clampi(saved_button, 0, controller_button_names.size() - 1)
