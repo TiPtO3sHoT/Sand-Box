@@ -2,8 +2,8 @@
 config_version=5
 
 [application]
-config/name="Terra"
-run/main_scene="res://scenes/launcher.tscn"
+config/name="Block Survival"
+run/main_scene="res://scenes/block_survival.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [rendering]

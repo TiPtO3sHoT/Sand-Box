@@ -1,0 +1,107 @@
+extends SceneTree
+
+func _initialize() -> void:
+	call_deferred("_run_test")
+
+func _run_test() -> void:
+	var packed := load("res://scenes/block_survival.tscn") as PackedScene
+	if packed == null:
+		_fail("Could not load the block survival entry scene.")
+		return
+	var game := packed.instantiate()
+	root.add_child(game)
+	await process_frame
+	await process_frame
+
+	var player := game.get("player") as CharacterBody3D
+	if player == null or not is_instance_valid(player):
+		_fail("The world did not create a player.")
+		return
+	var camera := game.get("camera") as Camera3D
+	if camera == null or not is_instance_valid(camera) or camera.get_parent() != player or not camera.is_inside_tree():
+		_fail("The player camera is missing or detached from the player.")
+		return
+	var blocks: Dictionary = game.get("blocks")
+	if blocks.size() < 1000:
+		_fail("Procedural terrain did not generate enough block data: " + str(blocks.size()))
+		return
+	var chunks: Dictionary = game.get("chunks")
+	if chunks.size() != 25:
+		_fail("Expected the bounded 5x5 starter chunk area, got " + str(chunks.size()))
+		return
+	var visible_meshes := 0
+	var collision_chunks := 0
+	for chunk_variant in chunks.values():
+		var chunk: Node = chunk_variant as Node
+		if not is_instance_valid(chunk):
+			continue
+		if chunk.has_meta("generated_face_count") and int(chunk.get_meta("generated_face_count")) > 0:
+			visible_meshes += 1
+		var body: Node = chunk.get_child(1) if chunk.get_child_count() > 1 else null
+		if body is StaticBody3D and body.get_child_count() > 0:
+			var shape := body.get_child(0) as CollisionShape3D
+			if shape != null and shape.shape != null:
+				collision_chunks += 1
+	if visible_meshes < 20:
+		_fail("Generated chunks do not contain visible terrain meshes.")
+		return
+	if collision_chunks < 20:
+		_fail("Generated terrain is missing chunk-level collision.")
+		return
+	var mobs: Array = game.get("mobs")
+	if mobs.size() < 4:
+		_fail("The survival world did not spawn hostile creatures.")
+		return
+	if not game.has_method("_craft_recipe") or not game.has_method("_eat_food") or not game.has_method("_attack_target"):
+		_fail("Crafting, food, or combat systems are missing.")
+		return
+	var inventory: Dictionary = game.get("inventory")
+	inventory[6] = 1
+	game.call("_craft_recipe", 1)
+	if int(inventory.get(11, 0)) != 4 or int(inventory.get(6, 0)) != 0:
+		_fail("The wood-to-planks crafting recipe did not consume and produce the right items.")
+		return
+	inventory[3] = 3
+	inventory[12] = 2
+	game.call("_craft_recipe", 3)
+	if int(inventory.get(13, 0)) != 1 or int(inventory.get(3, 0)) != 0 or int(inventory.get(12, 0)) != 0:
+		_fail("The stone pickaxe recipe did not consume materials and produce a tool.")
+		return
+	inventory[7] = 1
+	inventory[12] = 1
+	game.call("_craft_recipe", 4)
+	if int(inventory.get(14, 0)) != 4:
+		_fail("The torch recipe did not produce four torches.")
+		return
+	inventory[15] = 1
+	game.set("hunger", 10.0)
+	game.call("_eat_food")
+	if int(inventory.get(15, 0)) != 0 or float(game.get("hunger")) <= 10.0:
+		_fail("Eating food did not restore hunger.")
+		return
+	if game.find_child("Hotbar",true,false) == null:
+		_fail("The visible hotbar is missing.")
+		return
+	if game.find_child("OceanSurface",true,false) == null:
+		_fail("The generated world is missing its water surface.")
+		return
+	game.call("_save_world")
+	if not FileAccess.file_exists("user://block_world.json"):
+		_fail("The survival world did not write a save file.")
+		return
+	var save_file := FileAccess.open("user://block_world.json",FileAccess.READ)
+	var saved_data: Variant = JSON.parse_string(save_file.get_as_text()) if save_file != null else null
+	if save_file != null: save_file.close()
+	if not saved_data is Dictionary or not saved_data.has("seed") or not saved_data.has("inventory") or not saved_data.has("player") or not saved_data.has("health") or not saved_data.has("hunger"):
+		_fail("The save file is missing required world, player, or survival data.")
+		return
+	for action in ["move_forward","move_back","move_left","move_right","jump","sprint"]:
+		if not InputMap.has_action(action):
+			_fail("Missing player input mapping: " + action)
+			return
+	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, mobs, crafting, food, hotbar, ocean, and persistent saves.")
+	quit(0)
+
+func _fail(message: String) -> void:
+	push_error("BLOCK SURVIVAL SMOKE TEST FAILED: " + message)
+	quit(1)
