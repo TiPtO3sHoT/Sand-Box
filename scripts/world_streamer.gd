@@ -231,13 +231,14 @@ func _add_chunk_trees(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 		var moisture := moisture_noise.get_noise_2d(wx, wz)
 		if h < SEA_LEVEL + 1.5 or h > 8.5 or moisture < -0.12:
 			continue
+		var tree_scale := rng.randf_range(0.8, 1.25)
 		var object_id := "tree:%d:%d:%d" % [chunk_x, chunk_z, i]
 		if depleted_objects.has(object_id):
 			continue
 		var tree := StaticBody3D.new()
 		tree.name = "HarvestableTree"
 		tree.set_script(tree_script)
-		tree.call("configure", rng.randf_range(0.8, 1.25), object_id)
+		tree.call("configure", tree_scale, object_id)
 		tree.position = Vector3(lx, h, lz)
 		chunk.add_child(tree)
 
