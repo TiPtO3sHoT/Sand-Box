@@ -50,6 +50,12 @@ func _ready() -> void:
 	quality_button.position = Vector2(370, 158)
 	quality_button.pressed.connect(_open_quality_menu)
 	root.add_child(quality_button)
+	var weather_button := Button.new()
+	weather_button.text = "WEATHER"
+	weather_button.custom_minimum_size = Vector2(104, 42)
+	weather_button.position = Vector2(18, 208)
+	weather_button.pressed.connect(_open_weather_menu)
+	root.add_child(weather_button)
 	var save_button := Button.new()
 	save_button.text = "SAVE WORLD"
 	save_button.custom_minimum_size = Vector2(124, 42)
@@ -421,6 +427,41 @@ func _format_map_markers() -> String:
 		var marker: Dictionary = markers[index]
 		lines.append("%d. %s  (%.0f, %.0f)" % [index + 1, String(marker.get("name", "Marker")), float(marker.get("x", 0.0)), float(marker.get("z", 0.0))])
 	return "\n".join(lines)
+
+func _open_weather_menu() -> void:
+	var window := Window.new()
+	window.title = "Terra Weather"
+	window.size = Vector2i(360, 300)
+	window.transient = true
+	window.exclusive = true
+	add_child(window)
+	var layout := VBoxContainer.new()
+	layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	window.add_child(layout)
+	var heading := Label.new()
+	heading.text = "ATMOSPHERIC CONDITIONS"
+	layout.add_child(heading)
+	var help := Label.new()
+	help.text = "Choose clear skies, overcast clouds, or rain. Weather changes lighting and atmosphere without altering terrain or saves."
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(help)
+	for weather in ["clear", "overcast", "rain"]:
+		var choice := Button.new()
+		choice.text = weather.to_upper()
+		choice.custom_minimum_size = Vector2(0, 46)
+		choice.pressed.connect(func():
+			if is_instance_valid(main_node.get("weather_controller")):
+				main_node.get("weather_controller").call("set_weather", weather)
+				_on_inventory_changed(survival.get("inventory"), "Weather changed: %s." % weather)
+			window.queue_free()
+		)
+		layout.add_child(choice)
+	var close_button := Button.new()
+	close_button.text = "CLOSE"
+	close_button.pressed.connect(window.queue_free)
+	layout.add_child(close_button)
+	window.close_requested.connect(window.queue_free)
+	window.popup_centered()
 
 func _open_quality_menu() -> void:
 	var window := Window.new()
