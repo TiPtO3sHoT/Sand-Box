@@ -3,14 +3,16 @@ extends Control
 
 var world: Node3D
 var player: Node3D
+var markers: Array = []
 var refresh_elapsed := 0.0
 const GRID_CELLS := 31
 const METERS_PER_CELL := 5.0
 const MAP_RADIUS := GRID_CELLS * METERS_PER_CELL * 0.5
 
-func configure(world_node: Node3D, player_node: Node3D) -> void:
+func configure(world_node: Node3D, player_node: Node3D, saved_markers: Array = []) -> void:
 	world = world_node
 	player = player_node
+	markers = saved_markers.duplicate(true)
 	queue_redraw()
 
 func _process(delta: float) -> void:
@@ -39,6 +41,15 @@ func _draw() -> void:
 	var forward := -player.global_transform.basis.z
 	var heading := Vector2(forward.x, forward.z).normalized()
 	draw_line(center, center + heading * (cell_size * 2.2), Color(1.0, 0.92, 0.55), 3.0)
+	for marker_index in range(markers.size()):
+		var marker: Dictionary = markers[marker_index]
+		var offset_x := (float(marker.get("x", center_x)) - center_x) / METERS_PER_CELL * cell_size
+		var offset_z := (float(marker.get("z", center_z)) - center_z) / METERS_PER_CELL * cell_size
+		var marker_point := center + Vector2(offset_x, offset_z)
+		if marker_point.x < origin.x or marker_point.x > origin.x + side or marker_point.y < origin.y or marker_point.y > origin.y + side:
+			continue
+		draw_circle(marker_point, cell_size * 0.85, Color(1.0, 0.68, 0.22))
+		draw_string(ThemeDB.fallback_font, marker_point + Vector2(5.0, -5.0), str(marker_index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.08, 0.08, 0.08))
 	draw_circle(center, cell_size * 0.72, Color(0.95, 0.95, 0.86))
 	draw_arc(center, cell_size * 0.95, 0.0, TAU, 24, Color(0.08, 0.12, 0.1), 2.0)
 	draw_string(ThemeDB.fallback_font, origin + Vector2(8.0, 18.0), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.95, 0.97, 0.9))
