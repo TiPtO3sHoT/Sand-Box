@@ -35,6 +35,7 @@ var camera: Camera3D
 var hud: Label
 var info_label: Label
 var touch_move := Vector2.ZERO
+var move_origin := Vector2.ZERO
 var look_finger := -1
 var move_finger := -1
 var last_look := Vector2.ZERO
@@ -47,6 +48,7 @@ var sun: DirectionalLight3D
 var world_environment: WorldEnvironment
 
 func _ready() -> void:
+	_setup_input()
 	world_seed = int(Time.get_unix_time_from_system()) % 2000000000
 	terrain_noise.frequency = 0.035
 	terrain_noise.fractal_octaves = 4
@@ -104,6 +106,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed:
 			if event.position.x < get_viewport().get_visible_rect().size.x * 0.45 and move_finger == -1:
 				move_finger = event.index
+				move_origin = event.position
 				touch_move = Vector2.ZERO
 			elif look_finger == -1:
 				look_finger = event.index
@@ -116,10 +119,23 @@ func _unhandled_input(event: InputEvent) -> void:
 				look_finger = -1
 	if event is InputEventScreenDrag:
 		if event.index == move_finger:
-			var center := Vector2(105.0, get_viewport().get_visible_rect().size.y - 115.0)
-			touch_move = ((event.position - center) / 62.0).limit_length(1.0)
+			touch_move = ((event.position - move_origin) / 62.0).limit_length(1.0)
 		elif event.index == look_finger:
 			_rotate_camera(event.relative)
+
+func _setup_input() -> void:
+	_add_key_action("move_forward", KEY_W)
+	_add_key_action("move_back", KEY_S)
+	_add_key_action("move_left", KEY_A)
+	_add_key_action("move_right", KEY_D)
+	_add_key_action("jump", KEY_SPACE)
+	_add_key_action("sprint", KEY_SHIFT)
+
+func _add_key_action(action: String, keycode: Key) -> void:
+	if not InputMap.has_action(action): InputMap.add_action(action)
+	var key_event := InputEventKey.new()
+	key_event.physical_keycode = keycode
+	InputMap.action_add_event(action,key_event)
 
 func _rotate_camera(relative: Vector2) -> void:
 	if not is_instance_valid(player): return
