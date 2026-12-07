@@ -245,6 +245,12 @@ func _ready() -> void:
 	worlds_button.position = Vector2(150, 158)
 	worlds_button.pressed.connect(_open_world_menu)
 	root.add_child(worlds_button)
+	var ship_button := Button.new()
+	ship_button.text = "SHIP"
+	ship_button.custom_minimum_size = Vector2(92, 42)
+	ship_button.position = Vector2(820, 158)
+	ship_button.pressed.connect(_open_ship_command_menu)
+	root.add_child(ship_button)
 	var pickaxe := Button.new()
 	pickaxe.text = "PICK"
 	pickaxe.custom_minimum_size = Vector2(76, 44)
@@ -1536,6 +1542,143 @@ func _input(event: InputEvent) -> void:
 			joystick_value = (event.position - joystick_origin).limit_length(65.0) / 65.0
 		elif event.index == look_touch:
 			look_delta += event.relative
+
+
+
+func _open_ship_command_menu() -> void:
+	var ship := main_node.get("ship_system") as Node
+	if not is_instance_valid(ship):
+		if is_instance_valid(status_label):
+			status_label.text = "Ship systems are not available."
+		return
+	var window := Window.new()
+	window.title = "TERRA EXPLORER  •  COMMAND CENTER"
+	window.size = Vector2i(690, 760)
+	window.min_size = Vector2i(520, 560)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 8)
+	window.add_child(layout)
+	var heading := Label.new()
+	heading.text = "COMMAND CENTER  /  SHIP SYSTEMS"
+	heading.add_theme_font_size_override("font_size", 22)
+	layout.add_child(heading)
+	var report := Label.new()
+	report.text = String(ship.call("get_status_report"))
+	report.custom_minimum_size = Vector2(620, 190)
+	report.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	report.add_theme_color_override("font_color", Color(0.60, 0.91, 0.96))
+	layout.add_child(report)
+	var nav_heading := Label.new()
+	nav_heading.text = "NAVIGATION & HELM"
+	layout.add_child(nav_heading)
+	var nav_row := HBoxContainer.new()
+	layout.add_child(nav_row)
+	var orbit_button := Button.new()
+	orbit_button.text = "AUTOPILOT: ORBIT"
+	orbit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	orbit_button.pressed.connect(func():
+		ship.call("engage_orbit_autopilot")
+		report.text = String(ship.call("get_status_report"))
+	)
+	nav_row.add_child(orbit_button)
+	var waypoint_button := Button.new()
+	waypoint_button.text = "AUTOPILOT: COURSE"
+	waypoint_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	waypoint_button.pressed.connect(func():
+		var current: Vector3 = ship.call("get_ship_position")
+		ship.call("engage_autopilot", current + Vector3(0.0, 0.0, -180.0))
+		report.text = String(ship.call("get_status_report"))
+	)
+	nav_row.add_child(waypoint_button)
+	var stop_button := Button.new()
+	stop_button.text = "DISENGAGE AUTOPILOT"
+	stop_button.pressed.connect(func():
+		ship.call("cancel_autopilot")
+		report.text = String(ship.call("get_status_report"))
+	)
+	nav_row.add_child(stop_button)
+	var manual_heading := Label.new()
+	manual_heading.text = "MANUAL FLIGHT  •  HOLD A CONTROL TO APPLY INPUT"
+	layout.add_child(manual_heading)
+	var control_grid := GridContainer.new()
+	control_grid.columns = 3
+	layout.add_child(control_grid)
+	_add_ship_hold_button(control_grid, ship, "YAW LEFT", "yaw", -1.0)
+	_add_ship_hold_button(control_grid, ship, "FORWARD", "forward", 1.0)
+	_add_ship_hold_button(control_grid, ship, "YAW RIGHT", "yaw", 1.0)
+	_add_ship_hold_button(control_grid, ship, "REVERSE", "forward", -1.0)
+	_add_ship_hold_button(control_grid, ship, "ASCEND", "vertical", 1.0)
+	_add_ship_hold_button(control_grid, ship, "DESCEND", "vertical", -1.0)
+	var systems_heading := Label.new()
+	systems_heading.text = "FUNCTIONAL COMMAND STATIONS"
+	layout.add_child(systems_heading)
+	var station_grid := GridContainer.new()
+	station_grid.columns = 2
+	layout.add_child(station_grid)
+	var engine_button := Button.new()
+	engine_button.text = "ENGINEERING: TOGGLE MAIN DRIVE"
+	engine_button.pressed.connect(func():
+		ship.call("toggle_engine")
+		report.text = String(ship.call("get_status_report"))
+	)
+	station_grid.add_child(engine_button)
+	var science_button := Button.new()
+	science_button.text = "SCIENCE: LIVE SENSOR SCAN"
+	science_button.pressed.connect(func():
+		report.text = String(ship.call("scan_environment")) + "\n\n" + String(ship.call("get_status_report"))
+	)
+	station_grid.add_child(science_button)
+	for upgrade_id in ["engine", "hull", "sensors", "cargo"]:
+		var upgrade_button := Button.new()
+		upgrade_button.text = "FABRICATOR: UPGRADE " + upgrade_id.to_upper()
+		upgrade_button.pressed.connect(func():
+			var result := String(ship.call("upgrade_system", upgrade_id))
+			report.text = result + "\n\n" + String(ship.call("get_status_report"))
+			if is_instance_valid(status_label):
+				status_label.text = result
+		)
+		station_grid.add_child(upgrade_button)
+	var physics_heading := Label.new()
+	physics_heading.text = "FLIGHT MODEL: F = m × a  •  a = THRUST / TOTAL MASS"
+	layout.add_child(physics_heading)
+	var physics_note := Label.new()
+	physics_note.text = "The science station estimates gravity, orbital speed, atmospheric density and pressure from the ship's current simulated altitude. The orbital model uses a simplified two-body approximation."
+	physics_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(physics_note)
+	var refresh_button := Button.new()
+	refresh_button.text = "REFRESH TELEMETRY"
+	refresh_button.pressed.connect(func():
+		report.text = String(ship.call("get_status_report"))
+	)
+	layout.add_child(refresh_button)
+	var close_button := Button.new()
+	close_button.text = "CLOSE COMMAND CENTER"
+	close_button.pressed.connect(func():
+		ship.call("set_manual_input", "forward", 0.0)
+		ship.call("set_manual_input", "vertical", 0.0)
+		ship.call("set_manual_input", "yaw", 0.0)
+		window.queue_free()
+	)
+	layout.add_child(close_button)
+	window.close_requested.connect(func():
+		ship.call("set_manual_input", "forward", 0.0)
+		ship.call("set_manual_input", "vertical", 0.0)
+		ship.call("set_manual_input", "yaw", 0.0)
+		window.queue_free()
+	)
+	add_child(window)
+	window.popup_centered()
+	call_deferred("_focus_first_window_control", window)
+
+
+func _add_ship_hold_button(parent: GridContainer, ship: Node, title: String, axis: String, value: float) -> void:
+	var control := Button.new()
+	control.text = title
+	control.custom_minimum_size = Vector2(170, 46)
+	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	control.button_down.connect(Callable(ship, "set_manual_input").bind(axis, value))
+	control.button_up.connect(Callable(ship, "set_manual_input").bind(axis, 0.0))
+	parent.add_child(control)
 
 
 func _use_oxygen_capsule() -> void:
