@@ -939,6 +939,7 @@ func _add_chunk_landmarks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 			for stone_index in range(5):
 				var angle := TAU * float(stone_index) / 5.0
 				var radius := 3.0 if stone_index > 0 else 0.0
+				var stone_body := StaticBody3D.new()
 				var stone := MeshInstance3D.new()
 				var shape := CylinderMesh.new()
 				shape.top_radius = rng.randf_range(0.48, 0.72)
@@ -947,9 +948,16 @@ func _add_chunk_landmarks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 				shape.radial_segments = 6
 				stone.mesh = shape
 				stone.material_override = stone_material
-				stone.position = Vector3(cos(angle) * radius, shape.height * 0.5, sin(angle) * radius)
-				stone.rotation_degrees = Vector3(rng.randf_range(-5.0, 5.0), rng.randf_range(0.0, 360.0), rng.randf_range(-7.0, 7.0))
-				landmark.add_child(stone)
+				stone_body.position = Vector3(cos(angle) * radius, shape.height * 0.5, sin(angle) * radius)
+				stone_body.rotation_degrees = Vector3(rng.randf_range(-5.0, 5.0), rng.randf_range(0.0, 360.0), rng.randf_range(-7.0, 7.0))
+				var collision := CollisionShape3D.new()
+				var collision_shape := CylinderShape3D.new()
+				collision_shape.radius = maxf(shape.top_radius, shape.bottom_radius)
+				collision_shape.height = shape.height
+				collision.shape = collision_shape
+				stone_body.add_child(collision)
+				stone_body.add_child(stone)
+				landmark.add_child(stone_body)
 			chunk.add_child(landmark)
 
 func _add_chunk_trees(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
