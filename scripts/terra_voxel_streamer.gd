@@ -46,7 +46,8 @@ func configure(follow_target: Node3D, seed_value: int, radius: float = 6000.0, c
 	planet_model.call("configure", seed_value, radius)
 	planet_model.set("terrain_amplitude", 26.0)
 	_terrain_material = StandardMaterial3D.new()
-	_terrain_material.albedo_color = Color(0.31, 0.34, 0.32)
+	_terrain_material.albedo_color = Color.WHITE
+	_terrain_material.vertex_color_use_as_albedo = true
 	_terrain_material.roughness = 0.94
 	_terrain_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_terrain_material.metallic = 0.04

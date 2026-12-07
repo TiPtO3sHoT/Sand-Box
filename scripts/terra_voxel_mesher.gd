@@ -71,7 +71,7 @@ func _polygonize_tetra(tetra: Array, positions: Array[Vector3], densities: Array
 		var a := _interpolate(inside[0], outside[0], positions, densities)
 		var b := _interpolate(inside[0], outside[1], positions, densities)
 		var c := _interpolate(inside[0], outside[2], positions, densities)
-		_emit_triangle(a, b, c, empty_center - solid_center, vertices, normals)
+		_emit_triangle(a, b, c, empty_center - solid_center, _material_color(surface_material), vertices, normals, colors)
 	elif inside.size() == 3:
 		var a := _interpolate(outside[0], inside[0], positions, densities)
 		var b := _interpolate(outside[0], inside[1], positions, densities)
