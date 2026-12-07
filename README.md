@@ -66,3 +66,7 @@ Harvestable trees now receive stable per-tree variation in trunk proportions, ca
 
 ## Woodland floor litter
 Seeded, flat low-poly leaf fragments add subtle brown and ochre variation to suitable gentle woodland terrain. Two chunk-level MultiMesh batches avoid per-leaf nodes; placement attempts scale by quality (Low 12, Medium 22, High 34 per chunk). Litter has no collision, interaction, or save data.
+
+
+## Woodland moss patches
+Seeded, flattened low-poly moss cushions add dark and light green accents to moist, gentle woodland ground. Two chunk-level MultiMesh batches keep the detail inexpensive; placement attempts scale by quality (Low 7, Medium 14, High 22 per chunk). Patches avoid steep, cold, dry, shoreline, and river-edge terrain and have no collision or save data.
