@@ -919,6 +919,8 @@ func _process(delta: float) -> void:
 				gear_parts.append("FINS")
 			if is_instance_valid(survival) and bool(survival.call("is_abyssal_lantern_active")):
 				gear_parts.append("LANTERN")
+			if is_instance_valid(survival) and bool(survival.call("is_glow_kelp_flare_active")):
+				gear_parts.append("KELP FLARE")
 			dive_gear_label.text = "GEAR  " + ("  •  ".join(gear_parts) if not gear_parts.is_empty() else "STANDARD KIT")
 			depth_label.add_theme_color_override("font_color", Color(0.78, 0.66, 1.0) if depth_zone == "ABYSS" else Color(0.72, 0.88, 1.0))
 			var oxygen_seconds := int(ceil(oxygen_remaining))
