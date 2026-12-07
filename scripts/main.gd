@@ -107,6 +107,7 @@ func _restore_player_state() -> void:
 
 func _setup_hud() -> void:
 	var hud := CanvasLayer.new()
+	hud.name = "MobileHUD"
 	hud.set_script(load("res://scripts/mobile_hud.gd"))
 	hud.set("player", player)
 	hud.set("survival", survival)
@@ -154,6 +155,9 @@ func rename_world(selected_id: String, new_name: String) -> bool:
 	var renamed := bool(save_manager.call("rename_world", selected_id, new_name))
 	if renamed and selected_id == world_id:
 		world_name = new_name.strip_edges()
+		var hud := get_node_or_null("MobileHUD")
+		if hud and hud.has_method("set_world_title"):
+			hud.call("set_world_title", world_name)
 	return renamed
 
 func delete_world(selected_id: String) -> bool:
