@@ -1,5 +1,5 @@
 extends Node3D
-## Streams procedural terrain and keeps local sculpt edits while chunks unload/reload.
+## Streams procedural terrain and retains sculpt edits across chunks and app sessions.
 
 const CHUNK_SIZE := 64.0
 const GRID_STEPS := 32
@@ -41,6 +41,26 @@ func get_height_at(world_x: float, world_z: float) -> float:
 
 func _height_with_edits(world_x: float, world_z: float, grid_x: int, grid_z: int) -> float:
 	return get_height_at(world_x, world_z) + float(terrain_deltas.get(Vector2i(grid_x, grid_z), 0.0))
+
+func restore_terrain_deltas(entries: Array) -> void:
+	terrain_deltas.clear()
+	for entry in entries:
+		if not entry is Dictionary:
+			continue
+		var grid_x := int(entry.get("x", 0))
+		var grid_z := int(entry.get("z", 0))
+		var delta := float(entry.get("delta", 0.0))
+		if not is_zero_approx(delta):
+			terrain_deltas[Vector2i(grid_x, grid_z)] = clampf(delta, -MAX_DIG_DEPTH, MAX_DIG_DEPTH)
+	for key in loaded_chunks.keys():
+		var chunk: Node3D = loaded_chunks[key]
+		_rebuild_chunk_terrain(chunk, key.x, key.y)
+
+func get_terrain_save_data() -> Array:
+	var entries: Array = []
+	for key in terrain_deltas.keys():
+		entries.append({"x": key.x, "z": key.y, "delta": float(terrain_deltas[key])})
+	return entries
 
 func dig_at(world_position: Vector3, radius: float = DIG_RADIUS, depth: float = DIG_DEPTH) -> Dictionary:
 	var grid_step := CHUNK_SIZE / float(GRID_STEPS)

@@ -12,14 +12,15 @@
 - [ ] Add biomes, erosion-shaped landforms, rivers, lakes, and coastlines.
 - [ ] Add geology layers and resource deposits.
 - [ ] Add vegetation placement and distance-based LOD.
-- [ ] Seeded procedural worlds plus persistent named worlds.
+- [x] Seeded procedural terrain is restored from a saved world seed.
 
 ## Milestone 3 — Survival interactions
 - [x] Short-range resource targeting and harvest interaction.
 - [x] Starter axe, shovel, and pickaxe selection; keyboard E and mobile tool control.
 - [x] Backpack counters and deterministic terrain resource deposits.
 - [x] Initial shovel terrain digging with smooth falloff and in-memory chunk edit retention.
-- [ ] Tree/resource/inventory persistence between sessions.
+- [x] Backpack inventory persists between sessions.
+- [ ] Persist harvested tree and resource-node depletion.
 - [ ] Material feedback, sound, and digging impact effects.
 
 ## Milestone 4 — Creation engine
@@ -30,8 +31,10 @@
 
 ## Milestone 5 — Inventory and persistence
 - [ ] Organized expandable backpack and crafting.
-- [ ] Map, flashlight, save/resume, world list, and delete-world flow.
-- [ ] Versioned save format and recovery safeguards.
+- [ ] Map, flashlight, world list, and delete-world flow.
+- [x] Versioned single-world save file with last-known-good backup.
+- [x] Manual save button and save on app pause/close.
+- [ ] Multiple named worlds and save-management UI.
 
 ## Milestone 6 — Visual polish and optimization
 - [ ] Lifelike female character model, rig, animation, and customization.

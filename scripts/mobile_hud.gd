@@ -2,6 +2,7 @@ extends CanvasLayer
 
 var player: CharacterBody3D
 var survival: Node
+var main_node: Node
 var joystick_value := Vector2.ZERO
 var joystick_origin := Vector2.ZERO
 var look_delta := Vector2.ZERO
@@ -46,6 +47,13 @@ func _ready() -> void:
 	status_label.position = Vector2(28, -218)
 	status_label.custom_minimum_size = Vector2(300, 32)
 	root.add_child(status_label)
+
+	var save_button := Button.new()
+	save_button.text = "SAVE WORLD"
+	save_button.custom_minimum_size = Vector2(124, 42)
+	save_button.position = Vector2(18, 158)
+	save_button.pressed.connect(_save_world)
+	root.add_child(save_button)
 
 	var pickaxe := Button.new()
 	pickaxe.text = "PICK"
@@ -97,7 +105,7 @@ func _ready() -> void:
 
 	if survival != null:
 		survival.connect("inventory_changed", _on_inventory_changed)
-		_on_inventory_changed(survival.get("inventory"), "Ready. Equip the shovel and use tool to dig.")
+		_on_inventory_changed(survival.get("inventory"), "Ready. Equip a tool and explore.")
 
 func _on_inventory_changed(items: Dictionary, status: String) -> void:
 	if inventory_label:
@@ -110,6 +118,11 @@ func _on_inventory_changed(items: Dictionary, status: String) -> void:
 		]
 	if status_label:
 		status_label.text = status
+
+func _save_world() -> void:
+	if is_instance_valid(main_node):
+		main_node.call("save_world")
+		_on_inventory_changed(survival.get("inventory"), "Save requested. Check game log if it fails.")
 
 func _select_tool(tool_name: String) -> void:
 	if survival:
