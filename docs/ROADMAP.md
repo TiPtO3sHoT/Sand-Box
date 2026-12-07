@@ -44,6 +44,7 @@
 - [x] Add seeded submerged stone-ruin landmarks on deep ocean floors, discovered through the existing journal and waypoint system.
 - [x] Place one persistent, harvestable ancient-artifact chest at each seeded submerged ruin and show it through nearby resource discovery.
 - [x] Add three distinct collectible underwater relic types and a saved collection tracker in the Discovery Journal.
+- [x] Give collected relics passive survival effects: extra oxygen capacity, faster surface recovery, and stronger emergency ascent.
 - [x] Seeded landmark variety: Ancient Standing Stones, Abandoned Campsites, and Mineral Outcrops, with proximity discovery and persistent map markers.
 - [x] Selectable clear, overcast, and rain weather with mobile-scaled rain particles, fog, and weather-aware lighting.
 - [x] Persist weather independently in each world save, with older worlds defaulting safely to clear skies.
@@ -109,3 +110,13 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Save and reload; confirm all relic counts and collection progress remain.
 - [ ] Confirm opened treasure caches stay depleted and unopened caches retain their map markers.
 - [ ] Check journal scrolling and readability on the Android phone screen.
+
+
+## Relic survival bonuses validation
+- [ ] With no relics, verify the oxygen reserve remains 30 seconds and surface recovery is 6 seconds per second.
+- [ ] Collect the Tidal Compass; verify maximum oxygen increases by 5 seconds.
+- [ ] Collect the Abyssal Urn; verify surface oxygen recovery increases by 2 seconds per second.
+- [ ] Collect the Stone Tablet; verify emergency ascent assist uses the stronger upward impulse.
+- [ ] Collect all three relic types; verify the full-set bonus adds another 10 seconds of maximum oxygen.
+- [ ] Save/reload and confirm relic counts and derived bonuses are restored without a separate save field.
+- [ ] Confirm no-relic underwater behavior remains unchanged and inspect the oxygen label on mobile.
