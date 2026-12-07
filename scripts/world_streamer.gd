@@ -32,6 +32,7 @@ var grass_instance_budget := 86
 var rock_instance_budget := 12
 var tree_instance_budget := 11
 var flower_instance_budget := 24
+var fern_instance_budget := 14
 var last_center := Vector2i(999999, 999999)
 var lod_update_timer := 0.0
 const VEGETATION_LOD_INTERVAL := 0.25
@@ -143,18 +144,21 @@ func set_quality_preset(preset: String) -> void:
 			rock_instance_budget = 4
 			tree_instance_budget = 7
 			flower_instance_budget = 10
+			fern_instance_budget = 6
 			VIEW_RADIUS = 1
 		"high":
 			grass_instance_budget = 86
 			rock_instance_budget = 12
 			tree_instance_budget = 11
 			flower_instance_budget = 34
+			fern_instance_budget = 22
 			VIEW_RADIUS = 1
 		_:
 			grass_instance_budget = 54
 			rock_instance_budget = 8
 			tree_instance_budget = 9
 			flower_instance_budget = 22
+			fern_instance_budget = 14
 			VIEW_RADIUS = 1
 	var old_keys: Array = loaded_chunks.keys()
 	for key in old_keys:
@@ -590,6 +594,7 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	_add_chunk_trees(chunk, chunk_x, chunk_z)
 	_add_chunk_ground_cover(chunk, chunk_x, chunk_z)
 	_add_chunk_wildflowers(chunk, chunk_x, chunk_z)
+	_add_chunk_ferns(chunk, chunk_x, chunk_z)
 	_add_chunk_rocks(chunk, chunk_x, chunk_z)
 	_add_chunk_water(chunk)
 	_add_chunk_river(chunk, chunk_x, chunk_z)
@@ -808,6 +813,58 @@ func _add_chunk_wildflowers(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	heads.material_override = head_material
 	heads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chunk.add_child(heads)
+
+func _add_chunk_ferns(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
+	## Fern-like understory plants use one MultiMesh batch per chunk.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = abs((world_seed + 62851) ^ (chunk_x * 83492791) ^ (chunk_z * 297121507))
+	var leaf_mesh := SphereMesh.new()
+	leaf_mesh.radius = 0.5
+	leaf_mesh.height = 1.0
+	leaf_mesh.radial_segments = 6
+	leaf_mesh.rings = 3
+	var leaf_material := StandardMaterial3D.new()
+	leaf_material.albedo_color = Color(0.16, 0.34, 0.18)
+	leaf_material.roughness = 1.0
+	var transforms: Array[Transform3D] = []
+	for plant_index in range(fern_instance_budget):
+		var lx := rng.randf_range(2.0, CHUNK_SIZE - 2.0)
+		var lz := rng.randf_range(2.0, CHUNK_SIZE - 2.0)
+		var wx := chunk_x * CHUNK_SIZE + lx
+		var wz := chunk_z * CHUNK_SIZE + lz
+		var height := get_height_at(wx, wz)
+		var moisture := moisture_noise.get_noise_2d(wx, wz)
+		var temperature := temperature_noise.get_noise_2d(wx, wz)
+		var river_distance := absf(wx - get_river_center_x(wz))
+		if height < SEA_LEVEL + 2.0 or height > 7.5 or moisture < 0.02 or temperature < -0.40 or river_distance < 8.0:
+			continue
+		var slope := absf(get_height_at(wx + 1.0, wz) - get_height_at(wx - 1.0, wz)) + absf(get_height_at(wx, wz + 1.0) - get_height_at(wx, wz - 1.0))
+		if slope > 1.8:
+			continue
+		var plant_scale := rng.randf_range(0.72, 1.18)
+		var plant_angle := rng.randf_range(0.0, TAU)
+		for frond in range(5):
+			var angle := plant_angle + TAU * float(frond) / 5.0
+			var length := rng.randf_range(0.34, 0.52) * plant_scale
+			var tilt := rng.randf_range(0.28, 0.62)
+			var basis := Basis(Vector3.UP, angle) * Basis(Vector3.RIGHT, tilt)
+			basis = basis.scaled(Vector3(0.20 * plant_scale, 0.055 * plant_scale, length))
+			var offset := Vector3(cos(angle) * length * 0.34, 0.19 * plant_scale, sin(angle) * length * 0.34)
+			transforms.append(Transform3D(basis, Vector3(lx, height, lz) + offset))
+	if transforms.is_empty():
+		return
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = leaf_mesh
+	multimesh.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		multimesh.set_instance_transform(i, transforms[i])
+	var ferns := MultiMeshInstance3D.new()
+	ferns.name = "FernUnderstory"
+	ferns.multimesh = multimesh
+	ferns.material_override = leaf_material
+	ferns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chunk.add_child(ferns)
 
 func _add_chunk_rocks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var rng := RandomNumberGenerator.new()

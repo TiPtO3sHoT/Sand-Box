@@ -51,3 +51,7 @@ Chunk-seeded low-poly wildflowers add sparse pink-lavender blooms to suitable ge
 
 ## Daytime butterflies
 Small stylized butterflies flutter around the player during clear or overcast daylight. Their wing animation and count scale with graphics quality (2/4/6); they shelter during rain and are ambient scenery without collision or save data.
+
+
+## Fern understory
+Seeded fern-like plants add layered low-poly greenery to moist, gentle terrain. Each plant uses five simple fronds in a chunk-level MultiMesh batch, with placement attempts scaled by graphics quality (Low 6, Medium 14, High 22 per chunk). They avoid steep slopes, shorelines, and colder/high ground, and have no collision or save data.
