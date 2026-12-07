@@ -236,3 +236,12 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Use a capsule below maximum oxygen and confirm one capsule is consumed and up to 20 seconds are restored.
 - [ ] Confirm oxygen never exceeds equipment-adjusted maximum capacity.
 - [ ] Confirm the button updates immediately after using the last capsule.
+
+
+## Oxygen warning HUD validation
+- [ ] Above 15 seconds, confirm no oxygen warning is shown.
+- [ ] At 15 seconds or less, confirm LOW OXYGEN warning appears.
+- [ ] At 8 seconds or less, confirm warning escalates to CRITICAL OXYGEN.
+- [ ] At zero oxygen, confirm OXYGEN DEPLETED warning appears and existing emergency ascent assist remains active.
+- [ ] Surface and confirm the warning hides; dive again and confirm warning state follows the remaining oxygen.
+- [ ] Check warning and gear rows do not overlap on narrow Android displays.
