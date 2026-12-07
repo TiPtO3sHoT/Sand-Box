@@ -220,3 +220,7 @@ Crafting recipes now compare their ingredient costs against the current backpack
 
 ## Crafting recipe categories
 The backpack crafting panel includes a controller-focusable recipe filter for All, Building, Lighting, Diving, and Other. Recipes are grouped by their existing recipe IDs; filtering only changes row visibility and does not alter recipe costs, outputs, or crafting validation. The default view shows every recipe.
+
+
+## Backpack inventory filters
+The backpack inventory supports All Items, Materials, Tools, Equipment, and Consumables filters. Categories are assigned from existing inventory item IDs and filtering changes only which item rows are shown; it does not modify saved inventory or item quantities. The filter is a standard OptionButton and supports controller focus navigation.
