@@ -42,6 +42,8 @@ var hud: Label
 var info_label: Label
 var hotbar_buttons: Dictionary = {}
 var crafting_panel: PanelContainer
+var inventory_panel: PanelContainer
+var inventory_label: Label
 var crafting_status: Label
 var health := 20.0
 var hunger := 20.0
@@ -276,7 +278,7 @@ func _build_chunk(coord: Vector2i) -> void:
 	visual.mesh = mesh
 	visual.material_override = material
 	root.add_child(visual)
-	if mesh.get_surface_count() > 0:
+	if not vertices_by_id.is_empty():
 		var body := StaticBody3D.new()
 		body.set_meta("chunk_coord",coord)
 		root.add_child(body)
@@ -377,6 +379,9 @@ func _build_hud() -> void:
 	mine.pressed.connect(_mine_block)
 	var attack := _make_button(layer,"ATTACK",Vector2(-112,-218),Vector2(96,58))
 	attack.pressed.connect(_attack_target)
+	var bag := _make_button(layer,"BAG",Vector2(-220,-218),Vector2(96,58))
+	bag.pressed.connect(_toggle_inventory)
+	_build_inventory_panel(layer)
 	var craft := _make_button(layer,"CRAFT",Vector2(-328,-82),Vector2(96,58))
 	craft.pressed.connect(_toggle_crafting)
 	var eat := _make_button(layer,"EAT",Vector2(-328,-150),Vector2(96,58))
@@ -483,6 +488,7 @@ func _update_hud() -> void:
 		var slot: Button = hotbar_buttons[id]
 		slot.text = "%s\\n%d" % [BLOCK_NAMES[id], int(inventory.get(id, 0))]
 		slot.button_pressed = int(id) == selected_block
+	_update_inventory_panel()
 
 func _mark_save() -> void:
 	save_dirty = true
@@ -519,6 +525,46 @@ func _load_world() -> void:
 	health = clampf(float(parsed.get("health",20.0)),0.0,20.0)
 	hunger = clampf(float(parsed.get("hunger",20.0)),0.0,20.0)
 
+
+
+func _build_inventory_panel(parent: Node) -> void:
+	inventory_panel = PanelContainer.new()
+	inventory_panel.name = "InventoryPanel"
+	inventory_panel.anchor_left = 0.5
+	inventory_panel.anchor_right = 0.5
+	inventory_panel.anchor_top = 0.5
+	inventory_panel.anchor_bottom = 0.5
+	inventory_panel.offset_left = -205
+	inventory_panel.offset_right = 205
+	inventory_panel.offset_top = -170
+	inventory_panel.offset_bottom = 170
+	parent.add_child(inventory_panel)
+	var column := VBoxContainer.new()
+	inventory_panel.add_child(column)
+	var heading := Label.new()
+	heading.text = "BACKPACK"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(heading)
+	inventory_label = Label.new()
+	inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(inventory_label)
+	var close := Button.new()
+	close.text = "CLOSE"
+	close.pressed.connect(func(): inventory_panel.hide())
+	column.add_child(close)
+	inventory_panel.hide()
+
+func _toggle_inventory() -> void:
+	inventory_panel.visible = not inventory_panel.visible
+	_update_inventory_panel()
+
+func _update_inventory_panel() -> void:
+	if not is_instance_valid(inventory_label): return
+	var lines := []
+	for id in range(1,16):
+		var label := String(BLOCK_NAMES.get(id,"Planks" if id == 11 else "Sticks" if id == 12 else "Pickaxe" if id == 13 else "Torch" if id == 14 else "Fruit"))
+		lines.append("%s: %d" % [label,int(inventory.get(id,0))])
+	inventory_label.text = "\\n".join(lines)
 
 func _build_crafting_panel(parent: Node) -> void:
 	crafting_panel = PanelContainer.new()
