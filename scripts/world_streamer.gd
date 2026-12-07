@@ -5,7 +5,7 @@ const CHUNK_SIZE := 64.0
 const GRID_STEPS := 32
 const HEIGHT_SCALE := 17.0
 const SEA_LEVEL := -2.0
-const VIEW_RADIUS := 1
+var VIEW_RADIUS := 1
 const DIG_RADIUS := 2.8
 const DIG_DEPTH := 1.35
 const MAX_DIG_DEPTH := 6.0
@@ -24,6 +24,9 @@ var placed_objects: Array = []
 var undo_stack: Array[Dictionary] = []
 var redo_stack: Array[Dictionary] = []
 const MAX_UNDO_STEPS := 40
+var grass_instance_budget := 86
+var rock_instance_budget := 12
+var tree_instance_budget := 11
 var last_center := Vector2i(999999, 999999)
 
 func configure(follow_target: Node3D, seed_value: int, saved_harvested: Array = [], saved_paint: Array = [], saved_objects: Array = []) -> void:
@@ -61,6 +64,30 @@ func configure(follow_target: Node3D, seed_value: int, saved_harvested: Array = 
 
 func get_height_at(world_x: float, world_z: float) -> float:
 	return height_noise.get_noise_2d(world_x, world_z) * HEIGHT_SCALE + detail_noise.get_noise_2d(world_x, world_z) * 2.0
+
+func set_quality_preset(preset: String) -> void:
+	match preset.to_lower():
+		"low":
+			grass_instance_budget = 24
+			rock_instance_budget = 4
+			tree_instance_budget = 7
+			VIEW_RADIUS = 1
+		"high":
+			grass_instance_budget = 86
+			rock_instance_budget = 12
+			tree_instance_budget = 11
+			VIEW_RADIUS = 1
+		_:
+			grass_instance_budget = 54
+			rock_instance_budget = 8
+			tree_instance_budget = 9
+			VIEW_RADIUS = 1
+	var old_keys: Array = loaded_chunks.keys()
+	for key in old_keys:
+		loaded_chunks[key].queue_free()
+	loaded_chunks.clear()
+	last_center = Vector2i(999999, 999999)
+	_refresh_chunks()
 
 func _height_with_edits(world_x: float, world_z: float, grid_x: int, grid_z: int) -> float:
 	return get_height_at(world_x, world_z) + float(terrain_deltas.get(Vector2i(grid_x, grid_z), 0.0))
@@ -475,7 +502,7 @@ func _add_chunk_ground_cover(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = blade
 	var transforms: Array[Transform3D] = []
-	for i in range(86):
+	for i in range(grass_instance_budget):
 		var lx := rng.randf_range(1.0, CHUNK_SIZE - 1.0)
 		var lz := rng.randf_range(1.0, CHUNK_SIZE - 1.0)
 		var wx := chunk_x * CHUNK_SIZE + lx
@@ -509,7 +536,7 @@ func _add_chunk_rocks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	rock_material.albedo_color = Color(0.39, 0.40, 0.38)
 	rock_material.roughness = 0.96
 	var transforms: Array[Transform3D] = []
-	for i in range(12):
+	for i in range(rock_instance_budget):
 		var lx := rng.randf_range(2.0, CHUNK_SIZE - 2.0)
 		var lz := rng.randf_range(2.0, CHUNK_SIZE - 2.0)
 		var wx := chunk_x * CHUNK_SIZE + lx
@@ -556,7 +583,7 @@ func _add_chunk_trees(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = abs(world_seed ^ (chunk_x * 73856093) ^ (chunk_z * 19349663))
 	var tree_script := load("res://scripts/tree_node.gd")
-	for i in range(11):
+	for i in range(tree_instance_budget):
 		var lx := rng.randf_range(3.0, CHUNK_SIZE - 3.0)
 		var lz := rng.randf_range(3.0, CHUNK_SIZE - 3.0)
 		var wx := chunk_x * CHUNK_SIZE + lx
