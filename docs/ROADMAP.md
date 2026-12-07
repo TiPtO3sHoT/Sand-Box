@@ -23,7 +23,7 @@
 - [x] Initial shovel terrain digging with smooth falloff and chunk edit retention.
 - [x] Backpack inventory persists between sessions.
 - [x] Harvested trees and resource deposits retain depletion state per world.
-- [ ] Material feedback, sound, and digging impact effects.
+- [x] Add lightweight procedural impact particles and synthesized positional sounds for digging, harvesting, and terrain editing.
 
 ## Milestone 4 — Creation engine
 - [x] Terrain raise, lower, flatten, smooth, and paint operations (initial brush tools).
