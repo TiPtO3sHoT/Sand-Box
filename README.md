@@ -204,3 +204,7 @@ Backpack inventory entries are focusable controls rather than passive text rows.
 
 ## Contextual backpack item actions
 Oxygen Capsule stacks expose a dedicated USE control beside the selected inventory entry. It is enabled only when the player is underwater, has at least one capsule, and is below maximum oxygen. The action uses the existing validated oxygen restoration path and refreshes the backpack after use; other inventory items remain selection-only unless they have a supported dedicated equipment action.
+
+
+## State-aware equipment controls
+Backpack equipment buttons now show their current on/off or equipped state, disable activation when the matching item is not owned, and display an inventory-aware tooltip. Active equipment can still be switched off even when its owned stack is zero. The survival controller remains responsible for validating every toggle.
