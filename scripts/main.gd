@@ -11,6 +11,7 @@ var ship_camera_distance := 112.0
 var world_seed: int
 var world_id := "default"
 var world_name := "My First World"
+var world_playstyle := "Explorer"
 var survival: Node
 var impact_feedback: Node3D
 var save_manager: Node
@@ -116,6 +117,7 @@ func _ready() -> void:
 	_record_startup_stage("restoring saved world metadata")
 	await get_tree().process_frame
 	world_name = String(loaded_world_data.get("world_name", "My First World"))
+	world_playstyle = String(loaded_world_data.get("playstyle", "Explorer"))
 	map_markers = _safe_saved_array("map_markers", true)
 	explored_cells = _safe_saved_array("explored_cells", false)
 	discovered_resources = _safe_saved_array("discovered_resources", true)
@@ -380,7 +382,8 @@ func save_world() -> bool:
 		discovered_landmarks,
 		saved_weather,
 		day_clock,
-		survival.get("storage")
+		survival.get("storage"),
+		world_playstyle
 	))
 	if saved:
 		print("Terra world saved: ", world_name)
