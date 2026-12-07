@@ -19,6 +19,7 @@ var inventory: Dictionary = {
 	"abyssal_rebreather": 0, "abyssal_rebreather_equipped": 0, "abyssal_lantern": 0, "glow_kelp_flare": 0, "oxygen_capsule": 0,
 	"wood_plank": 0, "stone_brick": 0, "campfire_kit": 0, "torch": 0, "flashlight": 0
 }
+var storage: Dictionary = {}
 var tools: Array[String] = ["axe", "shovel", "pickaxe", "map", "flashlight"]
 
 const CRAFTING_RECIPES: Dictionary = {
@@ -293,6 +294,40 @@ func restore_inventory(saved_inventory: Dictionary) -> void:
 	for item in inventory.keys():
 		inventory[item] = maxi(0, int(saved_inventory.get(item, 0)))
 	inventory_changed.emit(inventory, "Loaded saved backpack.")
+
+
+func restore_storage(saved_storage: Dictionary) -> void:
+	storage.clear()
+	for item in saved_storage.keys():
+		var amount := maxi(0, int(saved_storage[item]))
+		if amount > 0 and inventory.has(item) and not String(item).ends_with("_equipped"):
+			storage[String(item)] = amount
+
+
+func transfer_to_storage(item_id: String, amount: int = 1) -> bool:
+	var available := int(inventory.get(item_id, 0))
+	var transfer_amount := mini(amount, available)
+	if amount < 1 or transfer_amount < 1 or not inventory.has(item_id) or item_id.ends_with("_equipped"):
+		inventory_changed.emit(inventory, "That item cannot be stored in that quantity.")
+		return false
+	inventory[item_id] = available - transfer_amount
+	storage[item_id] = int(storage.get(item_id, 0)) + transfer_amount
+	inventory_changed.emit(inventory, "Stored %s ×%d." % [item_id.replace("_", " "), transfer_amount])
+	return true
+
+
+func transfer_from_storage(item_id: String, amount: int = 1) -> bool:
+	var available := int(storage.get(item_id, 0))
+	var transfer_amount := mini(amount, available)
+	if amount < 1 or transfer_amount < 1 or not inventory.has(item_id) or item_id.ends_with("_equipped"):
+		inventory_changed.emit(inventory, "That stored item is unavailable.")
+		return false
+	storage[item_id] = available - transfer_amount
+	if int(storage[item_id]) <= 0:
+		storage.erase(item_id)
+	inventory[item_id] = int(inventory.get(item_id, 0)) + transfer_amount
+	inventory_changed.emit(inventory, "Retrieved %s ×%d." % [item_id.replace("_", " "), transfer_amount])
+	return true
 
 func set_tool(tool_name: String) -> void:
 	if tool_name == "axe" or tool_name == "shovel" or tool_name == "pickaxe":

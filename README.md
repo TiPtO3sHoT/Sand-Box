@@ -232,3 +232,7 @@ Selecting an inventory item displays its current quantity, category, a contextua
 
 ## Backpack inventory sorting
 The backpack can sort visible items alphabetically by name, by quantity (highest first), or by category. Sorting works together with the existing category filter and is preserved when equipment or crafting actions refresh the inventory list. It does not change inventory data or stack quantities.
+
+
+## Per-world backpack storage
+Each world now has a separate persistent storage inventory. Select an item in the backpack to store one or all available units, or retrieve one or all units from storage. Transfers reject invalid quantities and equipped-state markers, update the live inventory, and immediately save the active world. Existing world saves migrate by treating a missing storage field as an empty store.

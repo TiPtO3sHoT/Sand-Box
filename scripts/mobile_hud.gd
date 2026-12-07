@@ -438,6 +438,7 @@ func _open_backpack_menu() -> void:
 	layout.add_child(inventory_sort)
 	var selected_inventory_category := "ALL"
 	var selected_inventory_sort := "NAME"
+	var selected_inventory_item := ""
 	var item_detail_title := Label.new()
 	item_detail_title.text = "SELECT AN ITEM"
 	item_detail_title.add_theme_font_size_override("font_size", 16)
@@ -447,6 +448,70 @@ func _open_backpack_menu() -> void:
 	item_detail_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	item_detail_text.custom_minimum_size = Vector2(0, 48)
 	layout.add_child(item_detail_text)
+	var storage_heading := Label.new()
+	storage_heading.text = "WORLD STORAGE  •  SAVED WITH THIS WORLD"
+	storage_heading.add_theme_font_size_override("font_size", 15)
+	layout.add_child(storage_heading)
+	var storage_summary := Label.new()
+	storage_summary.text = "Storage is empty."
+	storage_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	storage_summary.custom_minimum_size = Vector2(0, 42)
+	layout.add_child(storage_summary)
+	var storage_actions := HBoxContainer.new()
+	var store_one_button := Button.new()
+	store_one_button.text = "STORE 1"
+	store_one_button.custom_minimum_size = Vector2(0, 42)
+	store_one_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	store_one_button.pressed.connect(func():
+		if not selected_inventory_item.is_empty() and bool(survival.call("transfer_to_storage", selected_inventory_item, 1)):
+			_refresh_backpack_inventory(inventory_grid, selected_inventory_category, item_detail_title, item_detail_text, selected_inventory_sort)
+			if is_instance_valid(main_node):
+				main_node.call("save_world")
+			storage_summary.text = _format_storage_summary()
+	)
+	storage_actions.add_child(store_one_button)
+	var store_all_button := Button.new()
+	store_all_button.text = "STORE ALL"
+	store_all_button.custom_minimum_size = Vector2(0, 42)
+	store_all_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	store_all_button.pressed.connect(func():
+		if not selected_inventory_item.is_empty():
+			var count := int(survival.get("inventory").get(selected_inventory_item, 0))
+			if count > 0 and bool(survival.call("transfer_to_storage", selected_inventory_item, count)):
+				_refresh_backpack_inventory(inventory_grid, selected_inventory_category, item_detail_title, item_detail_text, selected_inventory_sort)
+				if is_instance_valid(main_node):
+					main_node.call("save_world")
+				storage_summary.text = _format_storage_summary()
+	)
+	storage_actions.add_child(store_all_button)
+	var retrieve_one_button := Button.new()
+	retrieve_one_button.text = "TAKE 1"
+	retrieve_one_button.custom_minimum_size = Vector2(0, 42)
+	retrieve_one_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	retrieve_one_button.pressed.connect(func():
+		if not selected_inventory_item.is_empty() and bool(survival.call("transfer_from_storage", selected_inventory_item, 1)):
+			_refresh_backpack_inventory(inventory_grid, selected_inventory_category, item_detail_title, item_detail_text, selected_inventory_sort)
+			if is_instance_valid(main_node):
+				main_node.call("save_world")
+			storage_summary.text = _format_storage_summary()
+	)
+	storage_actions.add_child(retrieve_one_button)
+	var retrieve_all_button := Button.new()
+	retrieve_all_button.text = "TAKE ALL"
+	retrieve_all_button.custom_minimum_size = Vector2(0, 42)
+	retrieve_all_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	retrieve_all_button.pressed.connect(func():
+		if not selected_inventory_item.is_empty():
+			var count := int(survival.get("storage").get(selected_inventory_item, 0))
+			if count > 0 and bool(survival.call("transfer_from_storage", selected_inventory_item, count)):
+				_refresh_backpack_inventory(inventory_grid, selected_inventory_category, item_detail_title, item_detail_text, selected_inventory_sort)
+				if is_instance_valid(main_node):
+					main_node.call("save_world")
+				storage_summary.text = _format_storage_summary()
+	)
+	storage_actions.add_child(retrieve_all_button)
+	layout.add_child(storage_actions)
+	storage_summary.text = _format_storage_summary()
 	inventory_filter.item_selected.connect(func(index: int):
 		selected_inventory_category = ["ALL", "MATERIALS", "TOOLS", "EQUIPMENT", "CONSUMABLES"][index]
 		_refresh_backpack_inventory(inventory_grid, selected_inventory_category, item_detail_title, item_detail_text, selected_inventory_sort)
@@ -687,6 +752,22 @@ func _get_inventory_category(item_id: String) -> String:
 	return "MATERIALS"
 
 
+func _format_storage_summary() -> String:
+	if not is_instance_valid(survival):
+		return "Storage unavailable."
+	var stored: Dictionary = survival.get("storage")
+	var names := stored.keys()
+	names.sort()
+	if names.is_empty():
+		return "Storage is empty. Select an item, then choose STORE 1 or STORE ALL."
+	var lines: Array[String] = []
+	for item in names:
+		var count := int(stored[item])
+		if count > 0:
+			lines.append("%s × %d" % [String(item).replace("_", " ").capitalize(), count])
+	return "Stored items: " + "  •  ".join(lines)
+
+
 func _get_inventory_item_description(item_id: String) -> String:
 	match item_id:
 		"oxygen_capsule":
@@ -741,6 +822,7 @@ func _refresh_backpack_inventory(grid: GridContainer, category: String = "ALL", 
 		item_button.custom_minimum_size = Vector2(0, 42)
 		item_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		item_button.pressed.connect(func(selected_item: String = String(item), count: int = item_count):
+			selected_inventory_item = selected_item
 			var display_name := selected_item.replace("_", " ").capitalize()
 			if is_instance_valid(status_label):
 				status_label.text = "%s selected  •  Quantity: %d" % [display_name, count]
