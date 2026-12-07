@@ -24,3 +24,7 @@ Terra is an Android-first realistic 3D open-world survival and creation sandbox,
 This is an evolving engineering foundation, not a finished game or APK. This environment pass is a procedural visual foundation: advanced PBR assets, animated water, weather, detailed vegetation models, and the full precision build editor remain future work. Large worlds require chunk streaming, level-of-detail, and device profiling before high-frequency detail is enabled on mobile.
 
 See docs/ROADMAP.md.
+
+
+## Weather
+Terra includes selectable clear, overcast, and rain conditions. Weather adjusts fog and day/night lighting, with rain particle density scaled to the selected mobile graphics preset. See `docs/WEATHER_TEST_PLAN.md` for manual validation.
