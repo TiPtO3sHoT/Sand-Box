@@ -86,9 +86,9 @@ func _setup_world() -> void:
 func _setup_hud() -> void:
 	var hud := CanvasLayer.new()
 	hud.set_script(load("res://scripts/mobile_hud.gd"))
-	add_child(hud)
 	hud.set("player", player)
 	hud.set("survival", survival)
+	add_child(hud)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_V:
