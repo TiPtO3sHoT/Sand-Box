@@ -43,3 +43,7 @@ Distant procedural bird flocks add motion to the skyline, follow the player at a
 
 ## Night ambience
 Procedural emissive fireflies drift and pulse near the player after dark. Their count scales with graphics quality (5/9/14), and they hide during daylight and rain. They are ambient visual effects only and do not add collision or save data.
+
+
+## Wildflower ground cover
+Chunk-seeded low-poly wildflowers add sparse pink-lavender blooms to suitable gentle, moist terrain. Flowers avoid steep slopes, shorelines, and cold/high ground. Low/Medium/High presets use 10/22/34 placement attempts per chunk. Flowers are static MultiMesh scenery without collision or save data.
