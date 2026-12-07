@@ -239,6 +239,7 @@ func _build_chunk(coord: Vector2i) -> void:
 	var normals_by_id := {}
 	var colors_by_id := {}
 	var indices_by_id := {}
+	var generated_face_count := 0
 	for x in range(CHUNK):
 		for z in range(CHUNK):
 			for y in range(WORLD_HEIGHT + 6):
@@ -268,6 +269,7 @@ func _build_chunk(coord: Vector2i) -> void:
 					colors_by_id[block_id] = cs
 					var inds: PackedInt32Array = indices_by_id[block_id]
 					inds.append_array(PackedInt32Array([base,base+1,base+2,base,base+2,base+3]))
+					generated_face_count += 1
 					indices_by_id[block_id] = inds
 	var mesh := ArrayMesh.new()
 	for id in vertices_by_id.keys():
@@ -283,14 +285,25 @@ func _build_chunk(coord: Vector2i) -> void:
 	material.roughness = 1.0
 	var visual := MeshInstance3D.new()
 	visual.mesh = mesh
+	visual.set_meta("generated_face_count",generated_face_count)
 	visual.material_override = material
 	root.add_child(visual)
 	if not vertices_by_id.is_empty():
+		var collision_faces := PackedVector3Array()
+		for id in vertices_by_id.keys():
+			var face_vertices: PackedVector3Array = vertices_by_id[id]
+			var face_indices: PackedInt32Array = indices_by_id[id]
+			for index in range(0,face_indices.size(),3):
+				collision_faces.append(face_vertices[face_indices[index]])
+				collision_faces.append(face_vertices[face_indices[index+1]])
+				collision_faces.append(face_vertices[face_indices[index+2]])
 		var body := StaticBody3D.new()
 		body.set_meta("chunk_coord",coord)
 		root.add_child(body)
 		var shape := CollisionShape3D.new()
-		shape.shape = mesh.create_trimesh_shape()
+		var collision := ConcavePolygonShape3D.new()
+		collision.set_faces(collision_faces)
+		shape.shape = collision
 		body.add_child(shape)
 
 func _build_environment() -> void:
