@@ -33,7 +33,6 @@ func configure(follow_target: Node3D, seed_value: int) -> void:
 	moisture_noise.seed = world_seed + 202
 	moisture_noise.frequency = 0.0035
 	moisture_noise.fractal_octaves = 3
-	_build_tree_meshes()
 	_refresh_chunks()
 
 func get_height_at(world_x: float, world_z: float) -> float:
@@ -127,37 +126,10 @@ func _terrain_color(height: float, world_x: float, world_z: float) -> Color:
 		return Color(0.22, 0.39, 0.22)
 	return Color(0.34, 0.43, 0.27)
 
-func _build_tree_meshes() -> void:
-	var trunk := CylinderMesh.new()
-	trunk.top_radius = 0.12
-	trunk.bottom_radius = 0.19
-	trunk.height = 2.8
-	trunk.radial_segments = 6
-	var trunk_mat := StandardMaterial3D.new()
-	trunk_mat.albedo_color = Color(0.27, 0.16, 0.09)
-	trunk_mat.roughness = 1.0
-	trunk.material = trunk_mat
-	trunk_multimesh = MultiMesh.new()
-	trunk_multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	trunk_multimesh.mesh = trunk
-	var canopy := SphereMesh.new()
-	canopy.radius = 1.25
-	canopy.height = 2.5
-	canopy.radial_segments = 7
-	canopy.rings = 4
-	var leaf_mat := StandardMaterial3D.new()
-	leaf_mat.albedo_color = Color(0.16, 0.31, 0.13)
-	leaf_mat.roughness = 1.0
-	canopy.material = leaf_mat
-	canopy_multimesh = MultiMesh.new()
-	canopy_multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	canopy_multimesh.mesh = canopy
-
 func _add_chunk_trees(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = abs(world_seed ^ (chunk_x * 73856093) ^ (chunk_z * 19349663))
-	var tree_transforms: Array[Transform3D] = []
-	var canopy_transforms: Array[Transform3D] = []
+	var tree_script := load("res://scripts/tree_node.gd")
 	for i in range(11):
 		var lx := rng.randf_range(3.0, CHUNK_SIZE - 3.0)
 		var lz := rng.randf_range(3.0, CHUNK_SIZE - 3.0)
@@ -167,31 +139,12 @@ func _add_chunk_trees(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 		var moisture := moisture_noise.get_noise_2d(wx, wz)
 		if h < SEA_LEVEL + 1.5 or h > 8.5 or moisture < -0.12:
 			continue
-		var scale := rng.randf_range(0.72, 1.35)
-		var trunk_basis := Basis().scaled(Vector3(scale, scale, scale))
-		var crown_basis := Basis().scaled(Vector3(scale, scale, scale))
-		tree_transforms.append(Transform3D(trunk_basis, Vector3(lx, h + 1.4 * scale, lz)))
-		canopy_transforms.append(Transform3D(crown_basis, Vector3(lx, h + 3.0 * scale, lz)))
-	if tree_transforms.is_empty():
-		return
-	var trunks := MultiMesh.new()
-	trunks.transform_format = MultiMesh.TRANSFORM_3D
-	trunks.mesh = trunk_multimesh.mesh
-	trunks.instance_count = tree_transforms.size()
-	for i in range(tree_transforms.size()):
-		trunks.set_instance_transform(i, tree_transforms[i])
-	var trunk_instance := MultiMeshInstance3D.new()
-	trunk_instance.multimesh = trunks
-	chunk.add_child(trunk_instance)
-	var crowns := MultiMesh.new()
-	crowns.transform_format = MultiMesh.TRANSFORM_3D
-	crowns.mesh = canopy_multimesh.mesh
-	crowns.instance_count = canopy_transforms.size()
-	for i in range(canopy_transforms.size()):
-		crowns.set_instance_transform(i, canopy_transforms[i])
-	var canopy_instance := MultiMeshInstance3D.new()
-	canopy_instance.multimesh = crowns
-	chunk.add_child(canopy_instance)
+		var tree := StaticBody3D.new()
+		tree.name = "HarvestableTree"
+		tree.set_script(tree_script)
+		tree.call("configure", rng.randf_range(0.8, 1.25))
+		tree.position = Vector3(lx, h, lz)
+		chunk.add_child(tree)
 
 func _add_resource_deposits(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var rng := RandomNumberGenerator.new()
