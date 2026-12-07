@@ -1562,6 +1562,25 @@ func _open_ship_command_menu() -> void:
 	heading.text = "COMMAND CENTER  /  SHIP SYSTEMS"
 	heading.add_theme_font_size_override("font_size", 22)
 	layout.add_child(heading)
+	var customization_row := HBoxContainer.new()
+	layout.add_child(customization_row)
+	var ship_name_input := LineEdit.new()
+	ship_name_input.placeholder_text = "Vessel name"
+	ship_name_input.text = String(ship.get("ship_name"))
+	ship_name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	customization_row.add_child(ship_name_input)
+	var rename_button := Button.new()
+	rename_button.text = "RENAME SHIP"
+	rename_button.pressed.connect(func():
+		var renamed := bool(ship.call("rename_ship", ship_name_input.text))
+		science_readout.text = "Vessel designation saved." if renamed else "Enter a ship name first."
+	)
+	customization_row.add_child(rename_button)
+	var paint_picker := ColorPickerButton.new()
+	paint_picker.tooltip_text = "Customize exterior hull finish"
+	paint_picker.color = ship.get("hull_color")
+	paint_picker.color_changed.connect(Callable(ship, "set_hull_color"))
+	customization_row.add_child(paint_picker)
 	var report := Label.new()
 	report.text = String(ship.call("get_status_report"))
 	report.custom_minimum_size = Vector2(620, 190)
