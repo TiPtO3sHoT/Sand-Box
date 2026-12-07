@@ -228,3 +228,11 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Confirm warnings do not apply damage or block movement.
 - [ ] Confirm the oxygen capsule button shows the remaining count and hides with zero capsules.
 - [ ] Verify HUD remains stable when inventory is unavailable during initialization.
+
+
+## Oxygen Capsule use validation
+- [ ] With full oxygen, confirm the capsule button is disabled and displays AIR FULL.
+- [ ] Attempt use at full oxygen and confirm no capsule is consumed.
+- [ ] Use a capsule below maximum oxygen and confirm one capsule is consumed and up to 20 seconds are restored.
+- [ ] Confirm oxygen never exceeds equipment-adjusted maximum capacity.
+- [ ] Confirm the button updates immediately after using the last capsule.
