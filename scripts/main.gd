@@ -92,7 +92,7 @@ func _setup_world() -> void:
 	world.name = "WorldStreamer"
 	world.set_script(load("res://scripts/world_streamer.gd"))
 	add_child(world)
-	world.call("configure", player, world_seed, loaded_world_data.get("harvested_objects", []))
+	world.call("configure", player, world_seed, loaded_world_data.get("harvested_objects", []), loaded_world_data.get("paint_deltas", []), loaded_world_data.get("placed_objects", []))
 	survival.call("configure_world", world)
 	world.call("restore_terrain_deltas", loaded_world_data.get("terrain_deltas", []))
 	var saved_inventory: Variant = loaded_world_data.get("inventory", {})
@@ -125,7 +125,9 @@ func save_world() -> bool:
 		player.global_position,
 		world.call("get_terrain_save_data"),
 		survival.get("inventory"),
-		world.call("get_harvested_save_data")
+		world.call("get_harvested_save_data"),
+		world.call("get_paint_save_data"),
+		world.call("get_placed_objects_save_data")
 	))
 	if saved:
 		print("Terra world saved: ", world_name)
@@ -174,6 +176,37 @@ func delete_world(selected_id: String) -> bool:
 func _reload_game() -> bool:
 	get_tree().reload_current_scene()
 	return true
+
+func apply_creation_tool(tool_name: String) -> bool:
+	if not is_instance_valid(player) or not is_instance_valid(world):
+		return false
+	var camera := player.get_node_or_null("CameraPivot/Camera3D") as Camera3D
+	if camera == null:
+		return false
+	var origin := camera.global_position
+	var query := PhysicsRayQueryParameters3D.create(origin, origin - camera.global_transform.basis.z * 18.0)
+	query.exclude = [player.get_rid()]
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return false
+	var collider := hit.get("collider") as Node
+	if collider == null or not collider.has_meta("terrain_chunk"):
+		return false
+	var point: Vector3 = hit.get("position")
+	if tool_name == "foundation" or tool_name == "wall" or tool_name == "pillar":
+		return bool(world.call("place_build_piece", point, tool_name))
+	if tool_name == "paint":
+		return bool(world.call("paint_at", point, Color(0.24, 0.42, 0.22), 3.4).get("ok", false))
+	var result: Dictionary = world.call("edit_terrain_at", point, tool_name, 3.4, 0.72)
+	if survival:
+		survival.inventory_changed.emit(survival.get("inventory"), String(result.get("message", "Creation tool ready.")))
+	return bool(result.get("ok", false))
+
+func undo_creation_edit() -> bool:
+	return bool(world.call("undo_edit")) if is_instance_valid(world) else false
+
+func redo_creation_edit() -> bool:
+	return bool(world.call("redo_edit")) if is_instance_valid(world) else false
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
