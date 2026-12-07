@@ -7,6 +7,10 @@ var sun: DirectionalLight3D
 var quality_level := "medium"
 var weather := "clear"
 var rain_particles: GPUParticles3D
+var target_fog_density := 0.0
+var target_fog_color := Color(0.55, 0.61, 0.68)
+var target_fog_begin := 28.0
+var target_fog_end := 220.0
 
 func configure(follow_target: Node3D, world_environment: Environment, sun_light: DirectionalLight3D, quality: String) -> void:
 	target = follow_target
@@ -15,6 +19,14 @@ func configure(follow_target: Node3D, world_environment: Environment, sun_light:
 	quality_level = quality
 	_build_rain_effect()
 	set_weather("clear")
+
+func set_quality_preset(preset: String) -> void:
+	if preset not in ["low", "medium", "high"]:
+		return
+	quality_level = preset
+	if is_instance_valid(rain_particles):
+		rain_particles.amount = 110 if quality_level == "low" else (260 if quality_level == "medium" else 420)
+	set_weather(weather)
 
 func _build_rain_effect() -> void:
 	rain_particles = GPUParticles3D.new()
@@ -49,17 +61,29 @@ func set_weather(next_weather: String) -> bool:
 	if normalized not in ["clear", "overcast", "rain"]:
 		return false
 	weather = normalized
+	match weather:
+		"overcast":
+			target_fog_color = Color(0.55, 0.61, 0.68)
+			target_fog_density = 0.0038
+			target_fog_begin = 24.0
+			target_fog_end = 185.0 if quality_level == "low" else (230.0 if quality_level == "medium" else 285.0)
+		"rain":
+			target_fog_color = Color(0.43, 0.51, 0.61)
+			target_fog_density = 0.0075
+			target_fog_begin = 14.0
+			target_fog_end = 105.0 if quality_level == "low" else (138.0 if quality_level == "medium" else 175.0)
+		_:
+			target_fog_color = Color(0.62, 0.70, 0.77)
+			target_fog_density = 0.0
+			target_fog_begin = 30.0
+			target_fog_end = 260.0
 	if is_instance_valid(environment):
-		environment.fog_enabled = weather != "clear"
-		match weather:
-			"overcast":
-				environment.fog_light_color = Color(0.55, 0.61, 0.68)
-				environment.fog_density = 0.004
-			"rain":
-				environment.fog_light_color = Color(0.43, 0.51, 0.61)
-				environment.fog_density = 0.009
-			_:
-				environment.fog_density = 0.0
+		environment.fog_enabled = true
+		environment.fog_aerial_perspective = 0.18
+		environment.fog_sky_affect = 0.12
+		environment.fog_depth_begin = target_fog_begin
+		environment.fog_depth_end = target_fog_end
+		environment.fog_depth_curve = 1.25
 	if is_instance_valid(rain_particles):
 		rain_particles.emitting = weather == "rain"
 	return true
@@ -89,6 +113,12 @@ func apply_weather_lighting(daylight: float) -> void:
 			environment.ambient_light_energy = base_ambient
 			environment.ambient_light_color = Color(0.30, 0.34, 0.48).lerp(Color(0.88, 0.91, 1.0), daylight)
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if is_instance_valid(target):
 		global_position = target.global_position + Vector3(0.0, 8.0, 0.0)
+	if is_instance_valid(environment):
+		var blend := 1.0 - exp(-delta * 0.65)
+		environment.fog_density = lerpf(environment.fog_density, target_fog_density, blend)
+		environment.fog_light_color = environment.fog_light_color.lerp(target_fog_color, blend)
+		environment.fog_depth_begin = lerpf(environment.fog_depth_begin, target_fog_begin, blend)
+		environment.fog_depth_end = lerpf(environment.fog_depth_end, target_fog_end, blend)

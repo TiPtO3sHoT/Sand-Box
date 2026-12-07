@@ -80,3 +80,7 @@ Small deterministic stone clusters with muted moss accents appear in suitable mo
 Terra generates a lightweight looping ambience locally at runtime: soft wind and subtle bird/insect tones vary by day/night and clear/overcast/rain weather. Audio is generated in memory with no external sound assets or network dependency, and volume follows the Low/Medium/High quality preset.
 
 Rainy weather can also produce occasional distant, low-volume thunder. Thunder is synthesized locally, occurs at randomized intervals, and does not require external audio assets.
+
+
+## Weather-aware distance atmosphere
+Overcast and rain apply tinted distance fog that gradually softens far terrain. Clear weather eases back to a long, lightly hazed view. Fog density and distance are smoothly blended rather than switched abruptly, and visibility distance scales with Low/Medium/High graphics quality.
