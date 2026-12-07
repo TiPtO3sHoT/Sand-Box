@@ -5,13 +5,15 @@ var world: Node3D
 var player: Node3D
 var markers: Array = []
 var explored: Dictionary = {}
+var main_node: Node
 var refresh_elapsed := 0.0
 const GRID_CELLS := 31
 const METERS_PER_CELL := 5.0
 const MAP_RADIUS := GRID_CELLS * METERS_PER_CELL * 0.5
 
-func configure(world_node: Node3D, player_node: Node3D, saved_markers: Array = [], explored_cells: Array = []) -> void:
+func configure(world_node: Node3D, player_node: Node3D, saved_markers: Array = [], explored_cells: Array = [], owner_node: Node = null) -> void:
 	world = world_node
+	main_node = owner_node
 	player = player_node
 	markers = saved_markers.duplicate(true)
 	set_explored_cells(explored_cells)
@@ -34,6 +36,8 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 func _draw() -> void:
+	if is_instance_valid(main_node):
+		set_explored_cells(main_node.call("get_explored_cells"))
 	var side := minf(size.x, size.y)
 	if side <= 0.0 or not is_instance_valid(world) or not is_instance_valid(player):
 		return
