@@ -216,6 +216,7 @@ func _update_resource_discoveries() -> void:
 		return
 	resource_scan_elapsed = 0.0
 	var known: Dictionary = {}
+	var changed := false
 	for entry in discovered_resources:
 		if entry is Dictionary:
 			known[String(entry.get("id", ""))] = true
@@ -229,8 +230,9 @@ func _update_resource_discoveries() -> void:
 		known[object_id] = true
 		if discovered_resources.size() > MAX_DISCOVERED_RESOURCES:
 			discovered_resources.pop_front()
-			save_world()
-
+		changed = true
+	if changed:
+		save_world()
 
 func add_map_marker(marker_name: String) -> bool:
 	var clean_name := marker_name.strip_edges()
