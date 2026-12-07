@@ -41,6 +41,7 @@
 - [x] Nearest-waypoint guidance with distance, compass bearing, and an on-map direction line/edge indicator.
 - [x] Proximity-based resource discovery with persistent, type-colored markers on the exploration map; unknown resources remain hidden until approached.
 - [x] Seeded Ancient Standing Stones landmarks with proximity discovery and persistent map markers.
+- [x] Landmark discovery journal with one-tap waypoint saving for discovered locations.
 - [x] Equip crafted torches with a view-following light.
 - [x] Place persistent campfires from crafted kits; placement participates in world save and undo/redo.
 - [x] Versioned local world saves with last-known-good backups.

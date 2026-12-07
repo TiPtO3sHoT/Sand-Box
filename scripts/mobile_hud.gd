@@ -74,6 +74,12 @@ func _ready() -> void:
 	map_button.position = Vector2(600, 158)
 	map_button.pressed.connect(_open_exploration_map)
 	root.add_child(map_button)
+	var journal_button := Button.new()
+	journal_button.text = "JOURNAL"
+	journal_button.custom_minimum_size = Vector2(104, 42)
+	journal_button.position = Vector2(700, 158)
+	journal_button.pressed.connect(_open_landmark_journal)
+	root.add_child(journal_button)
 	var worlds_button := Button.new()
 	worlds_button.text = "WORLDS"
 	worlds_button.custom_minimum_size = Vector2(100, 42)
@@ -336,6 +342,70 @@ func _open_exploration_map() -> void:
 	layout.add_child(legend)
 	var close_button := Button.new()
 	close_button.text = "CLOSE MAP"
+	close_button.custom_minimum_size = Vector2(0, 46)
+	close_button.pressed.connect(window.queue_free)
+	layout.add_child(close_button)
+	window.close_requested.connect(window.queue_free)
+	window.popup_centered()
+
+func _open_landmark_journal() -> void:
+	var window := Window.new()
+	window.title = "Terra Discovery Journal"
+	window.size = Vector2i(520, 560)
+	window.transient = true
+	window.exclusive = true
+	window.unresizable = false
+	add_child(window)
+	var panel := PanelContainer.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	window.add_child(panel)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 8)
+	panel.add_child(layout)
+	var heading := Label.new()
+	heading.text = "DISCOVERED LANDMARKS"
+	heading.add_theme_font_size_override("font_size", 20)
+	layout.add_child(heading)
+	var help := Label.new()
+	help.text = "Landmarks appear here after you explore within discovery range. Save any location as a waypoint to navigate back."
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(help)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_child(scroll)
+	var entries := VBoxContainer.new()
+	entries.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(entries)
+	var landmarks: Array = main_node.call("get_discovered_landmarks")
+	if landmarks.is_empty():
+		var empty_label := Label.new()
+		empty_label.text = "No landmarks discovered yet. Explore the world to find ancient places."
+		empty_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		entries.add_child(empty_label)
+	else:
+		for landmark in landmarks:
+			if not landmark is Dictionary:
+				continue
+			var row := HBoxContainer.new()
+			var details := Label.new()
+			var landmark_name := String(landmark.get("name", "Unknown landmark"))
+			var landmark_type := String(landmark.get("type", "unknown")).replace("_", " ").to_upper()
+			details.text = "%s\\n%s  •  X %.0f  Z %.0f" % [landmark_name, landmark_type, float(landmark.get("x", 0.0)), float(landmark.get("z", 0.0))]
+			details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			details.custom_minimum_size = Vector2(0, 56)
+			row.add_child(details)
+			var waypoint_button := Button.new()
+			waypoint_button.text = "SAVE WAYPOINT"
+			waypoint_button.custom_minimum_size = Vector2(132, 46)
+			waypoint_button.pressed.connect(func():
+				var added := bool(main_node.call("add_map_marker_at_position", landmark_name, float(landmark.get("x", 0.0)), float(landmark.get("z", 0.0))))
+				_on_inventory_changed(survival.get("inventory"), "Landmark waypoint saved. Find it on the map." if added else "Waypoint limit reached (20), or landmark name unavailable.")
+			)
+			row.add_child(waypoint_button)
+			entries.add_child(row)
+			entries.add_child(HSeparator.new())
+	var close_button := Button.new()
+	close_button.text = "CLOSE JOURNAL"
 	close_button.custom_minimum_size = Vector2(0, 46)
 	close_button.pressed.connect(window.queue_free)
 	layout.add_child(close_button)
