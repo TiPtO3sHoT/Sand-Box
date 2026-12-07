@@ -290,7 +290,7 @@ func _physics_process(delta: float) -> void:
 			var flat_target := Vector3(to_target.x, 0.0, to_target.z)
 			desired_direction = flat_target.normalized()
 			desired_vertical = signf(to_target.y) if absf(to_target.y) > 3.0 else 0.0
-				if to_target.length() < 4.0:
+			if to_target.length() < 4.0:
 				if orbit_transfer_requested:
 					orbit_insertion_active = true
 					orbit_transfer_requested = false
