@@ -5,6 +5,7 @@ extends Node3D
 const CHUNK := 16
 const WORLD_RADIUS := 2
 const WORLD_HEIGHT := 28
+const WATER_LEVEL := 5.0
 const SAVE_PATH := "user://block_world.json"
 const FACE_DIRS := [Vector3i(1,0,0), Vector3i(-1,0,0), Vector3i(0,1,0), Vector3i(0,-1,0), Vector3i(0,0,1), Vector3i(0,0,-1)]
 const FACE_VERTS := [
@@ -78,6 +79,7 @@ func _ready() -> void:
 	biome_noise.seed = world_seed + 1771
 	ore_noise.seed = world_seed + 2771
 	_generate_terrain()
+	_build_water()
 	_build_environment()
 	_build_player()
 	_build_hud()
@@ -119,10 +121,14 @@ func _physics_process(delta: float) -> void:
 	var direction := (right * input_dir.x + forward * -input_dir.y)
 	direction.y = 0.0
 	direction = direction.normalized()
-	var speed := 7.0 if Input.is_action_pressed("sprint") else 4.8
+	var swimming := player.global_position.y < WATER_LEVEL
+	var speed := 3.2 if swimming else 7.0 if Input.is_action_pressed("sprint") else 4.8
 	player.velocity.x = direction.x * speed
 	player.velocity.z = direction.z * speed
-	if not player.is_on_floor():
+	if swimming:
+		player.velocity.y = move_toward(player.velocity.y,0.0,3.5*delta)
+		if Input.is_action_just_pressed("jump"): player.velocity.y = 4.2
+	elif not player.is_on_floor():
 		player.velocity.y -= 20.0 * delta
 	elif Input.is_action_just_pressed("jump"):
 		player.velocity.y = 7.0
@@ -305,6 +311,21 @@ func _build_chunk(coord: Vector2i) -> void:
 		collision.set_faces(collision_faces)
 		shape.shape = collision
 		body.add_child(shape)
+
+func _build_water() -> void:
+	var surface := MeshInstance3D.new()
+	surface.name = "OceanSurface"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(180,180)
+	surface.mesh = plane
+	surface.position.y = WATER_LEVEL
+	var material := StandardMaterial3D.new()
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color(0.08,0.34,0.58,0.52)
+	material.roughness = 0.18
+	material.metallic = 0.12
+	surface.material_override = material
+	add_child(surface)
 
 func _build_environment() -> void:
 	world_environment = WorldEnvironment.new()
