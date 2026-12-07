@@ -65,6 +65,7 @@ func _build_ship() -> void:
 	_build_hull()
 	_build_interior()
 	_build_command_stations()
+	_refresh_upgrade_visuals()
 
 func _build_hull() -> void:
 	_add_box(ship_root, "MainKeel", Vector3(25.0, 1.1, 70.0), Vector3(0.0, -0.65, 0.0), Color(0.075, 0.105, 0.15), true)
@@ -398,6 +399,7 @@ func upgrade_system(system_id: String) -> String:
 	remaining -= iron_used
 	inventory["stone"] = int(inventory.get("stone", 0)) - remaining
 	upgrade_levels[system_id] = int(upgrade_levels.get(system_id, 0)) + 1
+	_refresh_upgrade_visuals()
 	match system_id:
 		"engine":
 			thrust_newtons *= 1.18
@@ -413,6 +415,43 @@ func upgrade_system(system_id: String) -> String:
 		if is_instance_valid(survival):
 			survival.emit_signal("inventory_changed", inventory, "Ship " + system_id + " upgrade installed.")
 	return system_id.to_upper() + " upgrade installed. Level %d." % int(upgrade_levels[system_id])
+
+
+func _refresh_upgrade_visuals() -> void:
+	var previous := ship_root.get_node_or_null("InstalledShipModules")
+	if is_instance_valid(previous):
+		previous.queue_free()
+	var modules := Node3D.new()
+	modules.name = "InstalledShipModules"
+	ship_root.add_child(modules)
+	var engine_level := int(upgrade_levels.get("engine", 0))
+	for index in range(engine_level):
+		var offset := float(index) * 1.6
+		_add_box(modules, "PortAuxiliaryThruster_%d" % index, Vector3(2.0, 2.2, 3.2), Vector3(-9.0, -0.5, 36.0 + offset), Color(0.12, 0.36, 0.48), false)
+		_add_box(modules, "StarboardAuxiliaryThruster_%d" % index, Vector3(2.0, 2.2, 3.2), Vector3(9.0, -0.5, 36.0 + offset), Color(0.12, 0.36, 0.48), false)
+	var hull_level := int(upgrade_levels.get("hull", 0))
+	for index in range(hull_level):
+		var z_pos := -23.0 + float(index % 6) * 9.0
+		var side := -13.7 if index % 2 == 0 else 13.7
+		_add_box(modules, "ArmorModule_%d" % index, Vector3(0.45, 2.8, 6.0), Vector3(side, 2.0, z_pos), Color(0.28, 0.39, 0.48), false)
+	var sensor_level := int(upgrade_levels.get("sensors", 0))
+	if sensor_level > 0:
+		_add_box(modules, "SensorMast", Vector3(0.45, 3.2 + float(sensor_level), 0.45), Vector3(0.0, 7.0, -20.0), Color(0.24, 0.48, 0.58), false)
+		_add_box(modules, "SensorDish", Vector3(2.8 + float(sensor_level), 0.25, 2.8 + float(sensor_level)), Vector3(0.0, 9.0 + float(sensor_level), -20.0), Color(0.42, 0.66, 0.72), false)
+	var cargo_level := int(upgrade_levels.get("cargo", 0))
+	for index in range(cargo_level):
+		var side := -9.5 if index % 2 == 0 else 9.5
+		var row := float(index / 2)
+		_add_box(modules, "CargoPod_%d" % index, Vector3(3.8, 2.8, 4.5), Vector3(side, 1.8, 19.0 + row * 5.5), Color(0.38, 0.31, 0.20), false)
+
+func rename_ship(next_name: String) -> bool:
+	var clean_name := next_name.strip_edges()
+	if clean_name.is_empty():
+		return false
+	ship_name = clean_name.substr(0, 32)
+	_save_ship_config()
+	ship_status_changed.emit("Vessel designation updated: " + ship_name)
+	return true
 
 func _load_ship_config() -> void:
 	if ship_config.load("user://terra_ship.cfg") != OK:
