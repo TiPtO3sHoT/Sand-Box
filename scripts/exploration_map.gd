@@ -5,6 +5,7 @@ var world: Node3D
 var player: Node3D
 var markers: Array = []
 var resource_markers: Array = []
+var landmark_markers: Array = []
 var explored: Dictionary = {}
 var main_node: Node
 var refresh_elapsed := 0.0
@@ -28,6 +29,10 @@ func set_resource_markers(saved_resources: Array) -> void:
 	resource_markers = saved_resources.duplicate(true)
 	queue_redraw()
 
+func set_landmark_markers(saved_landmarks: Array) -> void:
+	landmark_markers = saved_landmarks.duplicate(true)
+	queue_redraw()
+
 func set_explored_cells(cells: Array) -> void:
 	explored.clear()
 	for cell_key in cells:
@@ -46,6 +51,7 @@ func _draw() -> void:
 		for cell_key in main_node.call("get_explored_cells"):
 			explored[String(cell_key)] = true
 		resource_markers = main_node.call("get_discovered_resources")
+		landmark_markers = main_node.call("get_discovered_landmarks")
 	var side := minf(size.x, size.y)
 	if side <= 0.0 or not is_instance_valid(world) or not is_instance_valid(player):
 		return
@@ -90,6 +96,20 @@ func _draw() -> void:
 		var resource_color := _resource_color(resource_type)
 		draw_circle(resource_point, cell_size * 0.78, resource_color)
 		draw_arc(resource_point, cell_size * 0.9, 0.0, TAU, 16, Color(0.04, 0.06, 0.05), 1.2)
+	for landmark in landmark_markers:
+		if not landmark is Dictionary:
+			continue
+		var landmark_x := float(landmark.get("x", center_x))
+		var landmark_z := float(landmark.get("z", center_z))
+		var discovery_key := "%d:%d" % [floori(landmark_x / 16.0), floori(landmark_z / 16.0)]
+		if not explored.has(discovery_key):
+			continue
+		var landmark_offset := Vector2(landmark_x - center_x, landmark_z - center_z) / METERS_PER_CELL * cell_size
+		var landmark_point := center + landmark_offset
+		if landmark_point.x < origin.x or landmark_point.x > origin.x + side or landmark_point.y < origin.y or landmark_point.y > origin.y + side:
+			continue
+		draw_circle(landmark_point, cell_size * 1.05, Color(0.95, 0.78, 0.35))
+		draw_string(ThemeDB.fallback_font, landmark_point + Vector2(-4.0, 5.0), "P", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.10, 0.08, 0.03))
 	var nearest: Dictionary = {}
 	if is_instance_valid(main_node):
 		nearest = main_node.call("get_nearest_waypoint")
