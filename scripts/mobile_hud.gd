@@ -37,15 +37,23 @@ func _ready() -> void:
 
 	inventory_label = Label.new()
 	inventory_label.position = Vector2(18, 42)
-	inventory_label.custom_minimum_size = Vector2(210, 90)
+	inventory_label.custom_minimum_size = Vector2(230, 108)
 	inventory_label.add_theme_color_override("font_color", Color(0.92, 0.94, 0.88))
 	root.add_child(inventory_label)
 
 	status_label = Label.new()
 	status_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	status_label.position = Vector2(28, -218)
-	status_label.custom_minimum_size = Vector2(260, 32)
+	status_label.custom_minimum_size = Vector2(300, 32)
 	root.add_child(status_label)
+
+	var pickaxe := Button.new()
+	pickaxe.text = "PICK"
+	pickaxe.custom_minimum_size = Vector2(76, 44)
+	pickaxe.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	pickaxe.position = Vector2(-258, 14)
+	pickaxe.pressed.connect(_select_tool.bind("pickaxe"))
+	root.add_child(pickaxe)
 
 	var axe := Button.new()
 	axe.text = "AXE"
@@ -63,19 +71,11 @@ func _ready() -> void:
 	shovel.pressed.connect(_select_tool.bind("shovel"))
 	root.add_child(shovel)
 
-	var pickaxe := Button.new()
-	pickaxe.text = "PICK"
-	pickaxe.custom_minimum_size = Vector2(76, 44)
-	pickaxe.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	pickaxe.position = Vector2(-258, 14)
-	pickaxe.pressed.connect(_select_tool.bind("pickaxe"))
-	root.add_child(pickaxe)
-
 	var action := Button.new()
-	action.text = "GATHER"
-	action.custom_minimum_size = Vector2(104, 58)
+	action.text = "USE TOOL"
+	action.custom_minimum_size = Vector2(112, 58)
 	action.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	action.position = Vector2(-126, -250)
+	action.position = Vector2(-134, -250)
 	action.pressed.connect(_interact)
 	root.add_child(action)
 
@@ -97,15 +97,16 @@ func _ready() -> void:
 
 	if survival != null:
 		survival.connect("inventory_changed", _on_inventory_changed)
-		_on_inventory_changed(survival.get("inventory"), "Ready. Explore and gather nearby deposits.")
+		_on_inventory_changed(survival.get("inventory"), "Ready. Equip the shovel and use tool to dig.")
 
 func _on_inventory_changed(items: Dictionary, status: String) -> void:
 	if inventory_label:
-		inventory_label.text = "BACKPACK\nWood %d  Stone %d\nSand %d  Clay %d\nIron %d  Coal %d\nGold %d  Crystal %d" % [
-			int(items.get("wood", 0)), int(items.get("stone", 0)),
-			int(items.get("sand", 0)), int(items.get("clay", 0)),
-			int(items.get("iron_ore", 0)), int(items.get("coal", 0)),
-			int(items.get("gold_ore", 0)), int(items.get("crystal", 0))
+		inventory_label.text = "BACKPACK\nWood %d  Soil %d\nStone %d  Sand %d\nClay %d  Iron %d\nCoal %d  Gold %d\nCrystal %d" % [
+			int(items.get("wood", 0)), int(items.get("soil", 0)),
+			int(items.get("stone", 0)), int(items.get("sand", 0)),
+			int(items.get("clay", 0)), int(items.get("iron_ore", 0)),
+			int(items.get("coal", 0)), int(items.get("gold_ore", 0)),
+			int(items.get("crystal", 0))
 		]
 	if status_label:
 		status_label.text = status
