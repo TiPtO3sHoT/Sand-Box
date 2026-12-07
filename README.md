@@ -192,3 +192,7 @@ Controller button mappings now include quick access to the backpack and crafting
 
 ## Controller menu navigation
 When a Terra menu opens, focus moves to its first available interactive control. Godot's built-in UI focus navigation can then move between focusable controls using a connected controller's directional inputs, with the selected button or option available for confirmation. Touch and mouse interaction remain supported.
+
+
+## Controller menu confirm and cancel
+Terra's menu controls receive automatic focus when opened. The controller's standard confirm input activates the focused UI control through Godot's UI navigation, while the configurable Cancel mapping (default Circle / B) closes the topmost open Terra menu. Gameplay shortcuts are temporarily gated while a menu is open so menu inputs do not also trigger world actions. Touch and mouse remain available.

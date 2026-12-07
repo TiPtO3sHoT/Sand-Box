@@ -33,7 +33,7 @@ var ascend_button: Button
 var descend_button: Button
 var controller_id := -1
 var controller_status_label: Label
-var controller_button_map := {"jump": 0, "interact": 1, "camera": 3, "ascend": 4, "dive": 5, "inventory": 8, "map": 2, "journal": 3, "worlds": 9}
+var controller_button_map := {"jump": 0, "interact": 1, "camera": 3, "ascend": 4, "dive": 5, "inventory": 8, "map": 2, "journal": 3, "worlds": 9, "cancel": 1}
 var controller_previous_buttons := {}
 var controller_config_path := "user://terra_controller.cfg"
 var controller_button_names := ["Cross / A", "Circle / B", "Square / Y", "Triangle / X", "L1 / LB", "R1 / RB", "L2 / LT", "R2 / RT", "Share / Back", "Options / Start", "L3", "R3", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "PS / Guide", "Touchpad"]
@@ -1063,7 +1063,7 @@ func _open_controller_settings() -> void:
 		_save_controller_config()
 	)
 	layout.add_child(vibration_toggle)
-	for action in ["jump", "interact", "camera", "ascend", "dive", "inventory", "map", "journal", "worlds"]:
+	for action in ["jump", "interact", "camera", "ascend", "dive", "inventory", "map", "journal", "worlds", "cancel"]:
 		var row := HBoxContainer.new()
 		var action_label := Label.new()
 		action_label.text = action.capitalize()
@@ -1108,28 +1108,47 @@ func _update_controller_input() -> Vector2:
 	var ascend_down := _controller_button_down("ascend")
 	var dive_down := _controller_button_down("dive")
 	dive_vertical_input = 1.0 if ascend_down and not dive_down else (-1.0 if dive_down and not ascend_down else 0.0)
-	for action in ["jump", "interact", "camera", "inventory", "map", "journal", "worlds"]:
-		var down := _controller_button_down(action)
-		var was_down := bool(controller_previous_buttons.get(action, false))
-		if down and not was_down:
-			if action == "jump":
-				_jump()
-			elif action == "interact":
-				_interact()
-			elif action == "camera":
-				_toggle_camera()
-			elif action == "inventory":
-				_open_backpack_menu()
-			elif action == "map":
-				_open_exploration_map()
-			elif action == "journal":
-				_open_landmark_journal()
-			elif action == "worlds":
-				_open_world_menu()
-			if controller_vibration_enabled:
-				Input.start_joy_vibration(controller_id, 0.18, 0.35, 0.12)
-		controller_previous_buttons[action] = down
+	var menu_open := _close_topmost_menu(false)
+	var cancel_down := _controller_button_down("cancel")
+	var cancel_was_down := bool(controller_previous_buttons.get("cancel", false))
+	if cancel_down and not cancel_was_down and menu_open:
+		_close_topmost_menu(true)
+	controller_previous_buttons["cancel"] = cancel_down
+	if not menu_open:
+		for action in ["jump", "interact", "camera", "inventory", "map", "journal", "worlds"]:
+			var down := _controller_button_down(action)
+			var was_down := bool(controller_previous_buttons.get(action, false))
+			if down and not was_down:
+				if action == "jump":
+					_jump()
+				elif action == "interact":
+					_interact()
+				elif action == "camera":
+					_toggle_camera()
+				elif action == "inventory":
+					_open_backpack_menu()
+				elif action == "map":
+					_open_exploration_map()
+				elif action == "journal":
+					_open_landmark_journal()
+				elif action == "worlds":
+					_open_world_menu()
+				if controller_vibration_enabled:
+					Input.start_joy_vibration(controller_id, 0.18, 0.35, 0.12)
+			controller_previous_buttons[action] = down
 	return movement if movement.length() > controller_deadzone else Vector2.ZERO
+
+
+func _close_topmost_menu(close_menu: bool) -> bool:
+	var menu_windows: Array[Window] = []
+	for child in get_children():
+		if child is Window and child.visible:
+			menu_windows.append(child)
+	if menu_windows.is_empty():
+		return false
+	if close_menu:
+		menu_windows[menu_windows.size() - 1].queue_free()
+	return true
 
 func _controller_button_down(action: String) -> bool:
 	if controller_id < 0:
