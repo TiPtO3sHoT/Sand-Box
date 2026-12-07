@@ -1622,6 +1622,19 @@ func _open_ship_command_menu() -> void:
 		report.text = String(ship.call("get_status_report"))
 	)
 	station_grid.add_child(engine_button)
+	var life_button := Button.new()
+	life_button.text = "LIFE SUPPORT: TOGGLE"
+	life_button.pressed.connect(func():
+		ship.call("toggle_life_support")
+		report.text = String(ship.call("get_status_report"))
+	)
+	station_grid.add_child(life_button)
+	var medical_button := Button.new()
+	medical_button.text = "MEDICAL: CREW DIAGNOSTICS"
+	medical_button.pressed.connect(func():
+		report.text = String(ship.call("medical_diagnostics")) + "\\n\\n" + String(ship.call("get_status_report"))
+	)
+	station_grid.add_child(medical_button)
 	var science_button := Button.new()
 	science_button.text = "SCIENCE: LIVE SENSOR SCAN"
 	science_button.pressed.connect(func():
