@@ -18,6 +18,7 @@ var moisture_noise := FastNoiseLite.new()
 var temperature_noise := FastNoiseLite.new()
 var erosion_noise := FastNoiseLite.new()
 var river_noise := FastNoiseLite.new()
+var pond_cache: Dictionary = {}
 var loaded_chunks: Dictionary = {}
 var terrain_deltas: Dictionary = {}
 var depleted_objects: Dictionary = {}
@@ -34,6 +35,7 @@ var last_center := Vector2i(999999, 999999)
 func configure(follow_target: Node3D, seed_value: int, saved_harvested: Array = [], saved_paint: Array = [], saved_objects: Array = []) -> void:
 	target = follow_target
 	world_seed = seed_value
+	pond_cache.clear()
 	depleted_objects.clear()
 	for object_id in saved_harvested:
 		depleted_objects[String(object_id)] = true
@@ -79,6 +81,9 @@ func get_river_center_x(world_z: float) -> float:
 	return broad_curve + meander
 
 func _get_pond_data(cell_x: int, cell_z: int) -> Dictionary:
+	var cache_key := Vector2i(cell_x, cell_z)
+	if pond_cache.has(cache_key):
+		return pond_cache[cache_key]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = abs((world_seed + 9173) ^ (cell_x * 73856093) ^ (cell_z * 19349663))
 	var center_x := float(cell_x) * 192.0 + rng.randf_range(32.0, 160.0)
@@ -86,16 +91,20 @@ func _get_pond_data(cell_x: int, cell_z: int) -> Dictionary:
 	var radius := rng.randf_range(11.0, 18.0)
 	var ridge := 1.0 - absf(erosion_noise.get_noise_2d(center_x, center_z))
 	var center_height := height_noise.get_noise_2d(center_x, center_z) * HEIGHT_SCALE + detail_noise.get_noise_2d(center_x, center_z) * 2.0 + (ridge - 0.5) * 2.2
-	if center_height < SEA_LEVEL + 3.0 or center_height > 9.5:
+	if center_height < SEA_LEVEL + 3.0 or center_height > 9.5 or absf(center_x - get_river_center_x(center_z)) < 24.0:
+		pond_cache[cache_key] = {}
 		return {}
-	if absf(center_x - get_river_center_x(center_z)) < 24.0:
-		return {}
-	return {
+	var result := {
 		"center_x": center_x,
 		"center_z": center_z,
 		"radius": radius,
 		"water_level": center_height - 1.1
 	}
+	pond_cache[cache_key] = result
+	if pond_cache.size() > 512:
+		pond_cache.clear()
+		pond_cache[cache_key] = result
+	return result
 
 func get_height_at(world_x: float, world_z: float) -> float:
 	var base_height := height_noise.get_noise_2d(world_x, world_z) * HEIGHT_SCALE + detail_noise.get_noise_2d(world_x, world_z) * 2.0
