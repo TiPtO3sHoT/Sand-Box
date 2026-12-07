@@ -545,6 +545,17 @@ func _refresh_backpack_inventory(grid: GridContainer) -> void:
 				status_label.text = "%s selected  •  Quantity: %d" % [selected_item.replace("_", " ").capitalize(), count]
 		)
 		grid.add_child(item_button)
+		if String(item) == "oxygen_capsule":
+			var use_button := Button.new()
+			use_button.text = "USE"
+			use_button.custom_minimum_size = Vector2(0, 42)
+			use_button.disabled = item_count < 1 or not is_underwater or oxygen_remaining >= _get_max_oxygen_seconds()
+			use_button.tooltip_text = "Use one capsule while underwater to restore up to 20 seconds of oxygen."
+			use_button.pressed.connect(func():
+				_use_oxygen_capsule()
+				_refresh_backpack_inventory(grid)
+			)
+			grid.add_child(use_button)
 
 func _open_exploration_map() -> void:
 	var window := Window.new()
