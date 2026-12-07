@@ -960,7 +960,7 @@ func _process(delta: float) -> void:
 		underwater_overlay.visible = is_underwater
 		underwater_label.visible = is_underwater
 		oxygen_label.visible = is_underwater
-		surface_recovery_label.visible = not is_underwater and oxygen_remaining < _get_max_oxygen_seconds()
+		surface_recovery_label.visible = not is_underwater
 		oxygen_meter.visible = is_underwater
 		oxygen_warning_label.visible = is_underwater and oxygen_remaining <= 15.0
 		var inventory_items: Dictionary = survival.get("inventory") if is_instance_valid(survival) else {}
