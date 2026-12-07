@@ -145,7 +145,7 @@ func _resource_color(resource_type: String) -> Color:
 			return Color(0.82, 0.68, 0.38)
 		"crystal":
 			return Color(0.35, 0.86, 1.0)
-		"ancient_artifact":
+		"ancient_artifact", "relic_compass", "relic_urn", "relic_tablet":
 			return Color(1.0, 0.78, 0.22)
 		"gold_ore":
 			return Color(1.0, 0.78, 0.18)
