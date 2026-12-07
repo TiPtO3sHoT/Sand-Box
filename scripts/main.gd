@@ -56,7 +56,7 @@ func _setup_lighting() -> void:
 	sun_light = DirectionalLight3D.new()
 	sun_light.rotation_degrees = Vector3(0.0, -32.0, 0.0)
 	sun_light.light_energy = 1.25
-	sun_light.shadow_enabled = true
+	sun_light.shadow_enabled = quality_level != "low"
 	add_child(sun_light)
 
 func _setup_player() -> void:
