@@ -88,3 +88,7 @@ Overcast and rain apply tinted distance fog that gradually softens far terrain. 
 
 ## Day/night and weather sky transitions
 The procedural sky palette now eases between brighter daytime and darker nighttime colors. Overcast and rain tint the sky and horizon, while the ground-side sky colors transition with the daylight cycle. These are palette transitions on the existing procedural sky, not a cloud-rendering or starfield system.
+
+
+## Procedural cloud formations
+A small, deterministic cloud layer uses a single MultiMesh of low-poly cloud lobes. Formations drift slowly above the player, tint with the day/night cycle and weather, and become fuller during overcast and rain. Cloud counts scale across Low, Medium, and High graphics presets. The system uses no external textures, downloads, or collision bodies.
