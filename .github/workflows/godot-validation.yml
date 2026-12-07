@@ -70,3 +70,6 @@ jobs:
 
       - name: Verify playable world, player camera, terrain, and spacecraft
         run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/terra_gameplay_scene_test.gd
+
+      - name: Verify block survival player, terrain, collision, and controls
+        run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/block_survival_scene_test.gd
