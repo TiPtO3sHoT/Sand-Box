@@ -465,6 +465,8 @@ func _open_backpack_menu() -> void:
 	store_one_button.pressed.connect(func():
 		if not selected_inventory_item.is_empty() and bool(survival.call("transfer_to_storage", selected_inventory_item, 1)):
 			_refresh_backpack_inventory(inventory_grid, selected_inventory_category, item_detail_title, item_detail_text, selected_inventory_sort)
+			if is_instance_valid(main_node):
+				main_node.call("save_world")
 			storage_summary.text = _format_storage_summary()
 	)
 	storage_actions.add_child(store_one_button)
@@ -477,6 +479,8 @@ func _open_backpack_menu() -> void:
 			var count := int(survival.get("inventory").get(selected_inventory_item, 0))
 			if count > 0 and bool(survival.call("transfer_to_storage", selected_inventory_item, count)):
 				_refresh_backpack_inventory(inventory_grid, selected_inventory_category, item_detail_title, item_detail_text, selected_inventory_sort)
+				if is_instance_valid(main_node):
+					main_node.call("save_world")
 				storage_summary.text = _format_storage_summary()
 	)
 	storage_actions.add_child(store_all_button)
@@ -487,6 +491,8 @@ func _open_backpack_menu() -> void:
 	retrieve_one_button.pressed.connect(func():
 		if not selected_inventory_item.is_empty() and bool(survival.call("transfer_from_storage", selected_inventory_item, 1)):
 			_refresh_backpack_inventory(inventory_grid, selected_inventory_category, item_detail_title, item_detail_text, selected_inventory_sort)
+			if is_instance_valid(main_node):
+				main_node.call("save_world")
 			storage_summary.text = _format_storage_summary()
 	)
 	storage_actions.add_child(retrieve_one_button)
@@ -499,6 +505,8 @@ func _open_backpack_menu() -> void:
 			var count := int(survival.get("storage").get(selected_inventory_item, 0))
 			if count > 0 and bool(survival.call("transfer_from_storage", selected_inventory_item, count)):
 				_refresh_backpack_inventory(inventory_grid, selected_inventory_category, item_detail_title, item_detail_text, selected_inventory_sort)
+				if is_instance_valid(main_node):
+					main_node.call("save_world")
 				storage_summary.text = _format_storage_summary()
 	)
 	storage_actions.add_child(retrieve_all_button)
