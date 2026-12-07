@@ -144,3 +144,7 @@ Craft two Oxygen Capsules from 1 Glow Kelp, 2 Sea Glass, and 1 Copper Ore. While
 
 ## Dive equipment HUD update
 The underwater gear strip now also reports an active Glow Kelp Flare, alongside the diving suit, rebreather, swim fins, and Abyssal Lantern. This is a live equipment-state indicator only; it does not alter light behavior or consume additional inventory.
+
+
+## Depth pressure guidance
+The underwater HUD now provides a non-damaging depth advisory: normal pressure in shallow water, a high-pressure gear recommendation from 12 meters, and an extreme-depth warning from 18 meters. These are exploration warnings only; no pressure damage or equipment gate is currently applied. The oxygen capsule button also displays the available capsule count and safely hides when inventory data is unavailable.
