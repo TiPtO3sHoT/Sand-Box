@@ -8,7 +8,7 @@
 - [ ] Android export and on-device performance baseline.
 
 ## Milestone 2 — World engine
-- [ ] Stream terrain in chunks around the player.
+- [x] Stream terrain in chunks around the player.
 - [ ] Add biomes, erosion-shaped landforms, rivers, lakes, and coastlines.
 - [ ] Add geology layers and resource deposits.
 - [ ] Add vegetation placement and distance-based LOD.
@@ -16,15 +16,16 @@
 
 ## Milestone 3 — Survival interactions
 - [x] Short-range resource targeting and harvest interaction.
-- [x] Starter axe and shovel selection; keyboard E and mobile Gather control.
+- [x] Starter axe, shovel, and pickaxe selection; keyboard E and mobile tool control.
 - [x] Backpack counters and deterministic terrain resource deposits.
-- [ ] Tree harvesting, digging deformation, material feedback, and sound.
-- [ ] Pickaxe and ore extraction; save gathered inventory between sessions.
+- [x] Initial shovel terrain digging with smooth falloff and in-memory chunk edit retention.
+- [ ] Tree/resource/inventory persistence between sessions.
+- [ ] Material feedback, sound, and digging impact effects.
 
 ## Milestone 4 — Creation engine
 - [ ] Terrain sculpt, move, erase, replace, and paint operations.
-- [ ] Object placement at variable precision and scale.
 - [ ] Undo/redo history and edit transaction model.
+- [ ] Object placement at variable precision and scale.
 - [ ] Efficient local detail with coarser distant geometry.
 
 ## Milestone 5 — Inventory and persistence
@@ -39,4 +40,4 @@
 - [ ] Tune quality presets and safe mobile defaults.
 
 ## Performance rule
-Do not render microscopic detail across the entire world simultaneously. Keep high-frequency detail near the player, use chunked geometry and LOD at distance, and represent far terrain efficiently. Profile each quality tier on the target phone before increasing world complexity.
+Do not render microscopic detail across the entire world simultaneously. Keep high-frequency detail near the player, use chunked geometry and LOD at distance, and profile each quality tier on the target phone before increasing world complexity.
