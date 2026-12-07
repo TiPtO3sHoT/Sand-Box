@@ -26,11 +26,15 @@ func _run_test() -> void:
 	var arrays: Array = mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	if vertices.is_empty() or vertices.size() % 3 != 0:
 		_fail("Voxel mesher must produce complete triangles.")
 		return
 	if normals.size() != vertices.size():
 		_fail("Every generated vertex must have a normal.")
+		return
+	if colors.size() != vertices.size():
+		_fail("Every generated geology vertex must have a matching material color.")
 		return
 	for index in range(vertices.size()):
 		if not is_finite(vertices[index].x) or not is_finite(vertices[index].y) or not is_finite(vertices[index].z):
