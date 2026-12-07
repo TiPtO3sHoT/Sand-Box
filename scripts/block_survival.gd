@@ -28,6 +28,7 @@ var chunks: Dictionary = {}
 var edits: Dictionary = {}
 var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0}
 var selected_block := 1
+var saved_player_position := Vector3.ZERO
 var terrain_noise := FastNoiseLite.new()
 var cave_noise := FastNoiseLite.new()
 var player: CharacterBody3D
@@ -270,7 +271,7 @@ func _build_player() -> void:
 	player = CharacterBody3D.new()
 	player.name = "Player"
 	var spawn_y := _terrain_height(0,0) + 3.0
-	player.position = Vector3(0,spawn_y,0)
+	player.position = saved_player_position if saved_player_position.length_squared() > 0.01 else Vector3(0,spawn_y,0)
 	add_child(player)
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.36
@@ -426,12 +427,19 @@ func _load_world() -> void:
 	file.close()
 	if not parsed is Dictionary: return
 	world_seed = int(parsed.get("seed",world_seed))
+	var saved_position: Variant = parsed.get("player", [])
+	if saved_position is Array and saved_position.size() == 3:
+		saved_player_position = Vector3(float(saved_position[0]),float(saved_position[1]),float(saved_position[2]))
 	var saved_edits: Variant = parsed.get("edits",{})
 	if saved_edits is Dictionary: edits = saved_edits
 	var saved_inventory: Variant = parsed.get("inventory",{})
 	if saved_inventory is Dictionary:
 		for key in saved_inventory.keys(): inventory[int(key)] = int(saved_inventory[key])
 	day_clock = float(parsed.get("day",0.25))
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		if save_dirty: _save_world()
 
 func _coord_key(p: Vector3i) -> String:
 	return "%d,%d,%d" % [p.x,p.y,p.z]
