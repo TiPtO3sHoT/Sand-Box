@@ -39,3 +39,7 @@ Each world stores its own day/night cycle position. The HUD displays the in-worl
 
 ## Ambient wildlife
 Distant procedural bird flocks add motion to the skyline, follow the player at a large visual distance, animate their wings, and scale in count with Low/Medium/High graphics settings. They rest during night and rain, and are ambient scenery rather than harvestable creatures.
+
+
+## Night ambience
+Procedural emissive fireflies drift and pulse near the player after dark. Their count scales with graphics quality (5/9/14), and they hide during daylight and rain. They are ambient visual effects only and do not add collision or save data.
