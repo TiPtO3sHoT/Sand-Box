@@ -433,8 +433,17 @@ func _open_backpack_menu() -> void:
 	layout.add_child(inventory_filter)
 	inventory_filter.item_selected.connect(func(index: int):
 		var selected_category := ["ALL", "MATERIALS", "TOOLS", "EQUIPMENT", "CONSUMABLES"][index]
-		_refresh_backpack_inventory(inventory_grid, selected_category)
+		_refresh_backpack_inventory(inventory_grid, selected_category, item_detail_title, item_detail_text)
 	)
+	var item_detail_title := Label.new()
+	item_detail_title.text = "SELECT AN ITEM"
+	item_detail_title.add_theme_font_size_override("font_size", 16)
+	layout.add_child(item_detail_title)
+	var item_detail_text := Label.new()
+	item_detail_text.text = "Choose an item to view its description, category, and available action."
+	item_detail_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	item_detail_text.custom_minimum_size = Vector2(0, 48)
+	layout.add_child(item_detail_text)
 	var equipment_heading := Label.new()
 	equipment_heading.text = "EQUIPMENT"
 	equipment_heading.add_theme_font_size_override("font_size", 18)
@@ -447,7 +456,7 @@ func _open_backpack_menu() -> void:
 	torch_button.pressed.connect(func():
 		survival.call("toggle_torch")
 		_sync_backpack_equipment_button(torch_button, "torch", "held_torch", "EQUIP TORCH", "PUT AWAY TORCH")
-		_refresh_backpack_inventory(inventory_grid)
+		_refresh_backpack_inventory(inventory_grid, "ALL", item_detail_title, item_detail_text)
 	)
 	_sync_backpack_equipment_button(torch_button, "torch", "held_torch", "EQUIP TORCH", "PUT AWAY TORCH")
 	equipment_row.add_child(torch_button)
@@ -458,7 +467,7 @@ func _open_backpack_menu() -> void:
 	flashlight_button.pressed.connect(func():
 		survival.call("toggle_flashlight")
 		_sync_backpack_equipment_button(flashlight_button, "flashlight", "held_flashlight", "FLASHLIGHT ON", "FLASHLIGHT OFF")
-		_refresh_backpack_inventory(inventory_grid)
+		_refresh_backpack_inventory(inventory_grid, "ALL", item_detail_title, item_detail_text)
 	)
 	_sync_backpack_equipment_button(flashlight_button, "flashlight", "held_flashlight", "FLASHLIGHT ON", "FLASHLIGHT OFF")
 	equipment_row.add_child(flashlight_button)
@@ -468,7 +477,7 @@ func _open_backpack_menu() -> void:
 	campfire_button.custom_minimum_size = Vector2(0, 48)
 	campfire_button.pressed.connect(func():
 		survival.call("place_campfire")
-		_refresh_backpack_inventory(inventory_grid)
+		_refresh_backpack_inventory(inventory_grid, "ALL", item_detail_title, item_detail_text)
 	)
 	equipment_row.add_child(campfire_button)
 	var diving_suit_button := Button.new()
@@ -478,7 +487,7 @@ func _open_backpack_menu() -> void:
 	diving_suit_button.pressed.connect(func():
 		survival.call("toggle_diving_suit")
 		_sync_backpack_equipment_button(diving_suit_button, "diving_suit", "diving_suit_equipped", "EQUIP DIVING SUIT", "REMOVE DIVING SUIT")
-		_refresh_backpack_inventory(inventory_grid)
+		_refresh_backpack_inventory(inventory_grid, "ALL", item_detail_title, item_detail_text)
 	)
 	_sync_backpack_equipment_button(diving_suit_button, "diving_suit", "diving_suit_equipped", "EQUIP DIVING SUIT", "REMOVE DIVING SUIT")
 	layout.add_child(equipment_row)
@@ -490,7 +499,7 @@ func _open_backpack_menu() -> void:
 	swim_fins_button.pressed.connect(func():
 		survival.call("toggle_swim_fins")
 		_sync_backpack_equipment_button(swim_fins_button, "swim_fins", "swim_fins_equipped", "EQUIP SWIM FINS", "REMOVE SWIM FINS")
-		_refresh_backpack_inventory(inventory_grid)
+		_refresh_backpack_inventory(inventory_grid, "ALL", item_detail_title, item_detail_text)
 	)
 	_sync_backpack_equipment_button(swim_fins_button, "swim_fins", "swim_fins_equipped", "EQUIP SWIM FINS", "REMOVE SWIM FINS")
 	layout.add_child(swim_fins_button)
@@ -501,7 +510,7 @@ func _open_backpack_menu() -> void:
 	rebreather_button.pressed.connect(func():
 		survival.call("toggle_abyssal_rebreather")
 		_sync_backpack_equipment_button(rebreather_button, "abyssal_rebreather", "abyssal_rebreather_equipped", "EQUIP REBREATHER", "REMOVE REBREATHER")
-		_refresh_backpack_inventory(inventory_grid)
+		_refresh_backpack_inventory(inventory_grid, "ALL", item_detail_title, item_detail_text)
 	)
 	_sync_backpack_equipment_button(rebreather_button, "abyssal_rebreather", "abyssal_rebreather_equipped", "EQUIP REBREATHER", "REMOVE REBREATHER")
 	layout.add_child(rebreather_button)
@@ -512,7 +521,7 @@ func _open_backpack_menu() -> void:
 	lantern_button.pressed.connect(func():
 		survival.call("toggle_abyssal_lantern")
 		_sync_backpack_equipment_button(lantern_button, "abyssal_lantern", "held_abyssal_lantern", "ABYSSAL LANTERN ON", "ABYSSAL LANTERN OFF")
-		_refresh_backpack_inventory(inventory_grid)
+		_refresh_backpack_inventory(inventory_grid, "ALL", item_detail_title, item_detail_text)
 	)
 	_sync_backpack_equipment_button(lantern_button, "abyssal_lantern", "held_abyssal_lantern", "ABYSSAL LANTERN ON", "ABYSSAL LANTERN OFF")
 	layout.add_child(lantern_button)
@@ -523,7 +532,7 @@ func _open_backpack_menu() -> void:
 	kelp_flare_button.pressed.connect(func():
 		survival.call("toggle_glow_kelp_flare")
 		_sync_backpack_equipment_button(kelp_flare_button, "glow_kelp_flare", "held_glow_kelp_flare", "GLOW KELP FLARE ON", "GLOW KELP FLARE OFF")
-		_refresh_backpack_inventory(inventory_grid)
+		_refresh_backpack_inventory(inventory_grid, "ALL", item_detail_title, item_detail_text)
 	)
 	_sync_backpack_equipment_button(kelp_flare_button, "glow_kelp_flare", "held_glow_kelp_flare", "GLOW KELP FLARE ON", "GLOW KELP FLARE OFF")
 	layout.add_child(kelp_flare_button)
@@ -576,7 +585,7 @@ func _open_backpack_menu() -> void:
 					status_label.text = "Not enough materials for %s." % String(recipe.get("name", recipe_id))
 				return
 			var crafted = survival.call("craft_item", String(recipe_id))
-			_refresh_backpack_inventory(inventory_grid)
+			_refresh_backpack_inventory(inventory_grid, "ALL", item_detail_title, item_detail_text)
 			_refresh_recipe_availability(recipe_buttons)
 			if is_instance_valid(status_label):
 				status_label.text = "%s crafted." % String(recipe.get("name", recipe_id)) if crafted != false else "Could not craft %s." % String(recipe.get("name", recipe_id))
@@ -593,7 +602,7 @@ func _open_backpack_menu() -> void:
 			var entry_category := String(entry.get_meta("terra_recipe_category", "OTHER"))
 			entry.visible = selected_category == "ALL" or entry_category == selected_category
 	)
-	_refresh_backpack_inventory(inventory_grid)
+	_refresh_backpack_inventory(inventory_grid, "ALL", item_detail_title, item_detail_text)
 	_refresh_recipe_availability(recipe_buttons)
 	var close_button := Button.new()
 	close_button.text = "CLOSE"
@@ -667,7 +676,31 @@ func _get_inventory_category(item_id: String) -> String:
 	return "MATERIALS"
 
 
-func _refresh_backpack_inventory(grid: GridContainer, category: String = "ALL") -> void:
+func _get_inventory_item_description(item_id: String) -> String:
+	match item_id:
+		"oxygen_capsule":
+			return "Emergency air supply. Use underwater to restore up to 20 seconds of oxygen; cannot be used when air is full."
+		"diving_suit":
+			return "Reinforced diving protection. Equip it to increase maximum underwater oxygen."
+		"swim_fins":
+			return "Reinforced fins. Equip them to swim faster horizontally underwater."
+		"abyssal_rebreather":
+			return "Abyssal breathing equipment. Equip it to increase maximum underwater oxygen."
+		"abyssal_lantern":
+			return "Abyssal light source. Toggle it to illuminate nearby underwater terrain."
+		"glow_kelp_flare":
+			return "Reusable bioluminescent flare. Toggle it to provide soft teal light."
+		"torch":
+			return "Portable light source that can be equipped or put away."
+		"flashlight":
+			return "Directional exploration light. Toggle it on or off."
+		"campfire_kit":
+			return "Placeable campfire kit for a warm, persistent light source."
+		_:
+			return "Collected world resource or crafting material. Keep it for recipes and future survival equipment."
+
+
+func _refresh_backpack_inventory(grid: GridContainer, category: String = "ALL", detail_title: Label = null, detail_text: Label = null) -> void:
 	for child in grid.get_children():
 		child.queue_free()
 	if not is_instance_valid(survival):
@@ -685,8 +718,14 @@ func _refresh_backpack_inventory(grid: GridContainer, category: String = "ALL") 
 		item_button.custom_minimum_size = Vector2(0, 42)
 		item_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		item_button.pressed.connect(func(selected_item: String = String(item), count: int = item_count):
+			var display_name := selected_item.replace("_", " ").capitalize()
 			if is_instance_valid(status_label):
-				status_label.text = "%s selected  •  Quantity: %d" % [selected_item.replace("_", " ").capitalize(), count]
+				status_label.text = "%s selected  •  Quantity: %d" % [display_name, count]
+			if is_instance_valid(detail_title):
+				detail_title.text = "%s  × %d" % [display_name, count]
+			if is_instance_valid(detail_text):
+				var action_hint := " Use the row's USE control while underwater." if selected_item == "oxygen_capsule" else ""
+				detail_text.text = "%s  •  %s.%s" % [_get_inventory_category(selected_item).capitalize(), _get_inventory_item_description(selected_item), action_hint]
 		)
 		grid.add_child(item_button)
 		if String(item) == "oxygen_capsule":
