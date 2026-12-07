@@ -18,9 +18,9 @@
 - [x] Short-range resource targeting and harvest interaction.
 - [x] Starter axe, shovel, and pickaxe selection; keyboard E and mobile tool control.
 - [x] Backpack counters and deterministic terrain resource deposits.
-- [x] Initial shovel terrain digging with smooth falloff and in-memory chunk edit retention.
+- [x] Initial shovel terrain digging with smooth falloff and chunk edit retention.
 - [x] Backpack inventory persists between sessions.
-- [ ] Persist harvested tree and resource-node depletion.
+- [x] Harvested trees and resource deposits retain depletion state per world.
 - [ ] Material feedback, sound, and digging impact effects.
 
 ## Milestone 4 — Creation engine
@@ -31,10 +31,11 @@
 
 ## Milestone 5 — Inventory and persistence
 - [ ] Organized expandable backpack and crafting.
-- [ ] Map, flashlight, world list, and delete-world flow.
-- [x] Versioned single-world save file with last-known-good backup.
-- [x] Manual save button and save on app pause/close.
-- [ ] Multiple named worlds and save-management UI.
+- [ ] Map, flashlight, and crafting interface.
+- [x] Versioned local world saves with last-known-good backups.
+- [x] Manual save and save on app pause/close.
+- [x] Multiple named worlds with create, open, rename, and delete controls.
+- [ ] Cloud backup / cross-device world sync (optional future work).
 
 ## Milestone 6 — Visual polish and optimization
 - [ ] Lifelike female character model, rig, animation, and customization.
@@ -43,4 +44,4 @@
 - [ ] Tune quality presets and safe mobile defaults.
 
 ## Performance rule
-Do not render microscopic detail across the entire world simultaneously. Keep high-frequency detail near the player, use chunked geometry and LOD at distance, and profile each quality tier on the target phone before increasing world complexity.
+Keep high-frequency detail near the player, use chunked geometry and LOD at distance, and profile each quality tier on the target phone before increasing world complexity.

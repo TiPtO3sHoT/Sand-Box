@@ -58,6 +58,8 @@ func interact() -> void:
 	if result.get("ok", false):
 		var resource_name: String = result.get("resource", "")
 		inventory[resource_name] = int(inventory.get(resource_name, 0)) + int(result.get("amount", 0))
+		if is_instance_valid(world) and target_node.has_meta("persistent_id"):
+			world.call("mark_object_depleted", String(target_node.get_meta("persistent_id")))
 	inventory_changed.emit(inventory, String(result.get("message", "Ready.")))
 
 func _unhandled_input(event: InputEvent) -> void:

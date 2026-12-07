@@ -11,13 +11,13 @@ var look_touch := -1
 var look_sensitivity := 0.004
 var inventory_label: Label
 var status_label: Label
+var title_label: Label
 
 func _ready() -> void:
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
-
 	var stick := Panel.new()
 	stick.custom_minimum_size = Vector2(150, 150)
 	stick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -30,31 +30,32 @@ func _ready() -> void:
 	style.corner_radius_bottom_right = 75
 	stick.add_theme_stylebox_override("panel", style)
 	root.add_child(stick)
-
-	var title := Label.new()
-	title.text = "TERRA  •  SURVIVAL TEST"
-	title.position = Vector2(18, 14)
-	root.add_child(title)
-
+	title_label = Label.new()
+	title_label.text = "TERRA  •  " + String(main_node.get("world_name")).to_upper()
+	title_label.position = Vector2(18, 14)
+	root.add_child(title_label)
 	inventory_label = Label.new()
 	inventory_label.position = Vector2(18, 42)
 	inventory_label.custom_minimum_size = Vector2(230, 108)
 	inventory_label.add_theme_color_override("font_color", Color(0.92, 0.94, 0.88))
 	root.add_child(inventory_label)
-
 	status_label = Label.new()
 	status_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	status_label.position = Vector2(28, -218)
 	status_label.custom_minimum_size = Vector2(300, 32)
 	root.add_child(status_label)
-
 	var save_button := Button.new()
 	save_button.text = "SAVE WORLD"
 	save_button.custom_minimum_size = Vector2(124, 42)
 	save_button.position = Vector2(18, 158)
 	save_button.pressed.connect(_save_world)
 	root.add_child(save_button)
-
+	var worlds_button := Button.new()
+	worlds_button.text = "WORLDS"
+	worlds_button.custom_minimum_size = Vector2(100, 42)
+	worlds_button.position = Vector2(150, 158)
+	worlds_button.pressed.connect(_open_world_menu)
+	root.add_child(worlds_button)
 	var pickaxe := Button.new()
 	pickaxe.text = "PICK"
 	pickaxe.custom_minimum_size = Vector2(76, 44)
@@ -62,7 +63,6 @@ func _ready() -> void:
 	pickaxe.position = Vector2(-258, 14)
 	pickaxe.pressed.connect(_select_tool.bind("pickaxe"))
 	root.add_child(pickaxe)
-
 	var axe := Button.new()
 	axe.text = "AXE"
 	axe.custom_minimum_size = Vector2(76, 44)
@@ -70,7 +70,6 @@ func _ready() -> void:
 	axe.position = Vector2(-174, 14)
 	axe.pressed.connect(_select_tool.bind("axe"))
 	root.add_child(axe)
-
 	var shovel := Button.new()
 	shovel.text = "SHOVEL"
 	shovel.custom_minimum_size = Vector2(86, 44)
@@ -78,7 +77,6 @@ func _ready() -> void:
 	shovel.position = Vector2(-88, 14)
 	shovel.pressed.connect(_select_tool.bind("shovel"))
 	root.add_child(shovel)
-
 	var action := Button.new()
 	action.text = "USE TOOL"
 	action.custom_minimum_size = Vector2(112, 58)
@@ -86,7 +84,6 @@ func _ready() -> void:
 	action.position = Vector2(-134, -250)
 	action.pressed.connect(_interact)
 	root.add_child(action)
-
 	var jump := Button.new()
 	jump.text = "JUMP"
 	jump.custom_minimum_size = Vector2(92, 58)
@@ -94,7 +91,6 @@ func _ready() -> void:
 	jump.position = Vector2(-126, -104)
 	jump.pressed.connect(_jump)
 	root.add_child(jump)
-
 	var cam := Button.new()
 	cam.text = "CAM"
 	cam.custom_minimum_size = Vector2(76, 48)
@@ -102,10 +98,13 @@ func _ready() -> void:
 	cam.position = Vector2(-116, -174)
 	cam.pressed.connect(_toggle_camera)
 	root.add_child(cam)
-
 	if survival != null:
 		survival.connect("inventory_changed", _on_inventory_changed)
-		_on_inventory_changed(survival.get("inventory"), "Ready. Equip a tool and explore.")
+		_on_inventory_changed(survival.get("inventory"), "Ready. Explore, gather, and shape your world.")
+
+func set_world_title(world_name: String) -> void:
+	if title_label:
+		title_label.text = "TERRA  •  " + world_name.to_upper()
 
 func _on_inventory_changed(items: Dictionary, status: String) -> void:
 	if inventory_label:
@@ -121,8 +120,106 @@ func _on_inventory_changed(items: Dictionary, status: String) -> void:
 
 func _save_world() -> void:
 	if is_instance_valid(main_node):
-		main_node.call("save_world")
-		_on_inventory_changed(survival.get("inventory"), "Save requested. Check game log if it fails.")
+		var saved := bool(main_node.call("save_world"))
+		_on_inventory_changed(survival.get("inventory"), "World saved." if saved else "Save failed. Check the game log.")
+
+func _open_world_menu() -> void:
+	var window := Window.new()
+	window.title = "Terra World Library"
+	window.size = Vector2i(520, 620)
+	window.transient = true
+	window.exclusive = true
+	window.unresizable = false
+	add_child(window)
+	var panel := PanelContainer.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	window.add_child(panel)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 10)
+	panel.add_child(layout)
+	var heading := Label.new()
+	heading.text = "YOUR WORLDS"
+	heading.add_theme_font_size_override("font_size", 22)
+	layout.add_child(heading)
+	var create_row := HBoxContainer.new()
+	var name_input := LineEdit.new()
+	name_input.placeholder_text = "New world name"
+	name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	create_row.add_child(name_input)
+	var create_button := Button.new()
+	create_button.text = "CREATE"
+	create_button.pressed.connect(func():
+		if bool(main_node.call("create_new_world", name_input.text)):
+			window.queue_free()
+		else:
+			_on_inventory_changed(survival.get("inventory"), "Could not create that world.")
+	)
+	create_row.add_child(create_button)
+	layout.add_child(create_row)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_child(scroll)
+	var worlds_list := VBoxContainer.new()
+	worlds_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(worlds_list)
+	var worlds: Array = main_node.call("get_world_library")
+	for world_info in worlds:
+		var world_id := String(world_info.get("id", ""))
+		var world_name := String(world_info.get("name", world_id))
+		var row := VBoxContainer.new()
+		var row_title := Label.new()
+		row_title.text = world_name + ("  •  CURRENT" if world_id == String(main_node.get("world_id")) else "")
+		row.add_child(row_title)
+		var actions := HBoxContainer.new()
+		var load_button := Button.new()
+		load_button.text = "OPEN"
+		load_button.pressed.connect(func():
+			if bool(main_node.call("switch_world", world_id)):
+				window.queue_free()
+		)
+		actions.add_child(load_button)
+		var rename_input := LineEdit.new()
+		rename_input.text = world_name
+		rename_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		actions.add_child(rename_input)
+		var rename_button := Button.new()
+		rename_button.text = "RENAME"
+		rename_button.pressed.connect(func():
+			if bool(main_node.call("rename_world", world_id, rename_input.text)):
+				row_title.text = rename_input.text
+				_on_inventory_changed(survival.get("inventory"), "World renamed.")
+			else:
+				_on_inventory_changed(survival.get("inventory"), "Enter a valid world name.")
+		)
+		actions.add_child(rename_button)
+		var delete_button := Button.new()
+		delete_button.text = "DELETE"
+		delete_button.disabled = worlds.size() <= 1
+		delete_button.pressed.connect(func():
+			var confirm := ConfirmationDialog.new()
+			confirm.dialog_text = "Permanently delete '%s'? This cannot be undone." % world_name
+			add_child(confirm)
+			confirm.confirmed.connect(func():
+				if bool(main_node.call("delete_world", world_id)):
+					window.queue_free()
+				else:
+					_on_inventory_changed(survival.get("inventory"), "Could not delete that world.")
+				confirm.queue_free()
+			)
+			confirm.canceled.connect(func(): confirm.queue_free())
+			confirm.popup_centered()
+		)
+		actions.add_child(delete_button)
+		row.add_child(actions)
+		worlds_list.add_child(row)
+		var separator := HSeparator.new()
+		worlds_list.add_child(separator)
+	var close_button := Button.new()
+	close_button.text = "CLOSE"
+	close_button.pressed.connect(window.queue_free)
+	layout.add_child(close_button)
+	window.close_requested.connect(window.queue_free)
+	window.popup_centered()
 
 func _select_tool(tool_name: String) -> void:
 	if survival:

@@ -1,12 +1,15 @@
 extends StaticBody3D
-## Harvestable tree with a simple collision target for the mobile raycast tool.
+## Harvestable tree with a stable procedural ID saved by its world.
 
 var scale_factor := 1.0
 var depleted := false
 var wood_amount := 4
+var persistent_id := ""
 
-func configure(tree_scale: float) -> void:
+func configure(tree_scale: float, object_id: String = "") -> void:
 	scale_factor = tree_scale
+	persistent_id = object_id
+	set_meta("persistent_id", persistent_id)
 	wood_amount = maxi(2, roundi(4.0 * scale_factor))
 	var trunk := MeshInstance3D.new()
 	var trunk_mesh := CylinderMesh.new()
@@ -22,7 +25,6 @@ func configure(tree_scale: float) -> void:
 	trunk.position.y = 1.9 * scale_factor
 	trunk.scale = Vector3.ONE * scale_factor
 	add_child(trunk)
-
 	var crown := MeshInstance3D.new()
 	var crown_mesh := SphereMesh.new()
 	crown_mesh.radius = 1.55
@@ -37,7 +39,6 @@ func configure(tree_scale: float) -> void:
 	crown.position.y = 4.0 * scale_factor
 	crown.scale = Vector3(1.0, 1.05, 1.0) * scale_factor
 	add_child(crown)
-
 	var collision := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
 	shape.radius = 1.05 * scale_factor

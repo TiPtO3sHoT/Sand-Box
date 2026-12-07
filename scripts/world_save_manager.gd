@@ -1,20 +1,30 @@
 extends Node
-## Versioned local save storage with a last-known-good backup.
+## Versioned local world library. Each world owns its seed, terrain, inventory,
+## harvested-object state, and a last-known-good backup.
 
 const SAVE_DIRECTORY := "user://terra_worlds"
-const SAVE_PATH := SAVE_DIRECTORY + "/default.json"
-const BACKUP_PATH := SAVE_DIRECTORY + "/default.json.bak"
-const TEMP_PATH := SAVE_DIRECTORY + "/default.json.tmp"
-const SCHEMA_VERSION := 1
+const ACTIVE_PATH := SAVE_DIRECTORY + "/active_world.txt"
+const SCHEMA_VERSION := 2
+const DEFAULT_WORLD_ID := "default"
 
-func load_world_data() -> Dictionary:
-	var data := _read_save(SAVE_PATH)
-	if not data.is_empty():
-		return data
-	data = _read_save(BACKUP_PATH)
-	if not data.is_empty():
-		push_warning("Terra loaded the backup world save.")
-	return data
+func _ready() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIRECTORY))
+
+func _world_path(world_id: String) -> String:
+	return SAVE_DIRECTORY + "/" + _safe_id(world_id) + ".json"
+
+func _backup_path(world_id: String) -> String:
+	return _world_path(world_id) + ".bak"
+
+func _temp_path(world_id: String) -> String:
+	return _world_path(world_id) + ".tmp"
+
+func _safe_id(value: String) -> String:
+	var cleaned := ""
+	for character in value.to_lower():
+		if character in "abcdefghijklmnopqrstuvwxyz0123456789_-":
+			cleaned += character
+	return cleaned if not cleaned.is_empty() else DEFAULT_WORLD_ID
 
 func _read_save(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
@@ -26,51 +36,180 @@ func _read_save(path: String) -> Dictionary:
 	file.close()
 	if not parsed is Dictionary:
 		return {}
-	if int(parsed.get("schema_version", 0)) != SCHEMA_VERSION:
+	var version := int(parsed.get("schema_version", 0))
+	if version < 1 or version > SCHEMA_VERSION:
 		push_warning("Terra save version is not supported: " + path)
 		return {}
 	return parsed
 
-func save_world_data(world_seed: int, player_position: Vector3, terrain_deltas: Array, inventory: Dictionary) -> bool:
-	var directory_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIRECTORY))
-	if directory_error != OK:
-		push_error("Could not create Terra save directory.")
+func get_active_world_id() -> String:
+	if FileAccess.file_exists(ACTIVE_PATH):
+		var file := FileAccess.open(ACTIVE_PATH, FileAccess.READ)
+		if file:
+			var stored := _safe_id(file.get_as_text().strip_edges())
+			file.close()
+			if FileAccess.file_exists(_world_path(stored)):
+				return stored
+	var legacy := _read_save(_world_path(DEFAULT_WORLD_ID))
+	if not legacy.is_empty():
+		set_active_world(DEFAULT_WORLD_ID)
+		return DEFAULT_WORLD_ID
+	var worlds := list_worlds()
+	if not worlds.is_empty():
+		var first_id := String(worlds[0].get("id", DEFAULT_WORLD_ID))
+		set_active_world(first_id)
+		return first_id
+	create_world("My First World", randi())
+	return get_active_world_id()
+
+func set_active_world(world_id: String) -> bool:
+	if not FileAccess.file_exists(_world_path(world_id)):
 		return false
+	var file := FileAccess.open(ACTIVE_PATH, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(_safe_id(world_id))
+	file.close()
+	return true
+
+func load_world_data(world_id: String = "") -> Dictionary:
+	var selected_id := _safe_id(world_id if not world_id.is_empty() else get_active_world_id())
+	var data := _read_save(_world_path(selected_id))
+	if not data.is_empty():
+		data["world_id"] = selected_id
+		return data
+	data = _read_save(_backup_path(selected_id))
+	if not data.is_empty():
+		push_warning("Terra loaded a backup save for world " + selected_id)
+		data["world_id"] = selected_id
+	return data
+
+func list_worlds() -> Array:
+	var result: Array = []
+	var absolute_directory := ProjectSettings.globalize_path(SAVE_DIRECTORY)
+	var directory := DirAccess.open(absolute_directory)
+	if directory == null:
+		return result
+	for filename in directory.get_files():
+		if not filename.ends_with(".json") or filename.ends_with(".json.bak") or filename.ends_with(".json.tmp"):
+			continue
+		var world_id := filename.trim_suffix(".json")
+		var data := _read_save(_world_path(world_id))
+		if data.is_empty():
+			data = _read_save(_backup_path(world_id))
+		if data.is_empty():
+			continue
+		result.append({
+			"id": world_id,
+			"name": String(data.get("world_name", world_id)),
+			"seed": int(data.get("world_seed", 0)),
+			"saved_at_unix": int(data.get("saved_at_unix", 0))
+		})
+	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a.get("saved_at_unix", 0)) > int(b.get("saved_at_unix", 0))
+	)
+	return result
+
+func create_world(world_name: String, seed_value: int = 0) -> String:
+	var clean_name := world_name.strip_edges()
+	if clean_name.is_empty():
+		clean_name = "Untitled World"
+	var id := "world_%d_%d" % [int(Time.get_unix_time_from_system()), randi_range(1000, 9999)]
+	while FileAccess.file_exists(_world_path(id)):
+		id = "world_%d_%d" % [int(Time.get_unix_time_from_system()), randi_range(1000, 9999)]
+	var seed_to_use := seed_value if seed_value != 0 else randi()
+	var initial := {
+		"schema_version": SCHEMA_VERSION,
+		"world_id": id,
+		"world_name": clean_name,
+		"world_seed": seed_to_use,
+		"player_position": [],
+		"terrain_deltas": [],
+		"inventory": {},
+		"harvested_objects": [],
+		"saved_at_unix": int(Time.get_unix_time_from_system())
+	}
+	if not _write_payload(id, initial):
+		return ""
+	set_active_world(id)
+	return id
+
+func rename_world(world_id: String, new_name: String) -> bool:
+	var clean_name := new_name.strip_edges()
+	if clean_name.is_empty():
+		return false
+	var data := load_world_data(world_id)
+	if data.is_empty():
+		return false
+	data["world_name"] = clean_name
+	data["saved_at_unix"] = int(Time.get_unix_time_from_system())
+	return _write_payload(world_id, data)
+
+func delete_world(world_id: String) -> bool:
+	var worlds := list_worlds()
+	if worlds.size() <= 1:
+		return false
+	var safe_id := _safe_id(world_id)
+	var primary := ProjectSettings.globalize_path(_world_path(safe_id))
+	var backup := ProjectSettings.globalize_path(_backup_path(safe_id))
+	if FileAccess.file_exists(_world_path(safe_id)):
+		var error := DirAccess.remove_absolute(primary)
+		if error != OK:
+			return false
+	if FileAccess.file_exists(_backup_path(safe_id)):
+		DirAccess.remove_absolute(backup)
+	if get_active_world_id() == safe_id:
+		var remaining := list_worlds()
+		if not remaining.is_empty():
+			set_active_world(String(remaining[0].get("id", DEFAULT_WORLD_ID)))
+	return true
+
+func save_world_data(world_id: String, world_name: String, world_seed: int, player_position: Vector3, terrain_deltas: Array, inventory: Dictionary, harvested_objects: Array) -> bool:
 	var payload := {
 		"schema_version": SCHEMA_VERSION,
+		"world_id": _safe_id(world_id),
+		"world_name": world_name,
 		"world_seed": world_seed,
 		"player_position": [player_position.x, player_position.y, player_position.z],
 		"terrain_deltas": terrain_deltas,
-		"inventory": inventory,
+		"inventory": inventory.duplicate(true),
+		"harvested_objects": harvested_objects.duplicate(),
 		"saved_at_unix": int(Time.get_unix_time_from_system())
 	}
-	var file := FileAccess.open(TEMP_PATH, FileAccess.WRITE)
+	return _write_payload(world_id, payload)
+
+func _write_payload(world_id: String, payload: Dictionary) -> bool:
+	var directory_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIRECTORY))
+	if directory_error != OK:
+		push_error("Could not create Terra world directory.")
+		return false
+	var temp_path := _temp_path(world_id)
+	var file := FileAccess.open(temp_path, FileAccess.WRITE)
 	if file == null:
-		push_error("Could not open temporary Terra save.")
+		push_error("Could not open temporary Terra world save.")
 		return false
 	file.store_string(JSON.stringify(payload))
 	file.flush()
 	var write_error := file.get_error()
 	file.close()
 	if write_error != OK:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_PATH))
-		push_error("Could not write Terra save.")
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
 		return false
-	var absolute_save := ProjectSettings.globalize_path(SAVE_PATH)
-	var absolute_backup := ProjectSettings.globalize_path(BACKUP_PATH)
-	var absolute_temp := ProjectSettings.globalize_path(TEMP_PATH)
-	if FileAccess.file_exists(BACKUP_PATH):
+	var absolute_save := ProjectSettings.globalize_path(_world_path(world_id))
+	var absolute_backup := ProjectSettings.globalize_path(_backup_path(world_id))
+	var absolute_temp := ProjectSettings.globalize_path(temp_path)
+	if FileAccess.file_exists(_backup_path(world_id)):
 		DirAccess.remove_absolute(absolute_backup)
-	if FileAccess.file_exists(SAVE_PATH):
+	if FileAccess.file_exists(_world_path(world_id)):
 		var backup_error := DirAccess.rename_absolute(absolute_save, absolute_backup)
 		if backup_error != OK:
 			DirAccess.remove_absolute(absolute_temp)
-			push_error("Could not rotate Terra backup save.")
+			push_error("Could not rotate Terra world backup.")
 			return false
 	var rename_error := DirAccess.rename_absolute(absolute_temp, absolute_save)
 	if rename_error != OK:
-		if FileAccess.file_exists(BACKUP_PATH):
+		if FileAccess.file_exists(_backup_path(world_id)):
 			DirAccess.rename_absolute(absolute_backup, absolute_save)
-		push_error("Could not finalize Terra save.")
+		push_error("Could not finalize Terra world save.")
 		return false
 	return true

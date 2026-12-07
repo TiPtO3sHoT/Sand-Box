@@ -1,5 +1,5 @@
 extends Node3D
-## Streams procedural terrain and retains sculpt edits across chunks and app sessions.
+## Streams seeded terrain and stores both sculpt edits and harvested object IDs.
 
 const CHUNK_SIZE := 64.0
 const GRID_STEPS := 32
@@ -17,11 +17,15 @@ var detail_noise := FastNoiseLite.new()
 var moisture_noise := FastNoiseLite.new()
 var loaded_chunks: Dictionary = {}
 var terrain_deltas: Dictionary = {}
+var depleted_objects: Dictionary = {}
 var last_center := Vector2i(999999, 999999)
 
-func configure(follow_target: Node3D, seed_value: int) -> void:
+func configure(follow_target: Node3D, seed_value: int, saved_harvested: Array = []) -> void:
 	target = follow_target
 	world_seed = seed_value
+	depleted_objects.clear()
+	for object_id in saved_harvested:
+		depleted_objects[String(object_id)] = true
 	height_noise.seed = world_seed
 	height_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
 	height_noise.frequency = 0.006
@@ -53,14 +57,24 @@ func restore_terrain_deltas(entries: Array) -> void:
 		if not is_zero_approx(delta):
 			terrain_deltas[Vector2i(grid_x, grid_z)] = clampf(delta, -MAX_DIG_DEPTH, MAX_DIG_DEPTH)
 	for key in loaded_chunks.keys():
-		var chunk: Node3D = loaded_chunks[key]
-		_rebuild_chunk_terrain(chunk, key.x, key.y)
+		_rebuild_chunk_terrain(loaded_chunks[key], key.x, key.y)
 
 func get_terrain_save_data() -> Array:
 	var entries: Array = []
 	for key in terrain_deltas.keys():
 		entries.append({"x": key.x, "z": key.y, "delta": float(terrain_deltas[key])})
 	return entries
+
+func mark_object_depleted(object_id: String) -> void:
+	if not object_id.is_empty():
+		depleted_objects[object_id] = true
+
+func get_harvested_save_data() -> Array:
+	var result: Array = []
+	for object_id in depleted_objects.keys():
+		result.append(String(object_id))
+	result.sort()
+	return result
 
 func dig_at(world_position: Vector3, radius: float = DIG_RADIUS, depth: float = DIG_DEPTH) -> Dictionary:
 	var grid_step := CHUNK_SIZE / float(GRID_STEPS)
@@ -125,8 +139,7 @@ func _refresh_chunks() -> void:
 	var old_keys: Array = loaded_chunks.keys()
 	for key in old_keys:
 		if not wanted.has(key):
-			var old_chunk: Node3D = loaded_chunks[key]
-			old_chunk.queue_free()
+			loaded_chunks[key].queue_free()
 			loaded_chunks.erase(key)
 
 func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
@@ -218,10 +231,14 @@ func _add_chunk_trees(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 		var moisture := moisture_noise.get_noise_2d(wx, wz)
 		if h < SEA_LEVEL + 1.5 or h > 8.5 or moisture < -0.12:
 			continue
+		var tree_scale := rng.randf_range(0.8, 1.25)
+		var object_id := "tree:%d:%d:%d" % [chunk_x, chunk_z, i]
+		if depleted_objects.has(object_id):
+			continue
 		var tree := StaticBody3D.new()
 		tree.name = "HarvestableTree"
 		tree.set_script(tree_script)
-		tree.call("configure", rng.randf_range(0.8, 1.25))
+		tree.call("configure", tree_scale, object_id)
 		tree.position = Vector3(lx, h, lz)
 		chunk.add_child(tree)
 
@@ -267,9 +284,12 @@ func _add_resource_deposits(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 			kind = "coal"
 			tool = "pickaxe"
 			tint = Color(0.16, 0.17, 0.18)
+		var object_id := "deposit:%d:%d:%d" % [chunk_x, chunk_z, i]
+		if depleted_objects.has(object_id):
+			continue
 		var deposit := StaticBody3D.new()
 		deposit.name = "Deposit_" + kind
 		deposit.set_script(resource_script)
-		deposit.call("configure", kind, quantity, tool, tint, radius)
+		deposit.call("configure", kind, quantity, tool, tint, radius, object_id)
 		deposit.position = Vector3(lx, h, lz)
 		chunk.add_child(deposit)

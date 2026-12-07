@@ -3,6 +3,8 @@ extends Node3D
 var player: CharacterBody3D
 var world: Node3D
 var world_seed: int
+var world_id := "default"
+var world_name := "My First World"
 var survival: Node
 var save_manager: Node
 var loaded_world_data: Dictionary = {}
@@ -12,7 +14,9 @@ func _ready() -> void:
 	save_manager.name = "WorldSaveManager"
 	save_manager.set_script(load("res://scripts/world_save_manager.gd"))
 	add_child(save_manager)
-	loaded_world_data = save_manager.call("load_world_data")
+	world_id = save_manager.call("get_active_world_id")
+	loaded_world_data = save_manager.call("load_world_data", world_id)
+	world_name = String(loaded_world_data.get("world_name", "My First World"))
 	world_seed = int(loaded_world_data.get("world_seed", randi()))
 	_setup_environment()
 	_setup_player()
@@ -20,7 +24,7 @@ func _ready() -> void:
 	_setup_lighting()
 	_setup_hud()
 	_restore_player_state()
-	print("Terra world seed: ", world_seed)
+	print("Terra world: ", world_name, " (", world_seed, ")")
 
 func _setup_environment() -> void:
 	var world_env := WorldEnvironment.new()
@@ -88,7 +92,7 @@ func _setup_world() -> void:
 	world.name = "WorldStreamer"
 	world.set_script(load("res://scripts/world_streamer.gd"))
 	add_child(world)
-	world.call("configure", player, world_seed)
+	world.call("configure", player, world_seed, loaded_world_data.get("harvested_objects", []))
 	survival.call("configure_world", world)
 	world.call("restore_terrain_deltas", loaded_world_data.get("terrain_deltas", []))
 	var saved_inventory: Variant = loaded_world_data.get("inventory", {})
@@ -103,26 +107,73 @@ func _restore_player_state() -> void:
 
 func _setup_hud() -> void:
 	var hud := CanvasLayer.new()
+	hud.name = "MobileHUD"
 	hud.set_script(load("res://scripts/mobile_hud.gd"))
 	hud.set("player", player)
 	hud.set("survival", survival)
 	hud.set("main_node", self)
 	add_child(hud)
 
-func save_world() -> void:
+func save_world() -> bool:
 	if not is_instance_valid(save_manager) or not is_instance_valid(player) or not is_instance_valid(world) or not is_instance_valid(survival):
-		return
+		return false
 	var saved := bool(save_manager.call(
 		"save_world_data",
+		world_id,
+		world_name,
 		world_seed,
 		player.global_position,
 		world.call("get_terrain_save_data"),
-		survival.get("inventory")
+		survival.get("inventory"),
+		world.call("get_harvested_save_data")
 	))
 	if saved:
-		print("Terra world saved.")
+		print("Terra world saved: ", world_name)
 	else:
 		push_warning("Terra world save failed.")
+	return saved
+
+func get_world_library() -> Array:
+	return save_manager.call("list_worlds")
+
+func create_new_world(new_name: String) -> bool:
+	save_world()
+	var new_id := String(save_manager.call("create_world", new_name))
+	if new_id.is_empty():
+		return false
+	return bool(save_manager.call("set_active_world", new_id)) and _reload_game()
+
+func switch_world(selected_id: String) -> bool:
+	if selected_id == world_id:
+		return true
+	save_world()
+	if not bool(save_manager.call("set_active_world", selected_id)):
+		return false
+	return _reload_game()
+
+func rename_world(selected_id: String, new_name: String) -> bool:
+	var renamed := bool(save_manager.call("rename_world", selected_id, new_name))
+	if renamed and selected_id == world_id:
+		world_name = new_name.strip_edges()
+		var hud := get_node_or_null("MobileHUD")
+		if hud and hud.has_method("set_world_title"):
+			hud.call("set_world_title", world_name)
+	return renamed
+
+func delete_world(selected_id: String) -> bool:
+	if get_world_library().size() <= 1:
+		return false
+	var deleting_active := selected_id == world_id
+	if deleting_active:
+		save_world()
+	var deleted := bool(save_manager.call("delete_world", selected_id))
+	if deleted and deleting_active:
+		return _reload_game()
+	return deleted
+
+func _reload_game() -> bool:
+	get_tree().reload_current_scene()
+	return true
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
