@@ -44,14 +44,22 @@ func _build_home_screen() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 
+	# CenterContainer sizes its child from the child's minimum size. A zero-width
+	# panel can therefore collapse to nothing on Android, leaving only the blue
+	# project clear-color visible. Give the menu a real viewport-aware footprint.
+	var viewport_size := get_viewport_rect().size
+	var panel_width := maxf(280.0, minf(viewport_size.x - 32.0, 680.0))
+	var panel_height := maxf(320.0, minf(viewport_size.y - 32.0, 680.0))
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(0, 320)
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.custom_minimum_size = Vector2(panel_width, panel_height)
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	center.add_child(panel)
 
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 520)
+	scroll.custom_minimum_size = Vector2(panel_width - 32.0, panel_height - 32.0)
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.add_child(scroll)
 
 	menu_column = VBoxContainer.new()
