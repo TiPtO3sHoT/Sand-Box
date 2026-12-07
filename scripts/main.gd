@@ -8,6 +8,10 @@ var world_name := "My First World"
 var survival: Node
 var save_manager: Node
 var loaded_world_data: Dictionary = {}
+var world_environment: WorldEnvironment
+var sun_light: DirectionalLight3D
+var day_clock := 0.25
+const DAY_LENGTH_SECONDS := 720.0
 
 func _ready() -> void:
 	save_manager = Node.new()
@@ -27,7 +31,7 @@ func _ready() -> void:
 	print("Terra world: ", world_name, " (", world_seed, ")")
 
 func _setup_environment() -> void:
-	var world_env := WorldEnvironment.new()
+	world_environment = WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
@@ -41,15 +45,15 @@ func _setup_environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.65
-	world_env.environment = env
-	add_child(world_env)
+	world_environment.environment = env
+	add_child(world_environment)
 
 func _setup_lighting() -> void:
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
-	sun.light_energy = 1.25
-	sun.shadow_enabled = true
-	add_child(sun)
+	sun_light = DirectionalLight3D.new()
+	sun_light.rotation_degrees = Vector3(0.0, -32.0, 0.0)
+	sun_light.light_energy = 1.25
+	sun_light.shadow_enabled = true
+	add_child(sun_light)
 
 func _setup_player() -> void:
 	player = CharacterBody3D.new()
@@ -230,3 +234,15 @@ func _toggle_camera() -> void:
 	else:
 		camera.position = Vector3(0, 0.15, 4.2)
 		camera.rotation_degrees.x = -8.0
+
+func _process(delta: float) -> void:
+	day_clock = fposmod(day_clock + delta / DAY_LENGTH_SECONDS, 1.0)
+	var daylight := maxf(sin(day_clock * TAU), 0.0)
+	var twilight := 1.0 - absf(daylight * 2.0 - 1.0)
+	if is_instance_valid(sun_light):
+		sun_light.rotation_degrees.x = day_clock * 360.0 - 90.0
+		sun_light.light_energy = 0.025 + daylight * 1.35
+		sun_light.light_color = Color(1.0, 0.72, 0.48).lerp(Color(1.0, 0.97, 0.88), daylight)
+	if is_instance_valid(world_environment) and world_environment.environment:
+		world_environment.environment.ambient_light_energy = 0.12 + daylight * 0.58
+		world_environment.environment.ambient_light_color = Color(0.30, 0.34, 0.48).lerp(Color(0.88, 0.91, 1.0), daylight)
