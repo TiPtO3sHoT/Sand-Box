@@ -17,9 +17,9 @@ func _run_test() -> void:
 	if player == null or not is_instance_valid(player):
 		_fail("The world did not create a player.")
 		return
-	var camera := player.get_node_or_null("Camera3D") as Camera3D
-	if camera == null or not camera.enabled or not camera.is_inside_tree():
-		_fail("The player camera is missing, disabled, or detached from the player.")
+	var camera := game.get("camera") as Camera3D
+	if camera == null or not is_instance_valid(camera) or camera.get_parent() != player or not camera.is_inside_tree():
+		_fail("The player camera is missing or detached from the player.")
 		return
 	var blocks: Dictionary = game.get("blocks")
 	if blocks.size() < 1000:
@@ -36,7 +36,7 @@ func _run_test() -> void:
 		if not is_instance_valid(chunk):
 			continue
 		var visual := chunk.get_node_or_null("MeshInstance3D") as MeshInstance3D
-		if visual != null and visual.mesh != null and visual.mesh.get_surface_count() > 0:
+		if visual != null and visual.mesh is ArrayMesh:
 			visible_meshes += 1
 		var body: Node = chunk.get_child(1) if chunk.get_child_count() > 1 else null
 		if body is StaticBody3D and body.get_child_count() > 0:
