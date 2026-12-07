@@ -14,9 +14,11 @@ var explored_cells: Array = []
 var discovered_resources: Array = []
 var discovered_landmarks: Array = []
 var resource_scan_elapsed := 0.0
+var landmark_scan_elapsed := 0.0
 const RESOURCE_DISCOVERY_RADIUS := 24.0
 const LANDMARK_DISCOVERY_RADIUS := 36.0
 const RESOURCE_SCAN_INTERVAL := 1.0
+const LANDMARK_SCAN_INTERVAL := 1.25
 const MAX_DISCOVERED_RESOURCES := 2000
 const MAX_DISCOVERED_LANDMARKS := 1000
 const EXPLORE_CELL_SIZE := 16.0
@@ -219,6 +221,10 @@ func get_discovered_landmarks() -> Array:
 func _update_landmark_discoveries() -> void:
 	if not is_instance_valid(player) or not is_instance_valid(world):
 		return
+	landmark_scan_elapsed += get_process_delta_time()
+	if landmark_scan_elapsed < LANDMARK_SCAN_INTERVAL:
+		return
+	landmark_scan_elapsed = 0.0
 	var known: Dictionary = {}
 	for entry in discovered_landmarks:
 		if entry is Dictionary:
