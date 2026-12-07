@@ -17,6 +17,7 @@ var detail_noise := FastNoiseLite.new()
 var moisture_noise := FastNoiseLite.new()
 var temperature_noise := FastNoiseLite.new()
 var erosion_noise := FastNoiseLite.new()
+var geology_noise := FastNoiseLite.new()
 var river_noise := FastNoiseLite.new()
 var pond_cache: Dictionary = {}
 var loaded_chunks: Dictionary = {}
@@ -67,6 +68,10 @@ func configure(follow_target: Node3D, seed_value: int, saved_harvested: Array = 
 	erosion_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
 	erosion_noise.frequency = 0.014
 	erosion_noise.fractal_octaves = 3
+	geology_noise.seed = world_seed + 606
+	geology_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	geology_noise.frequency = 0.045
+	geology_noise.fractal_octaves = 2
 	river_noise.seed = world_seed + 505
 	river_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
 	river_noise.frequency = 0.0014
@@ -507,6 +512,7 @@ func _rebuild_chunk_terrain(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var vertices := PackedVector3Array()
 	var indices := PackedInt32Array()
 	var colors := PackedColorArray()
+	var heights := PackedFloat32Array()
 	for z in range(GRID_STEPS + 1):
 		for x in range(GRID_STEPS + 1):
 			var lx := float(x) / GRID_STEPS * CHUNK_SIZE
@@ -516,8 +522,25 @@ func _rebuild_chunk_terrain(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 			var grid_x := chunk_x * GRID_STEPS + x
 			var grid_z := chunk_z * GRID_STEPS + z
 			var h := _height_with_edits(wx, wz, grid_x, grid_z)
+			heights.append(h)
 			vertices.append(Vector3(lx, h, lz))
-			colors.append(_terrain_color(h, wx, wz, grid_x, grid_z))
+	for z in range(GRID_STEPS + 1):
+		for x in range(GRID_STEPS + 1):
+			var index := z * (GRID_STEPS + 1) + x
+			var left_index := z * (GRID_STEPS + 1) + maxi(x - 1, 0)
+			var right_index := z * (GRID_STEPS + 1) + mini(x + 1, GRID_STEPS)
+			var up_index := maxi(z - 1, 0) * (GRID_STEPS + 1) + x
+			var down_index := mini(z + 1, GRID_STEPS) * (GRID_STEPS + 1) + x
+			var horizontal_span := float(mini(x + 1, GRID_STEPS) - maxi(x - 1, 0)) * (CHUNK_SIZE / float(GRID_STEPS))
+			var vertical_span := float(mini(z + 1, GRID_STEPS) - maxi(z - 1, 0)) * (CHUNK_SIZE / float(GRID_STEPS))
+			var slope_x := absf(heights[right_index] - heights[left_index]) / maxf(horizontal_span, 0.001)
+			var slope_z := absf(heights[down_index] - heights[up_index]) / maxf(vertical_span, 0.001)
+			var slope := Vector2(slope_x, slope_z).length()
+			var wx := chunk_x * CHUNK_SIZE + float(x) / GRID_STEPS * CHUNK_SIZE
+			var wz := chunk_z * CHUNK_SIZE + float(z) / GRID_STEPS * CHUNK_SIZE
+			var grid_x := chunk_x * GRID_STEPS + x
+			var grid_z := chunk_z * GRID_STEPS + z
+			colors.append(_terrain_color(heights[index], wx, wz, grid_x, grid_z, slope))
 	for z in range(GRID_STEPS):
 		for x in range(GRID_STEPS):
 			var a := z * (GRID_STEPS + 1) + x
@@ -550,7 +573,7 @@ func _rebuild_chunk_terrain(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	body.add_child(collision)
 	chunk.add_child(body)
 
-func _terrain_color(height: float, world_x: float, world_z: float, grid_x: int = 2147483647, grid_z: int = 2147483647) -> Color:
+func _terrain_color(height: float, world_x: float, world_z: float, grid_x: int = 2147483647, grid_z: int = 2147483647, slope: float = 0.0) -> Color:
 	if grid_x != 2147483647:
 		var painted := String(paint_deltas.get(Vector2i(grid_x, grid_z), ""))
 		if not painted.is_empty():
@@ -561,6 +584,22 @@ func _terrain_color(height: float, world_x: float, world_z: float, grid_x: int =
 		return Color(0.58, 0.52, 0.38)
 	if height > 12.5 and temperature < 0.05:
 		return Color(0.83, 0.86, 0.87)
+	if slope > 0.48:
+		var mineral_variation := geology_noise.get_noise_2d(world_x * 0.72, world_z * 0.72)
+		var strata_variation := geology_noise.get_noise_2d(world_x * 1.9 + 37.0, world_z * 1.9 - 19.0)
+		var layer_signal := sin((height + mineral_variation * 1.8 + strata_variation * 0.45) * 1.55)
+		var layer_strength := clampf((slope - 0.48) / 0.77, 0.0, 1.0)
+		layer_strength = layer_strength * layer_strength * (3.0 - 2.0 * layer_strength)
+		var band := absf(layer_signal) > 0.78
+		var rock_base := Color(0.39, 0.40, 0.39)
+		if mineral_variation < -0.28:
+			rock_base = Color(0.43, 0.34, 0.27)
+		elif mineral_variation > 0.32:
+			rock_base = Color(0.48, 0.45, 0.39)
+		elif moisture > 0.22:
+			rock_base = Color(0.31, 0.37, 0.35)
+		var exposed_layer := rock_base.lightened(0.16) if band else rock_base.darkened(0.13)
+		return rock_base.lerp(exposed_layer, layer_strength * 0.82)
 	if height > 8.5:
 		return Color(0.43, 0.44, 0.43)
 	if height < SEA_LEVEL + 1.6:
