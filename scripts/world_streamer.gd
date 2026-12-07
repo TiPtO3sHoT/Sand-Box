@@ -1697,18 +1697,18 @@ func _add_underwater_deposits(chunk: Node3D, chunk_x: int, chunk_z: int) -> void
 		var tint := Color(0.22, 0.78, 0.82)
 		var quantity := rng.randi_range(2, 4)
 		var radius := rng.randf_range(0.30, 0.44)
-		if roll > 0.78:
-			kind = "copper_ore"
-			tool = "pickaxe"
-			tint = Color(0.63, 0.34, 0.20)
-			quantity = rng.randi_range(2, 3)
-			radius = rng.randf_range(0.38, 0.52)
-		elif roll > 0.96:
+		if roll > 0.96:
 			kind = "pearl"
 			tool = "pickaxe"
 			tint = Color(0.92, 0.88, 0.78)
 			quantity = 1
 			radius = 0.28
+		elif roll > 0.78:
+			kind = "copper_ore"
+			tool = "pickaxe"
+			tint = Color(0.63, 0.34, 0.20)
+			quantity = rng.randi_range(2, 3)
+			radius = rng.randf_range(0.38, 0.52)
 		var object_id := "underwater:%d:%d:%d" % [chunk_x, chunk_z, i]
 		if depleted_objects.has(object_id):
 			continue
