@@ -54,6 +54,7 @@
 
 ## Milestone 6 — Visual polish and optimization
 - [ ] Lifelike female character model, rig, animation, and customization.
+- [x] Lightweight distant bird flocks that follow the player, animate in daylight, and scale with graphics quality.
 - [x] Initial foliage/rock scatter, water surface, and day/night lighting cycle.
 - [ ] Advanced PBR materials, animated water, and detailed vegetation assets.
 - [ ] Profile CPU, GPU, memory, thermals, and battery on Galaxy A15.

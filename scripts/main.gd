@@ -26,6 +26,7 @@ var last_explored_cell := Vector2i(2147483647, 2147483647)
 var world_environment: WorldEnvironment
 var sun_light: DirectionalLight3D
 var weather_controller: Node3D
+var ambient_wildlife: Node3D
 var saved_weather := "clear"
 var day_clock := 0.25
 const DAY_LENGTH_SECONDS := 720.0
@@ -55,6 +56,7 @@ func _ready() -> void:
 	_setup_world()
 	_setup_lighting()
 	_setup_weather()
+	_setup_ambient_wildlife()
 	_setup_hud()
 	_restore_player_state()
 	print("Terra world: ", world_name, " (", world_seed, ")")
@@ -97,6 +99,13 @@ func _setup_weather() -> void:
 	add_child(weather_controller)
 	weather_controller.call("configure", player, world_environment.environment, sun_light, quality_level)
 	weather_controller.call("set_weather", saved_weather)
+
+func _setup_ambient_wildlife() -> void:
+	ambient_wildlife = Node3D.new()
+	ambient_wildlife.name = "AmbientWildlife"
+	ambient_wildlife.set_script(load("res://scripts/ambient_wildlife.gd"))
+	add_child(ambient_wildlife)
+	ambient_wildlife.call("configure", player, quality_level)
 
 func _setup_player() -> void:
 	player = CharacterBody3D.new()
@@ -172,6 +181,8 @@ func set_graphics_quality(preset: String) -> bool:
 		push_warning("Terra graphics setting could not be saved.")
 	if is_instance_valid(world):
 		world.call("set_quality_preset", quality_level)
+	if is_instance_valid(ambient_wildlife):
+		ambient_wildlife.call("set_quality_preset", quality_level)
 	if is_instance_valid(sun_light):
 		sun_light.shadow_enabled = quality_level != "low"
 	return true
@@ -468,3 +479,5 @@ func _process(delta: float) -> void:
 		world_environment.environment.ambient_light_color = Color(0.30, 0.34, 0.48).lerp(Color(0.88, 0.91, 1.0), daylight)
 	if is_instance_valid(weather_controller):
 		weather_controller.call("apply_weather_lighting", daylight)
+	if is_instance_valid(ambient_wildlife):
+		ambient_wildlife.call("set_conditions", daylight, saved_weather)
