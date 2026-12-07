@@ -31,6 +31,7 @@ var ambient_wildlife: Node3D
 var ambient_fireflies: Node3D
 var ambient_butterflies: Node3D
 var ambient_soundscape: Node
+var ambient_clouds: Node3D
 var saved_weather := "clear"
 var day_clock := 0.25
 const DAY_LENGTH_SECONDS := 720.0
@@ -64,6 +65,7 @@ func _ready() -> void:
 	_setup_ambient_fireflies()
 	_setup_ambient_butterflies()
 	_setup_ambient_soundscape()
+	_setup_ambient_clouds()
 	_setup_hud()
 	_restore_player_state()
 	print("Terra world: ", world_name, " (", world_seed, ")")
@@ -128,6 +130,14 @@ func _setup_ambient_butterflies() -> void:
 	ambient_butterflies.set_script(load("res://scripts/ambient_butterflies.gd"))
 	add_child(ambient_butterflies)
 	ambient_butterflies.call("configure", player, quality_level)
+
+func _setup_ambient_clouds() -> void:
+	ambient_clouds = Node3D.new()
+	ambient_clouds.name = "AmbientClouds"
+	ambient_clouds.set_script(load("res://scripts/ambient_clouds.gd"))
+	add_child(ambient_clouds)
+	ambient_clouds.call("configure", player, quality_level)
+	ambient_clouds.call("set_conditions", maxf(sin(day_clock * TAU), 0.0), saved_weather)
 
 func _setup_ambient_soundscape() -> void:
 	ambient_soundscape = Node.new()
@@ -220,6 +230,8 @@ func set_graphics_quality(preset: String) -> bool:
 		ambient_butterflies.call("set_quality_preset", quality_level)
 	if is_instance_valid(ambient_soundscape):
 		ambient_soundscape.call("set_quality_preset", quality_level)
+	if is_instance_valid(ambient_clouds):
+		ambient_clouds.call("set_quality_preset", quality_level)
 	if is_instance_valid(sun_light):
 		sun_light.shadow_enabled = quality_level != "low"
 	return true
@@ -524,3 +536,5 @@ func _process(delta: float) -> void:
 		ambient_butterflies.call("set_conditions", daylight, saved_weather)
 	if is_instance_valid(ambient_soundscape):
 		ambient_soundscape.call("set_conditions", daylight, saved_weather)
+	if is_instance_valid(ambient_clouds):
+		ambient_clouds.call("set_conditions", daylight, saved_weather)
