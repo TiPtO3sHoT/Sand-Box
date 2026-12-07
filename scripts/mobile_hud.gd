@@ -1340,7 +1340,7 @@ func _apply_controller_deadzone(value: Vector2) -> Vector2:
 	return value.normalized() * clampf(remapped_strength, 0.0, 1.0)
 
 
-func _update_controller_input() -> Vector2:
+func _update_controller_input(delta: float) -> Vector2:
 	var devices := Input.get_connected_joypads()
 	if devices.is_empty():
 		controller_id = -1
@@ -1370,7 +1370,7 @@ func _update_controller_input() -> Vector2:
 		Input.get_joy_axis(controller_id, JOY_AXIS_RIGHT_Y)
 	))
 	if not look.is_zero_approx():
-		look_delta += look * controller_look_sensitivity
+		look_delta += look * controller_look_sensitivity * delta * 60.0
 	var ascend_down := _controller_button_down("ascend")
 	var dive_down := _controller_button_down("dive")
 	dive_vertical_input = 1.0 if ascend_down and not dive_down else (-1.0 if dive_down and not ascend_down else 0.0)
@@ -1555,12 +1555,16 @@ func _process(delta: float) -> void:
 				oxygen_depleted_announced = true
 				if is_instance_valid(status_label):
 					status_label.text = "Oxygen depleted! Emergency ascent assist activated."
+	var menu_open := _close_topmost_menu(false)
 	var keys := Vector2(
 		float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
 		float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
 	)
-	var controller_movement := _update_controller_input()
-	var input_vector := controller_movement if controller_movement.length() > 0.1 else (keys if keys.length() > 0.1 else joystick_value)
+	var controller_movement := _update_controller_input(delta)
+	var input_vector := Vector2.ZERO if menu_open else (controller_movement if controller_movement.length() > 0.1 else (keys if keys.length() > 0.1 else joystick_value))
+	if menu_open:
+		dive_vertical_input = 0.0
+		look_delta = Vector2.ZERO
 	var direction := (player.global_transform.basis.x * input_vector.x + player.global_transform.basis.z * input_vector.y).normalized()
 	if is_underwater:
 		var swim_speed := 4.2 if _get_relic_count("swim_fins_equipped") > 0 else 2.8
