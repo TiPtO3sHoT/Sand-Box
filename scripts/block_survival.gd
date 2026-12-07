@@ -21,9 +21,10 @@ const BLOCK_COLORS := {
 	3: Color(0.43,0.45,0.47), 4: Color(0.72,0.62,0.39),
 	5: Color(0.17,0.48,0.18), 6: Color(0.48,0.31,0.18),
 	7: Color(0.12,0.12,0.13), 8: Color(0.72,0.43,0.25),
-	9: Color(0.83,0.69,0.28), 10: Color(0.25,0.85,0.95)
+	9: Color(0.83,0.69,0.28), 10: Color(0.25,0.85,0.95),
+	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25)
 }
-const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore"}
+const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch"}
 const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit"}
 
 var world_seed := 0
@@ -462,6 +463,9 @@ func _mine_block() -> void:
 	var p: Vector3i = hit.position
 	var id := int(blocks.get(p,0))
 	if id <= 0: return
+	if id >= 7 and id <= 10 and int(inventory.get(13,0)) <= 0:
+		info_label.text = "Craft a stone pickaxe before mining ore."
+		return
 	blocks.erase(p)
 	var drop_id := id
 	if id == 5 and randf() < 0.12: drop_id = 15
@@ -520,7 +524,7 @@ func _select_block(id: int) -> void:
 	_update_hud()
 
 func _cycle_block() -> void:
-	var ids := [1,2,3,4,5,6]
+	var ids := [1,2,3,4,5,6,7,8,9,10,11,14]
 	var start := ids.find(selected_block)
 	selected_block = ids[(start+1)%ids.size()]
 	_update_hud()
