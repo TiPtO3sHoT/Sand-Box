@@ -59,6 +59,7 @@
 - [x] Seeded low-cost wildflower ground cover appears in suitable gentle, moist terrain and scales with graphics quality.
 - [x] Daytime butterflies flutter around the player, with simple wing animation and mobile-scaled counts.
 - [x] Seeded fern-like understory plants add layered greenery in moist, gentle terrain with quality-scaled MultiMesh batches.
+- [x] Seeded woodland shrubs add compact leafy clumps and subtle berry accents, scaled for mobile quality tiers.
 - [x] Initial foliage/rock scatter, water surface, and day/night lighting cycle.
 - [ ] Advanced PBR materials, animated water, and detailed vegetation assets.
 - [ ] Profile CPU, GPU, memory, thermals, and battery on Galaxy A15.

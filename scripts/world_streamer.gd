@@ -33,6 +33,7 @@ var rock_instance_budget := 12
 var tree_instance_budget := 11
 var flower_instance_budget := 24
 var fern_instance_budget := 14
+var shrub_instance_budget := 7
 var last_center := Vector2i(999999, 999999)
 var lod_update_timer := 0.0
 const VEGETATION_LOD_INTERVAL := 0.25
@@ -145,6 +146,7 @@ func set_quality_preset(preset: String) -> void:
 			tree_instance_budget = 7
 			flower_instance_budget = 10
 			fern_instance_budget = 6
+			shrub_instance_budget = 4
 			VIEW_RADIUS = 1
 		"high":
 			grass_instance_budget = 86
@@ -152,6 +154,7 @@ func set_quality_preset(preset: String) -> void:
 			tree_instance_budget = 11
 			flower_instance_budget = 34
 			fern_instance_budget = 22
+			shrub_instance_budget = 10
 			VIEW_RADIUS = 1
 		_:
 			grass_instance_budget = 54
@@ -159,6 +162,7 @@ func set_quality_preset(preset: String) -> void:
 			tree_instance_budget = 9
 			flower_instance_budget = 22
 			fern_instance_budget = 14
+			shrub_instance_budget = 7
 			VIEW_RADIUS = 1
 	var old_keys: Array = loaded_chunks.keys()
 	for key in old_keys:
@@ -595,6 +599,7 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	_add_chunk_ground_cover(chunk, chunk_x, chunk_z)
 	_add_chunk_wildflowers(chunk, chunk_x, chunk_z)
 	_add_chunk_ferns(chunk, chunk_x, chunk_z)
+	_add_chunk_shrubs(chunk, chunk_x, chunk_z)
 	_add_chunk_rocks(chunk, chunk_x, chunk_z)
 	_add_chunk_water(chunk)
 	_add_chunk_river(chunk, chunk_x, chunk_z)
@@ -865,6 +870,83 @@ func _add_chunk_ferns(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	ferns.material_override = leaf_material
 	ferns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chunk.add_child(ferns)
+
+func _add_chunk_shrubs(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
+	## Compact woodland shrubs are batched as three low-poly crowns per clump.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = abs((world_seed + 78233) ^ (chunk_x * 83492791) ^ (chunk_z * 297121507))
+	var crown_mesh := SphereMesh.new()
+	crown_mesh.radius = 0.48
+	crown_mesh.height = 0.72
+	crown_mesh.radial_segments = 7
+	crown_mesh.rings = 4
+	var leaf_material := StandardMaterial3D.new()
+	leaf_material.albedo_color = Color(0.12, 0.27, 0.12)
+	leaf_material.roughness = 1.0
+	var berry_material := StandardMaterial3D.new()
+	berry_material.albedo_color = Color(0.34, 0.16, 0.23)
+	berry_material.roughness = 0.9
+	var crown_transforms: Array[Transform3D] = []
+	var berry_transforms: Array[Transform3D] = []
+	for shrub_index in range(shrub_instance_budget):
+		var lx := rng.randf_range(3.0, CHUNK_SIZE - 3.0)
+		var lz := rng.randf_range(3.0, CHUNK_SIZE - 3.0)
+		var wx := chunk_x * CHUNK_SIZE + lx
+		var wz := chunk_z * CHUNK_SIZE + lz
+		var height := get_height_at(wx, wz)
+		var moisture := moisture_noise.get_noise_2d(wx, wz)
+		var temperature := temperature_noise.get_noise_2d(wx, wz)
+		var river_distance := absf(wx - get_river_center_x(wz))
+		if height < SEA_LEVEL + 2.0 or height > 8.0 or moisture < -0.04 or temperature < -0.48 or river_distance < 8.0:
+			continue
+		var slope := absf(get_height_at(wx + 1.0, wz) - get_height_at(wx - 1.0, wz)) + absf(get_height_at(wx, wz + 1.0) - get_height_at(wx, wz - 1.0))
+		if slope > 2.0:
+			continue
+		var shrub_scale := rng.randf_range(0.75, 1.25)
+		for lobe in range(3):
+			var angle := TAU * float(lobe) / 3.0 + rng.randf_range(-0.22, 0.22)
+			var radius := rng.randf_range(0.16, 0.27) * shrub_scale
+			var lobe_scale := rng.randf_range(0.72, 1.0) * shrub_scale
+			var basis := Basis(Vector3.UP, angle).scaled(Vector3(lobe_scale, lobe_scale * rng.randf_range(0.68, 0.9), lobe_scale))
+			var offset := Vector3(cos(angle) * radius, 0.30 * shrub_scale, sin(angle) * radius)
+			crown_transforms.append(Transform3D(basis, Vector3(lx, height, lz) + offset))
+			if rng.randf() < 0.28:
+				var berry_angle := rng.randf_range(0.0, TAU)
+				var berry_offset := Vector3(cos(berry_angle) * 0.30, 0.25, sin(berry_angle) * 0.30)
+				var berry_basis := Basis().scaled(Vector3.ONE * 0.10 * shrub_scale)
+				berry_transforms.append(Transform3D(berry_basis, Vector3(lx, height, lz) + berry_offset))
+	if crown_transforms.is_empty():
+		return
+	var crowns_mm := MultiMesh.new()
+	crowns_mm.transform_format = MultiMesh.TRANSFORM_3D
+	crowns_mm.mesh = crown_mesh
+	crowns_mm.instance_count = crown_transforms.size()
+	for i in range(crown_transforms.size()):
+		crowns_mm.set_instance_transform(i, crown_transforms[i])
+	var crowns := MultiMeshInstance3D.new()
+	crowns.name = "WoodlandShrubs"
+	crowns.multimesh = crowns_mm
+	crowns.material_override = leaf_material
+	crowns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chunk.add_child(crowns)
+	if not berry_transforms.is_empty():
+		var berry_mesh := SphereMesh.new()
+		berry_mesh.radius = 0.5
+		berry_mesh.height = 1.0
+		berry_mesh.radial_segments = 5
+		berry_mesh.rings = 3
+		var berries_mm := MultiMesh.new()
+		berries_mm.transform_format = MultiMesh.TRANSFORM_3D
+		berries_mm.mesh = berry_mesh
+		berries_mm.instance_count = berry_transforms.size()
+		for i in range(berry_transforms.size()):
+			berries_mm.set_instance_transform(i, berry_transforms[i])
+		var berries := MultiMeshInstance3D.new()
+		berries.name = "ShrubBerries"
+		berries.multimesh = berries_mm
+		berries.material_override = berry_material
+		berries.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		chunk.add_child(berries)
 
 func _add_chunk_rocks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var rng := RandomNumberGenerator.new()

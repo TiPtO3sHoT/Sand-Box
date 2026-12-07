@@ -55,3 +55,7 @@ Small stylized butterflies flutter around the player during clear or overcast da
 
 ## Fern understory
 Seeded fern-like plants add layered low-poly greenery to moist, gentle terrain. Each plant uses five simple fronds in a chunk-level MultiMesh batch, with placement attempts scaled by graphics quality (Low 6, Medium 14, High 22 per chunk). They avoid steep slopes, shorelines, and colder/high ground, and have no collision or save data.
+
+
+## Woodland shrub layer
+Chunk-seeded low-poly shrubs add darker leafy clumps and occasional muted berry accents in suitable gentle, moist terrain. Each shrub uses three overlapping crown lobes, batched per chunk; placement attempts scale with graphics quality (Low 4, Medium 7, High 10 per chunk). Shrubs have no collision, harvesting, or save data.
