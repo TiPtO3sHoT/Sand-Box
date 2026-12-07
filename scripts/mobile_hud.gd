@@ -196,7 +196,8 @@ func _get_max_oxygen_seconds() -> float:
 	var bonus := 5.0 if _get_relic_count("relic_compass") > 0 else 0.0
 	var full_set := _get_relic_count("relic_compass") > 0 and _get_relic_count("relic_urn") > 0 and _get_relic_count("relic_tablet") > 0
 	var suit_bonus := 10.0 if _get_relic_count("diving_suit_equipped") > 0 else 0.0
-	return BASE_MAX_OXYGEN_SECONDS + bonus + (10.0 if full_set else 0.0) + suit_bonus
+	var rebreather_bonus := 15.0 if _get_relic_count("abyssal_rebreather_equipped") > 0 else 0.0
+	return BASE_MAX_OXYGEN_SECONDS + bonus + (10.0 if full_set else 0.0) + suit_bonus + rebreather_bonus
 
 func _get_oxygen_recovery_rate() -> float:
 	return BASE_OXYGEN_RECOVERY_PER_SECOND + (2.0 if _get_relic_count("relic_urn") > 0 else 0.0)
@@ -316,6 +317,15 @@ func _open_backpack_menu() -> void:
 		_refresh_backpack_inventory(inventory_grid)
 	)
 	layout.add_child(swim_fins_button)
+	var rebreather_button := Button.new()
+	rebreather_button.text = "EQUIP / REMOVE ABYSSAL REBREATHER"
+	rebreather_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rebreather_button.custom_minimum_size = Vector2(0, 48)
+	rebreather_button.pressed.connect(func():
+		survival.call("toggle_abyssal_rebreather")
+		_refresh_backpack_inventory(inventory_grid)
+	)
+	layout.add_child(rebreather_button)
 	var recipe_heading := Label.new()
 	recipe_heading.text = "CRAFTING RECIPES"
 	recipe_heading.add_theme_font_size_override("font_size", 18)
