@@ -78,6 +78,25 @@ func get_river_center_x(world_z: float) -> float:
 	var meander := (river_noise.get_noise_2d(0.0, world_z) - river_noise.get_noise_2d(0.0, 0.0)) * 34.0
 	return broad_curve + meander
 
+func _get_pond_data(cell_x: int, cell_z: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = abs((world_seed + 9173) ^ (cell_x * 73856093) ^ (cell_z * 19349663))
+	var center_x := float(cell_x) * 192.0 + rng.randf_range(32.0, 160.0)
+	var center_z := float(cell_z) * 192.0 + rng.randf_range(32.0, 160.0)
+	var radius := rng.randf_range(11.0, 18.0)
+	var ridge := 1.0 - absf(erosion_noise.get_noise_2d(center_x, center_z))
+	var center_height := height_noise.get_noise_2d(center_x, center_z) * HEIGHT_SCALE + detail_noise.get_noise_2d(center_x, center_z) * 2.0 + (ridge - 0.5) * 2.2
+	if center_height < SEA_LEVEL + 3.0 or center_height > 9.5:
+		return {}
+	if absf(center_x - get_river_center_x(center_z)) < 24.0:
+		return {}
+	return {
+		"center_x": center_x,
+		"center_z": center_z,
+		"radius": radius,
+		"water_level": center_height - 1.1
+	}
+
 func get_height_at(world_x: float, world_z: float) -> float:
 	var base_height := height_noise.get_noise_2d(world_x, world_z) * HEIGHT_SCALE + detail_noise.get_noise_2d(world_x, world_z) * 2.0
 	var ridge := 1.0 - absf(erosion_noise.get_noise_2d(world_x, world_z))
@@ -85,7 +104,20 @@ func get_height_at(world_x: float, world_z: float) -> float:
 	var river_distance := absf(world_x - get_river_center_x(world_z))
 	var river_influence := 1.0 - clampf(river_distance / 9.0, 0.0, 1.0)
 	river_influence = river_influence * river_influence * (3.0 - 2.0 * river_influence)
-	return lerpf(base_height, SEA_LEVEL + 0.08, river_influence)
+	var final_height := lerpf(base_height, SEA_LEVEL + 0.08, river_influence)
+	var cell_x := floori(world_x / 192.0)
+	var cell_z := floori(world_z / 192.0)
+	for pond_z in range(cell_z - 1, cell_z + 2):
+		for pond_x in range(cell_x - 1, cell_x + 2):
+			var pond := _get_pond_data(pond_x, pond_z)
+			if pond.is_empty():
+				continue
+			var distance := Vector2(world_x - float(pond.center_x), world_z - float(pond.center_z)).length()
+			var edge := 1.0 - clampf(distance / float(pond.radius), 0.0, 1.0)
+			var influence := edge * edge * (3.0 - 2.0 * edge)
+			if influence > 0.0:
+				final_height = lerpf(final_height, float(pond.water_level) - 0.65, influence)
+	return final_height
 
 func set_quality_preset(preset: String) -> void:
 	match preset.to_lower():
@@ -434,6 +466,7 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	_add_chunk_rocks(chunk, chunk_x, chunk_z)
 	_add_chunk_water(chunk)
 	_add_chunk_river(chunk, chunk_x, chunk_z)
+	_add_chunk_lakes(chunk, chunk_x, chunk_z)
 	_add_resource_deposits(chunk, chunk_x, chunk_z)
 	return chunk
 
@@ -636,6 +669,67 @@ func _add_chunk_river(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	river.material_override = material
 	chunk.add_child(river)
+
+func _add_chunk_lakes(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
+	var chunk_min_x := float(chunk_x) * CHUNK_SIZE
+	var chunk_min_z := float(chunk_z) * CHUNK_SIZE
+	var chunk_max_x := chunk_min_x + CHUNK_SIZE
+	var chunk_max_z := chunk_min_z + CHUNK_SIZE
+	var first_cell_x := floori((chunk_min_x - 18.0) / 192.0)
+	var last_cell_x := floori((chunk_max_x + 18.0) / 192.0)
+	var first_cell_z := floori((chunk_min_z - 18.0) / 192.0)
+	var last_cell_z := floori((chunk_max_z + 18.0) / 192.0)
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for pond_z in range(first_cell_z, last_cell_z + 1):
+		for pond_x in range(first_cell_x, last_cell_x + 1):
+			var pond := _get_pond_data(pond_x, pond_z)
+			if pond.is_empty():
+				continue
+			var center_x := float(pond.center_x)
+			var center_z := float(pond.center_z)
+			var radius := float(pond.radius) - 1.0
+			var water_level := float(pond.water_level)
+			for grid_z in range(GRID_STEPS):
+				for grid_x in range(GRID_STEPS):
+					var local_x := float(grid_x) * 2.0
+					var local_z := float(grid_z) * 2.0
+					var world_x := chunk_min_x + local_x + 1.0
+					var world_z := chunk_min_z + local_z + 1.0
+					if Vector2(world_x - center_x, world_z - center_z).length() > radius:
+						continue
+					var first := vertices.size()
+					vertices.append(Vector3(local_x, water_level, local_z))
+					vertices.append(Vector3(local_x + 2.0, water_level, local_z))
+					vertices.append(Vector3(local_x, water_level, local_z + 2.0))
+					vertices.append(Vector3(local_x + 2.0, water_level, local_z + 2.0))
+					normals.append(Vector3.UP)
+					normals.append(Vector3.UP)
+					normals.append(Vector3.UP)
+					normals.append(Vector3.UP)
+					indices.append_array(PackedInt32Array([first, first + 2, first + 1, first + 1, first + 2, first + 3]))
+	if vertices.is_empty():
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var lake_mesh := ArrayMesh.new()
+	lake_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var lake := MeshInstance3D.new()
+	lake.name = "LakeSurfaces"
+	lake.mesh = lake_mesh
+	lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.08, 0.30, 0.43, 0.86)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.roughness = 0.18
+	material.metallic = 0.05
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	lake.material_override = material
+	chunk.add_child(lake)
 
 func _add_chunk_water(chunk: Node3D) -> void:
 	var water_mesh := PlaneMesh.new()
