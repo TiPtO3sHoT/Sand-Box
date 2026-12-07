@@ -167,6 +167,30 @@ func _open_backpack_menu() -> void:
 	inventory_grid.columns = 2
 	inventory_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	inventory_scroll.add_child(inventory_grid)
+	var equipment_heading := Label.new()
+	equipment_heading.text = "EQUIPMENT"
+	equipment_heading.add_theme_font_size_override("font_size", 18)
+	layout.add_child(equipment_heading)
+	var equipment_row := HBoxContainer.new()
+	var torch_button := Button.new()
+	torch_button.text = "EQUIP / PUT AWAY TORCH"
+	torch_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	torch_button.custom_minimum_size = Vector2(0, 48)
+	torch_button.pressed.connect(func():
+		survival.call("toggle_torch")
+		_refresh_backpack_inventory(inventory_grid)
+	)
+	equipment_row.add_child(torch_button)
+	var campfire_button := Button.new()
+	campfire_button.text = "PLACE CAMPFIRE"
+	campfire_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	campfire_button.custom_minimum_size = Vector2(0, 48)
+	campfire_button.pressed.connect(func():
+		survival.call("place_campfire")
+		_refresh_backpack_inventory(inventory_grid)
+	)
+	equipment_row.add_child(campfire_button)
+	layout.add_child(equipment_row)
 	var recipe_heading := Label.new()
 	recipe_heading.text = "CRAFTING RECIPES"
 	recipe_heading.add_theme_font_size_override("font_size", 18)
