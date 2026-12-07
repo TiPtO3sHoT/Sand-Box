@@ -36,7 +36,9 @@
 - [x] Organized expandable backpack with live material counts and starter crafting recipes.
 - [x] Live local exploration map with terrain, river, water, elevation tint, north-up orientation, and player coordinates.
 - [x] Named map waypoints with map markers and per-world persistence.
-- [ ] Flashlight interface, explored-area memory, and waypoint navigation guidance.
+- [x] Craftable focused flashlight with mobile backpack on/off control.
+- [x] Per-world explored-area memory with fog-of-discovery on the local map.
+- [ ] Waypoint navigation guidance and compass distance.
 - [x] Equip crafted torches with a view-following light.
 - [x] Place persistent campfires from crafted kits; placement participates in world save and undo/redo.
 - [x] Versioned local world saves with last-known-good backups.
