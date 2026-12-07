@@ -278,6 +278,7 @@ func _build_chunk(coord: Vector2i) -> void:
 					generated_face_count += 1
 					indices_by_id[block_id] = inds
 	var mesh := ArrayMesh.new()
+	var rendering_available := DisplayServer.get_name() != "headless" and DisplayServer.get_name() != "dummy"
 	for id in vertices_by_id.keys():
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
@@ -285,13 +286,16 @@ func _build_chunk(coord: Vector2i) -> void:
 		arrays[Mesh.ARRAY_NORMAL] = normals_by_id[id]
 		arrays[Mesh.ARRAY_COLOR] = colors_by_id[id]
 		arrays[Mesh.ARRAY_INDEX] = indices_by_id[id]
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		if rendering_available:
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.roughness = 1.0
 	var visual := MeshInstance3D.new()
-	visual.mesh = mesh
+	if rendering_available:
+		visual.mesh = mesh
 	visual.set_meta("generated_face_count",generated_face_count)
+	root.set_meta("generated_face_count",generated_face_count)
 	visual.material_override = material
 	root.add_child(visual)
 	if not vertices_by_id.is_empty():
