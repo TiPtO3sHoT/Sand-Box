@@ -1220,17 +1220,29 @@ func _toggle_camera() -> void:
 
 func _load_controller_config() -> void:
 	var config := ConfigFile.new()
-	if config.load(controller_config_path) == OK:
-		for action in controller_button_map.keys():
-			controller_button_map[action] = clampi(int(config.get_value("buttons", action, controller_button_map[action])), 0, controller_button_names.size() - 1)
-		controller_deadzone = clampf(float(config.get_value("settings", "deadzone", controller_deadzone)), 0.05, 0.40)
-		controller_look_sensitivity = clampf(float(config.get_value("settings", "look_sensitivity", controller_look_sensitivity)), 2.0, 14.0)
-		controller_vibration_enabled = bool(config.get_value("settings", "vibration", controller_vibration_enabled))
+	if config.load(controller_config_path) != OK:
+		return
+	var saved_buttons: Dictionary = config.get_value("buttons", {})
+	var mapping_version := int(config.get_value("settings", "mapping_version", 1))
+	var legacy_defaults := {"jump": 0, "interact": 1, "camera": 3, "ascend": 4, "dive": 5, "inventory": 8, "map": 2, "journal": 3, "worlds": 9, "cancel": 1}
+	for action in controller_button_map.keys():
+		var fallback_button := int(controller_button_map[action])
+		var saved_button := int(saved_buttons.get(action, fallback_button))
+		if mapping_version < 2 and saved_button == int(legacy_defaults.get(action, fallback_button)):
+			continue
+		controller_button_map[action] = clampi(saved_button, 0, controller_button_names.size() - 1)
+	controller_deadzone = clampf(float(config.get_value("settings", "deadzone", controller_deadzone)), 0.05, 0.40)
+	controller_look_sensitivity = clampf(float(config.get_value("settings", "look_sensitivity", controller_look_sensitivity)), 2.0, 14.0)
+	controller_vibration_enabled = bool(config.get_value("settings", "vibration", controller_vibration_enabled))
+	if mapping_version < 2:
+		_save_controller_config()
+
 
 func _save_controller_config() -> void:
 	var config := ConfigFile.new()
 	for action in controller_button_map.keys():
 		config.set_value("buttons", action, int(controller_button_map[action]))
+	config.set_value("settings", "mapping_version", 2)
 	config.set_value("settings", "deadzone", controller_deadzone)
 	config.set_value("settings", "look_sensitivity", controller_look_sensitivity)
 	config.set_value("settings", "vibration", controller_vibration_enabled)
