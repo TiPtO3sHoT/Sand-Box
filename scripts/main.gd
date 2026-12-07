@@ -70,23 +70,50 @@ func _create_startup_diagnostic_overlay(previous_stage: String) -> void:
 	layer.add_child(startup_status_label)
 	add_child(layer)
 
+
+func _safe_saved_array(key: String, deep_copy: bool) -> Array:
+	var value: Variant = loaded_world_data.get(key, [])
+	if not value is Array:
+		push_warning("Terra ignored invalid saved array: " + key)
+		return []
+	return value.duplicate(deep_copy)
+
 func _ready() -> void:
 	startup_diagnostics.load("user://terra_startup_diagnostics.cfg")
 	var previous_stage := String(startup_diagnostics.get_value("startup", "last_stage", "No previous diagnostic"))
 	_create_startup_diagnostic_overlay(previous_stage)
-	_record_startup_stage("loading saved world")
+	_record_startup_stage("starting save manager")
 	await get_tree().process_frame
 	save_manager = Node.new()
 	save_manager.name = "WorldSaveManager"
-	save_manager.set_script(load("res://scripts/world_save_manager.gd"))
+	var save_script := load("res://scripts/world_save_manager.gd")
+	if save_script == null:
+		_record_startup_stage("ERROR: save manager script missing")
+		push_error("Terra could not load world_save_manager.gd")
+		return
+	save_manager.set_script(save_script)
 	add_child(save_manager)
-	world_id = save_manager.call("get_active_world_id")
+	_record_startup_stage("finding active world")
+	await get_tree().process_frame
+	world_id = String(save_manager.call("get_active_world_id"))
+	if world_id.is_empty():
+		_record_startup_stage("ERROR: no active world")
+		push_error("Terra could not identify an active world")
+		return
+	_record_startup_stage("reading saved world: " + world_id)
+	await get_tree().process_frame
 	loaded_world_data = save_manager.call("load_world_data", world_id)
+	if not loaded_world_data is Dictionary:
+		_record_startup_stage("ERROR: saved world data invalid")
+		push_error("Terra saved world data was not a Dictionary")
+		return
+	_record_startup_stage("restoring saved world metadata")
+	await get_tree().process_frame
 	world_name = String(loaded_world_data.get("world_name", "My First World"))
-	map_markers = loaded_world_data.get("map_markers", []).duplicate(true)
-	explored_cells = loaded_world_data.get("explored_cells", []).duplicate()
-	discovered_resources = loaded_world_data.get("discovered_resources", []).duplicate(true)
-	discovered_landmarks = loaded_world_data.get("discovered_landmarks", []).duplicate(true)
+	map_markers = _safe_saved_array("map_markers", true)
+	explored_cells = _safe_saved_array("explored_cells", false)
+	discovered_resources = _safe_saved_array("discovered_resources", true)
+	discovered_landmarks = _safe_saved_array("discovered_landmarks", true)
 	saved_weather = String(loaded_world_data.get("weather", "clear"))
 	day_clock = clampf(float(loaded_world_data.get("day_clock", 0.25)), 0.0, 0.999999)
 	world_seed = int(loaded_world_data.get("world_seed", randi()))
