@@ -173,8 +173,14 @@ func set_stream_profile(load_radius: int, per_frame: int, maximum_chunks: int) -
 	return true
 
 func clear_streamed_chunks() -> void:
-	for node in _chunk_nodes.values():
+	for key_variant in _chunk_nodes.keys():
+		var key := String(key_variant)
+		var node: Node = _chunk_nodes[key]
 		if is_instance_valid(node):
+			var saved: Dictionary = node.call("get_save_data")
+			var edits: Array = saved.get("edits", [])
+			if not edits.is_empty():
+				_saved_chunk_edits[key] = saved
 			node.queue_free()
 	_chunk_nodes.clear()
 	_generation_queue.clear()
