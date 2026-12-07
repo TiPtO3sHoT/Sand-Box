@@ -4,7 +4,7 @@ extends Node
 
 const SAVE_DIRECTORY := "user://terra_worlds"
 const ACTIVE_PATH := SAVE_DIRECTORY + "/active_world.txt"
-const SCHEMA_VERSION := 8
+const SCHEMA_VERSION := 9
 const DEFAULT_WORLD_ID := "default"
 
 func _ready() -> void:
@@ -126,6 +126,7 @@ func create_world(world_name: String, seed_value: int = 0) -> String:
 		"player_position": [],
 		"terrain_deltas": [],
 		"inventory": {},
+		"storage": {},
 		"harvested_objects": [],
 		"paint_deltas": [],
 		"placed_objects": [],
@@ -172,7 +173,7 @@ func delete_world(world_id: String) -> bool:
 			set_active_world(String(remaining[0].get("id", DEFAULT_WORLD_ID)))
 	return true
 
-func save_world_data(world_id: String, world_name: String, world_seed: int, player_position: Vector3, terrain_deltas: Array, inventory: Dictionary, harvested_objects: Array, paint_deltas: Array = [], placed_objects: Array = [], map_markers: Array = [], explored_cells: Array = [], discovered_resources: Array = [], discovered_landmarks: Array = [], weather: String = "clear", day_clock: float = 0.25) -> bool:
+func save_world_data(world_id: String, world_name: String, world_seed: int, player_position: Vector3, terrain_deltas: Array, inventory: Dictionary, harvested_objects: Array, paint_deltas: Array = [], placed_objects: Array = [], map_markers: Array = [], explored_cells: Array = [], discovered_resources: Array = [], discovered_landmarks: Array = [], weather: String = "clear", day_clock: float = 0.25, storage: Dictionary = {}) -> bool:
 	var payload := {
 		"schema_version": SCHEMA_VERSION,
 		"world_id": _safe_id(world_id),
@@ -181,6 +182,7 @@ func save_world_data(world_id: String, world_name: String, world_seed: int, play
 		"player_position": [player_position.x, player_position.y, player_position.z],
 		"terrain_deltas": terrain_deltas,
 		"inventory": inventory.duplicate(true),
+		"storage": storage.duplicate(true),
 		"harvested_objects": harvested_objects.duplicate(),
 		"paint_deltas": paint_deltas.duplicate(true),
 		"placed_objects": placed_objects.duplicate(true),
