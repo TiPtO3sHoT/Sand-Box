@@ -41,6 +41,7 @@
 - [x] Nearest-waypoint guidance with distance, compass bearing, and an on-map direction line/edge indicator.
 - [x] Proximity-based resource discovery with persistent, type-colored markers on the exploration map; unknown resources remain hidden until approached.
 - [x] Seeded landmark variety: Ancient Standing Stones, Abandoned Campsites, and Mineral Outcrops, with proximity discovery and persistent map markers.
+- [x] Selectable clear, overcast, and rain weather with mobile-scaled rain particles, fog, and weather-aware lighting.
 - [x] Landmark discovery journal with one-tap waypoint saving for discovered locations.
 - [x] Equip crafted torches with a view-following light.
 - [x] Place persistent campfires from crafted kits; placement participates in world save and undo/redo.
@@ -52,7 +53,7 @@
 ## Milestone 6 — Visual polish and optimization
 - [ ] Lifelike female character model, rig, animation, and customization.
 - [x] Initial foliage/rock scatter, water surface, and day/night lighting cycle.
-- [ ] Advanced PBR materials, animated water, weather, and detailed vegetation assets.
+- [ ] Advanced PBR materials, animated water, and detailed vegetation assets.
 - [ ] Profile CPU, GPU, memory, thermals, and battery on Galaxy A15.
 - [x] Add Low/Medium/High mobile foliage-density presets with saved preference and reduced shadows on Low.
 - [ ] Tune quality presets and safe mobile defaults on-device.
