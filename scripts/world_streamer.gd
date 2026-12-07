@@ -31,6 +31,7 @@ const MAX_UNDO_STEPS := 40
 var grass_instance_budget := 86
 var rock_instance_budget := 12
 var tree_instance_budget := 11
+var flower_instance_budget := 24
 var last_center := Vector2i(999999, 999999)
 var lod_update_timer := 0.0
 const VEGETATION_LOD_INTERVAL := 0.25
@@ -141,16 +142,19 @@ func set_quality_preset(preset: String) -> void:
 			grass_instance_budget = 24
 			rock_instance_budget = 4
 			tree_instance_budget = 7
+			flower_instance_budget = 10
 			VIEW_RADIUS = 1
 		"high":
 			grass_instance_budget = 86
 			rock_instance_budget = 12
 			tree_instance_budget = 11
+			flower_instance_budget = 34
 			VIEW_RADIUS = 1
 		_:
 			grass_instance_budget = 54
 			rock_instance_budget = 8
 			tree_instance_budget = 9
+			flower_instance_budget = 22
 			VIEW_RADIUS = 1
 	var old_keys: Array = loaded_chunks.keys()
 	for key in old_keys:
@@ -585,6 +589,7 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	_rebuild_chunk_terrain(chunk, chunk_x, chunk_z)
 	_add_chunk_trees(chunk, chunk_x, chunk_z)
 	_add_chunk_ground_cover(chunk, chunk_x, chunk_z)
+	_add_chunk_wildflowers(chunk, chunk_x, chunk_z)
 	_add_chunk_rocks(chunk, chunk_x, chunk_z)
 	_add_chunk_water(chunk)
 	_add_chunk_river(chunk, chunk_x, chunk_z)
@@ -739,6 +744,70 @@ func _add_chunk_ground_cover(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	cover.material_override = grass_material
 	cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chunk.add_child(cover)
+
+func _add_chunk_wildflowers(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
+	## Sparse deterministic flower heads and stems; no collision or per-frame updates.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = abs((world_seed + 44021) ^ (chunk_x * 83492791) ^ (chunk_z * 297121507))
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.095
+	head_mesh.height = 0.09
+	head_mesh.radial_segments = 6
+	head_mesh.rings = 3
+	var head_material := StandardMaterial3D.new()
+	head_material.albedo_color = Color(0.88, 0.68, 0.82)
+	head_material.roughness = 0.88
+	var stem_mesh := BoxMesh.new()
+	stem_mesh.size = Vector3(0.025, 0.24, 0.025)
+	var stem_material := StandardMaterial3D.new()
+	stem_material.albedo_color = Color(0.20, 0.34, 0.15)
+	stem_material.roughness = 1.0
+	var head_transforms: Array[Transform3D] = []
+	var stem_transforms: Array[Transform3D] = []
+	for i in range(flower_instance_budget):
+		var lx := rng.randf_range(2.0, CHUNK_SIZE - 2.0)
+		var lz := rng.randf_range(2.0, CHUNK_SIZE - 2.0)
+		var wx := chunk_x * CHUNK_SIZE + lx
+		var wz := chunk_z * CHUNK_SIZE + lz
+		var height := get_height_at(wx, wz)
+		var moisture := moisture_noise.get_noise_2d(wx, wz)
+		var temperature := temperature_noise.get_noise_2d(wx, wz)
+		var river_distance := absf(wx - get_river_center_x(wz))
+		if height < SEA_LEVEL + 2.0 or height > 8.0 or moisture < -0.08 or temperature < -0.48 or river_distance < 8.0:
+			continue
+		var slope := absf(get_height_at(wx + 1.0, wz) - get_height_at(wx - 1.0, wz)) + absf(get_height_at(wx, wz + 1.0) - get_height_at(wx, wz - 1.0))
+		if slope > 2.2:
+			continue
+		var flower_scale := rng.randf_range(0.72, 1.22)
+		var rotation := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(flower_scale, flower_scale, flower_scale))
+		stem_transforms.append(Transform3D(rotation, Vector3(lx, height + 0.12 * flower_scale, lz)))
+		head_transforms.append(Transform3D(rotation, Vector3(lx, height + 0.25 * flower_scale, lz)))
+	if head_transforms.is_empty():
+		return
+	var stems_mm := MultiMesh.new()
+	stems_mm.transform_format = MultiMesh.TRANSFORM_3D
+	stems_mm.mesh = stem_mesh
+	stems_mm.instance_count = stem_transforms.size()
+	for i in range(stem_transforms.size()):
+		stems_mm.set_instance_transform(i, stem_transforms[i])
+	var stems := MultiMeshInstance3D.new()
+	stems.name = "WildflowerStems"
+	stems.multimesh = stems_mm
+	stems.material_override = stem_material
+	stems.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chunk.add_child(stems)
+	var heads_mm := MultiMesh.new()
+	heads_mm.transform_format = MultiMesh.TRANSFORM_3D
+	heads_mm.mesh = head_mesh
+	heads_mm.instance_count = head_transforms.size()
+	for i in range(head_transforms.size()):
+		heads_mm.set_instance_transform(i, head_transforms[i])
+	var heads := MultiMeshInstance3D.new()
+	heads.name = "WildflowerHeads"
+	heads.multimesh = heads_mm
+	heads.material_override = head_material
+	heads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chunk.add_child(heads)
 
 func _add_chunk_rocks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var rng := RandomNumberGenerator.new()
