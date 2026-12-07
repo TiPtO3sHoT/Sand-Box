@@ -72,7 +72,8 @@
 - [x] Seeded moisture-biased moss patches add subtle green accents to suitable woodland floor terrain.
 - [x] Seeded moss-tinted stone clusters add small natural accents to moist woodland clearings.
 - [x] Initial foliage/rock scatter, water surface, and day/night lighting cycle.
-- [ ] Advanced PBR materials, animated water, and detailed vegetation assets.
+- [x] Add lightweight shader-driven animated ripples to ocean, river, and pond surfaces; retain mobile-friendly geometry and no water collision.
+- [ ] Advanced PBR materials and detailed vegetation assets.
 - [x] Add deterministic tree silhouette and foliage-palette variation while retaining a single-crown mid-distance LOD.
 
 - [ ] Profile CPU, GPU, memory, thermals, and battery on Galaxy A15.
