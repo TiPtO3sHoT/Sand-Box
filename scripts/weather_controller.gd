@@ -20,6 +20,14 @@ func configure(follow_target: Node3D, world_environment: Environment, sun_light:
 	_build_rain_effect()
 	set_weather("clear")
 
+func set_quality_preset(preset: String) -> void:
+	if preset not in ["low", "medium", "high"]:
+		return
+	quality_level = preset
+	if is_instance_valid(rain_particles):
+		rain_particles.amount = 110 if quality_level == "low" else (260 if quality_level == "medium" else 420)
+	set_weather(weather)
+
 func _build_rain_effect() -> void:
 	rain_particles = GPUParticles3D.new()
 	rain_particles.name = "RainParticles"
