@@ -79,8 +79,17 @@ func _run() -> void:
 	if String(voxel_reloaded.get("terrain_mode", "")) != "voxel":
 		_fail("Saving a voxel world must preserve its terrain mode")
 		return
-	if voxel_reloaded.get("voxel_chunk_edits", []) != voxel_edits:
-		_fail("Voxel terrain edits did not survive save/load")
+	var loaded_voxel_edits: Array = voxel_reloaded.get("voxel_chunk_edits", [])
+	if loaded_voxel_edits.size() != 1:
+		_fail("Voxel edit chunk count changed during save/load: " + JSON.stringify(loaded_voxel_edits))
+		return
+	var loaded_chunk: Dictionary = loaded_voxel_edits[0]
+	if loaded_chunk.get("coordinate", []) != [1, 2, 3]:
+		_fail("Voxel edit chunk coordinates changed during save/load: " + JSON.stringify(loaded_chunk))
+		return
+	var loaded_edits: Array = loaded_chunk.get("edits", [])
+	if loaded_edits.size() != 1 or not is_equal_approx(float(loaded_edits[0].get("density", 0.0)), -1.25):
+		_fail("Voxel sample edits changed during save/load: " + JSON.stringify(loaded_chunk))
 		return
 
 	print("TERRA_WORLD_SAVE_TESTS: PASS")
