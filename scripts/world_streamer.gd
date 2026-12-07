@@ -31,6 +31,8 @@ var grass_instance_budget := 86
 var rock_instance_budget := 12
 var tree_instance_budget := 11
 var last_center := Vector2i(999999, 999999)
+var lod_update_timer := 0.0
+const VEGETATION_LOD_INTERVAL := 0.25
 
 func configure(follow_target: Node3D, seed_value: int, saved_harvested: Array = [], saved_paint: Array = [], saved_objects: Array = []) -> void:
 	target = follow_target
@@ -438,12 +440,26 @@ func _spawn_placed_object(data: Dictionary) -> void:
 	body.position = world_position
 	add_child(body)
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not is_instance_valid(target):
 		return
 	var center := Vector2i(floori(target.global_position.x / CHUNK_SIZE), floori(target.global_position.z / CHUNK_SIZE))
 	if center != last_center:
 		_refresh_chunks()
+	lod_update_timer += delta
+	if lod_update_timer >= VEGETATION_LOD_INTERVAL:
+		lod_update_timer = 0.0
+		_update_tree_lod()
+
+func _update_tree_lod() -> void:
+	if not is_instance_valid(target):
+		return
+	var player_position := target.global_position
+	for chunk in loaded_chunks.values():
+		for child in chunk.get_children():
+			if child.has_method("update_lod"):
+				var distance := child.global_position.distance_to(player_position)
+				child.call("update_lod", distance)
 
 func _refresh_chunks() -> void:
 	if not is_instance_valid(target):
