@@ -62,6 +62,7 @@
 - [x] Rain weather includes occasional, locally synthesized distant thunder.
 - [x] Weather-aware distance fog smoothly changes visibility and color, with quality-scaled view distance.
 - [x] Procedural sky and horizon colors blend with the day/night cycle and weather state.
+- [x] Deterministic low-poly cloud formations drift above the player, tint with time and weather, and scale with graphics quality.
 - [x] Seeded fern-like understory plants add layered greenery in moist, gentle terrain with quality-scaled MultiMesh batches.
 - [x] Seeded woodland shrubs add compact leafy clumps and subtle berry accents, scaled for mobile quality tiers.
 - [x] Seeded low-profile leaf litter adds subtle woodland floor color variation using chunk-batched MultiMesh rendering.
