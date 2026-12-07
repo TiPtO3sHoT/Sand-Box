@@ -353,11 +353,7 @@ func interact() -> void:
 		return
 	if (active_tool == "shovel" or active_tool == "pickaxe") and target_node.has_meta("terrain_chunk") and is_instance_valid(world):
 		var dig_result: Dictionary = world.call("dig_at", hit.get("position"), 2.8, 1.35, active_tool)
-		if dig_result.get("ok", false):
-			var mined_resource := String(dig_result.get("resource", "soil"))
-			inventory[mined_resource] = int(inventory.get(mined_resource, 0)) + int(dig_result.get("amount", 0))
-			_play_impact(hit.get("position"), mined_resource)
-		inventory_changed.emit(inventory, String(dig_result.get("message", "Ready.")))
+		_apply_mining_result(dig_result, hit.get("position"))
 		return
 	if not target_node.has_method("harvest"):
 		inventory_changed.emit(inventory, "Aim at terrain or a harvestable resource.")
@@ -369,6 +365,15 @@ func interact() -> void:
 		inventory[resource_name] = int(inventory.get(resource_name, 0)) + int(result.get("amount", 0))
 		if is_instance_valid(world) and target_node.has_meta("persistent_id"):
 			world.call("mark_object_depleted", String(target_node.get_meta("persistent_id")))
+	inventory_changed.emit(inventory, String(result.get("message", "Ready.")))
+
+func _apply_mining_result(result: Dictionary, world_position: Vector3) -> void:
+	if result.get("ok", false):
+		var mined_resource := String(result.get("resource", "soil"))
+		var amount := maxi(0, int(result.get("amount", 0)))
+		if not mined_resource.is_empty() and amount > 0:
+			inventory[mined_resource] = int(inventory.get(mined_resource, 0)) + amount
+			_play_impact(world_position, mined_resource)
 	inventory_changed.emit(inventory, String(result.get("message", "Ready.")))
 
 func _play_impact(world_position: Vector3, material_kind: String) -> void:
