@@ -198,6 +198,9 @@ func _setup_world() -> void:
 	var saved_inventory: Variant = loaded_world_data.get("inventory", {})
 	if saved_inventory is Dictionary:
 		survival.call("restore_inventory", saved_inventory)
+	var saved_storage: Variant = loaded_world_data.get("storage", {})
+	if saved_storage is Dictionary:
+		survival.call("restore_storage", saved_storage)
 	player.position = Vector3(0, world.call("get_height_at", 0.0, 0.0) + 2.0, 0)
 
 func _restore_player_state() -> void:
@@ -261,7 +264,8 @@ func save_world() -> bool:
 		discovered_resources,
 		discovered_landmarks,
 		saved_weather,
-		day_clock
+		day_clock,
+		survival.get("storage")
 	))
 	if saved:
 		print("Terra world saved: ", world_name)
