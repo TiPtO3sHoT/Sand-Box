@@ -38,7 +38,7 @@
 - [x] Named map waypoints with map markers and per-world persistence.
 - [x] Craftable focused flashlight with mobile backpack on/off control.
 - [x] Per-world explored-area memory with fog-of-discovery on the local map.
-- [ ] Waypoint navigation guidance and compass distance.
+- [x] Nearest-waypoint guidance with distance, compass bearing, and an on-map direction line/edge indicator.
 - [x] Equip crafted torches with a view-following light.
 - [x] Place persistent campfires from crafted kits; placement participates in world save and undo/redo.
 - [x] Versioned local world saves with last-known-good backups.
