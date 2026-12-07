@@ -288,10 +288,6 @@ func _open_exploration_map() -> void:
 	legend.text = "Green: lowland / forest     Tan: shore     Blue: water / rivers     Grey: high rock"
 	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	layout.add_child(legend)
-	var coordinates := Label.new()
-	coordinates.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	coordinates.text = "X %.1f m   •   Z %.1f m" % [player.global_position.x, player.global_position.z]
-	layout.add_child(coordinates)
 	var close_button := Button.new()
 	close_button.text = "CLOSE MAP"
 	close_button.custom_minimum_size = Vector2(0, 46)
