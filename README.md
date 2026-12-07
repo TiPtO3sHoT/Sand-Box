@@ -136,3 +136,7 @@ Sparse Glow Kelp patches can generate deterministically on seabeds 4 to under 12
 
 ## Glow Kelp Flare
 Craft two reusable Glow Kelp Flares from 2 Glow Kelp and 1 Sea Glass. Toggle a flare from the backpack to hold a small bioluminescent bulb that casts soft teal light up to 9 meters. The flare stays in inventory when switched off; its active light is session-only and starts off after loading a world. The light uses no real-time battery drain and disables shadows for mobile performance.
+
+
+## Emergency oxygen capsules
+Craft two Oxygen Capsules from 1 Glow Kelp, 2 Sea Glass, and 1 Copper Ore. While underwater, a quick-use HUD control consumes one capsule and restores up to 20 seconds of oxygen, capped at the player's current maximum oxygen capacity. Capsules are stored in the existing persistent backpack inventory; the quick-use control appears only underwater when at least one capsule is available.
