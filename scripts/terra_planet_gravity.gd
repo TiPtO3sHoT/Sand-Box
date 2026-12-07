@@ -48,16 +48,14 @@ func prepare_character() -> void:
 	body.global_transform = aligned_transform
 	last_up = up
 
-func apply_jump(strength: float = -1.0) -> bool:
-	if not is_active():
+func apply_jump(strength: float = -1.0, require_floor: bool = true) -> bool:
+	if not is_active() or (require_floor and not body.is_on_floor()):
 		return false
 	var up := radial_up()
 	var speed := jump_speed if strength <= 0.0 else strength
-	if body.is_on_floor():
-		var tangent_velocity := body.velocity - up * body.velocity.dot(up)
-		body.velocity = tangent_velocity + up * speed
-		return true
-	return false
+	var tangent_velocity := body.velocity - up * body.velocity.dot(up)
+	body.velocity = tangent_velocity + up * speed
+	return true
 
 func move_character(input_vector: Vector2, delta: float, speed_scale: float = 1.0) -> void:
 	if not is_active():

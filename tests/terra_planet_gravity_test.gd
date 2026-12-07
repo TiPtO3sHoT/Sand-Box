@@ -27,7 +27,7 @@ func _run_test() -> void:
 		_fail("Radial orientation must remain an orthonormal right-handed basis.")
 		return
 	var before := body.velocity.dot(expected_up)
-	gravity.call("apply_jump", 5.2)
+	gravity.call("apply_jump", 5.2, false)
 	if body.velocity.dot(expected_up) <= before:
 		_fail("Jump impulse must follow local radial up, not global Y.")
 		return
