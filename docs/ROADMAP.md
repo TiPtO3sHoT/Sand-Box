@@ -62,6 +62,8 @@
 - [x] Seeded woodland shrubs add compact leafy clumps and subtle berry accents, scaled for mobile quality tiers.
 - [x] Initial foliage/rock scatter, water surface, and day/night lighting cycle.
 - [ ] Advanced PBR materials, animated water, and detailed vegetation assets.
+- [x] Add deterministic tree silhouette and foliage-palette variation while retaining a single-crown mid-distance LOD.
+
 - [ ] Profile CPU, GPU, memory, thermals, and battery on Galaxy A15.
 - [x] Add Low/Medium/High mobile foliage-density presets with saved preference and reduced shadows on Low.
 - [ ] Tune quality presets and safe mobile defaults on-device.

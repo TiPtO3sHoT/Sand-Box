@@ -59,3 +59,6 @@ Seeded fern-like plants add layered low-poly greenery to moist, gentle terrain. 
 
 ## Woodland shrub layer
 Chunk-seeded low-poly shrubs add darker leafy clumps and occasional muted berry accents in suitable gentle, moist terrain. Each shrub uses three overlapping crown lobes, batched per chunk; placement attempts scale with graphics quality (Low 4, Medium 7, High 10 per chunk). Shrubs have no collision, harvesting, or save data.
+
+## Tree canopy variation
+Harvestable trees now receive stable per-tree variation in trunk proportions, canopy width/height, a secondary foliage lobe, and muted green/bark tones. Variation is seeded from each tree's persistent ID, so chunk reloads preserve its appearance. The mid-distance LOD keeps a single compact crown, and the existing far-distance hide threshold, collision, harvesting, and save IDs are unchanged.
