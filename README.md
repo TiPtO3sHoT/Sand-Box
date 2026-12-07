@@ -196,3 +196,7 @@ When a Terra menu opens, focus moves to its first available interactive control.
 
 ## Controller menu confirm and cancel
 Terra's menu controls receive automatic focus when opened. The controller's standard confirm input activates the focused UI control through Godot's UI navigation, while the configurable Cancel mapping (default Circle / B) closes the topmost open Terra menu. Gameplay shortcuts are temporarily gated while a menu is open so menu inputs do not also trigger world actions. Touch and mouse remain available.
+
+
+## Controller-friendly backpack inventory
+Backpack inventory entries are focusable controls rather than passive text rows. Controller users can move focus through item stacks, confirm a selection to see its name and quantity in the status area, and scroll the inventory or recipe list with focus-follow behavior. Crafting buttons remain directly focusable and usable through the existing UI navigation.
