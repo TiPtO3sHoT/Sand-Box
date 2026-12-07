@@ -37,7 +37,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if is_instance_valid(main_node):
-		set_explored_cells(main_node.call("get_explored_cells"))
+		explored.clear()
+		for cell_key in main_node.call("get_explored_cells"):
+			explored[String(cell_key)] = true
 	var side := minf(size.x, size.y)
 	if side <= 0.0 or not is_instance_valid(world) or not is_instance_valid(player):
 		return
