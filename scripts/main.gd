@@ -94,6 +94,9 @@ func _setup_lighting() -> void:
 	sun_light.rotation_degrees = Vector3(0.0, -32.0, 0.0)
 	sun_light.light_energy = 1.25
 	sun_light.shadow_enabled = quality_level != "low"
+	sun_light.directional_shadow_max_distance = 140.0 if quality_level == "high" else 105.0
+	sun_light.shadow_bias = 0.08
+	sun_light.shadow_normal_bias = 1.5
 	add_child(sun_light)
 
 func _setup_impact_feedback() -> void:
@@ -234,6 +237,7 @@ func set_graphics_quality(preset: String) -> bool:
 		ambient_clouds.call("set_quality_preset", quality_level)
 	if is_instance_valid(sun_light):
 		sun_light.shadow_enabled = quality_level != "low"
+		sun_light.directional_shadow_max_distance = 140.0 if quality_level == "high" else 105.0
 	return true
 
 func save_world() -> bool:
