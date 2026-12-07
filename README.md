@@ -236,3 +236,9 @@ The backpack can sort visible items alphabetically by name, by quantity (highest
 
 ## Saved backpack view preferences
 Terra remembers the backpack's selected inventory category and sort order on the device. The choices are restored when the backpack is reopened and after the game restarts; they are stored separately from world saves and do not change inventory contents.
+
+
+## Controller input hardening
+Controller defaults now use distinct actions for gameplay, map, journal, inventory, and menu cancel (with Cross/A confirm, Circle/B cancel, Square/X interaction, and Triangle/Y camera toggle). Stick input uses a radial dead zone with a remapped response curve, and controller camera look is frame-rate compensated. While a Terra window is open, movement, camera look, and dive actions are suppressed so controller navigation cannot accidentally move or act in the world. Button indices and sensitivity settings are clamped when loading local preferences.
+
+The mapping remains user-configurable because Android gamepad drivers can expose different button layouts. Pair the DualShock 4 in Android Bluetooth settings, open Controller Settings in Terra, and verify or adjust each action on the actual device.
