@@ -76,6 +76,10 @@ func _run_test() -> void:
 	streamer.call("clear_streamed_chunks")
 	if int(streamer.call("get_stream_stats").get("loaded_chunks", 0)) != 0:
 		_fail("Explicit stream cleanup must release all chunk nodes.")
+		return
+	if (streamer.call("get_chunk_save_data") as Array).is_empty():
+		_fail("Explicit stream cleanup must retain excavated voxel edits.")
+		return
 	target.queue_free()
 	streamer.queue_free()
 	print("TERRA VOXEL STREAMER TEST PASSED: incremental loading, stable chunk indexing, movement-based unloading, and bounded memory profile.")
