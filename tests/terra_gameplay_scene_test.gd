@@ -40,10 +40,20 @@ func _run_test() -> void:
 
 	var world := game.get("world") as Node3D
 	if world == null or world.get_child_count() == 0:
-		_fail("WorldStreamer did not produce any terrain chunks")
+		_fail("WorldStreamer did not produce any world chunks")
 		return
-	if _count_meshes(world) == 0:
-		_fail("Terrain chunks contain no visible mesh instances")
+	var voxel_streamer := game.get("voxel_streamer") as Node3D
+	if is_instance_valid(voxel_streamer):
+		for frame in range(120):
+			await process_frame
+			var stream_stats: Dictionary = voxel_streamer.call("get_stream_stats")
+			if int(stream_stats.get("loaded_chunks", 0)) > 0 and _count_meshes(voxel_streamer) > 0:
+				break
+		if _count_meshes(voxel_streamer) == 0:
+			_fail("The new voxel world did not generate visible spherical terrain geometry")
+			return
+	elif _count_meshes(world) == 0:
+		_fail("Legacy terrain chunks contain no visible mesh instances")
 		return
 
 	var ship_system := game.get_node_or_null("ShipSystem")
@@ -57,7 +67,7 @@ func _run_test() -> void:
 
 func _count_meshes(node: Node) -> int:
 	var count := 0
-	if node is MeshInstance3D and node.mesh != null:
+	if node is MeshInstance3D and node.mesh != null and node.mesh.get_surface_count() > 0:
 		count += 1
 	for child in node.get_children():
 		count += _count_meshes(child)

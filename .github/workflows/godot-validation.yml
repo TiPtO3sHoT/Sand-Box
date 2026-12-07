@@ -37,6 +37,27 @@ jobs:
       - name: Test shovel, pickaxe, and deterministic geology
         run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/terra_mining_test.gd
 
+      - name: Test voxel planet density and cube-sphere coordinates
+        run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/terra_voxel_planet_model_test.gd
+
+      - name: Test voxel chunk edits and sparse persistence
+        run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/terra_voxel_chunk_data_test.gd
+
+      - name: Test voxel cave meshing and chunk seams
+        run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/terra_voxel_mesher_test.gd
+
+      - name: Test voxel chunk scene, collision, and save restoration
+        run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/terra_voxel_chunk_scene_test.gd
+
+      - name: Test bounded voxel chunk streaming
+        run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/terra_voxel_streamer_test.gd
+
+      - name: Test radial planetary gravity and movement orientation
+        run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/terra_planet_gravity_test.gd
+
+      - name: Test player landing and walking on spherical voxel terrain
+        run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/terra_voxel_surface_walk_test.gd
+
       - name: Launch configured main scene and fail on script errors
         shell: bash
         run: |

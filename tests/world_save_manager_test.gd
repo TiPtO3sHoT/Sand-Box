@@ -49,6 +49,9 @@ func _run() -> void:
 	assert(not creative_id.is_empty(), "Could not create a playstyle world")
 	var creative_data: Dictionary = manager.call("load_world_data", creative_id)
 	assert(String(creative_data.get("playstyle", "")) == "Creative", "New world did not preserve its selected playstyle")
+	if String(creative_data.get("terrain_mode", "")) != "voxel":
+		_fail("New worlds must opt into voxel terrain while legacy saves remain unchanged")
+		return
 	var listed_worlds: Array = manager.call("list_worlds")
 	var found_creative := false
 	for world_entry in listed_worlds:
@@ -56,5 +59,43 @@ func _run() -> void:
 			found_creative = String(world_entry.get("playstyle", "")) == "Creative"
 	assert(found_creative, "World library did not expose the saved playstyle")
 
+	# Voxel terrain edits are stored with the world and survive a normal save/load cycle.
+	var voxel_edits := [{
+		"coordinate": [1, 2, 3],
+		"chunk_size": 16,
+		"cell_size": 2.0,
+		"edits": [{"index": 120, "density": -1.25, "material_id": 0}]
+	}]
+	var voxel_saved := bool(manager.call(
+		"save_world_data",
+		creative_id, "Creative Test", 24680, Vector3(12.0, 34.0, 56.0),
+		[], {}, [], [], [], [], [], [], [], "clear", 0.25, {}, "Creative",
+		voxel_edits, "voxel"
+	))
+	if not voxel_saved:
+		_fail("Could not save voxel terrain edit records: " + String(manager.call("get_last_storage_error")))
+		return
+	var voxel_reloaded: Dictionary = manager.call("load_world_data", creative_id)
+	if String(voxel_reloaded.get("terrain_mode", "")) != "voxel":
+		_fail("Saving a voxel world must preserve its terrain mode")
+		return
+	var loaded_voxel_edits: Array = voxel_reloaded.get("voxel_chunk_edits", [])
+	if loaded_voxel_edits.size() != 1:
+		_fail("Voxel edit chunk count changed during save/load: " + JSON.stringify(loaded_voxel_edits))
+		return
+	var loaded_chunk: Dictionary = loaded_voxel_edits[0]
+	var loaded_coordinate: Array = loaded_chunk.get("coordinate", [])
+	if loaded_coordinate.size() != 3 or int(loaded_coordinate[0]) != 1 or int(loaded_coordinate[1]) != 2 or int(loaded_coordinate[2]) != 3:
+		_fail("Voxel edit chunk coordinates changed during save/load: " + JSON.stringify(loaded_chunk))
+		return
+	var loaded_edits: Array = loaded_chunk.get("edits", [])
+	if loaded_edits.size() != 1 or not is_equal_approx(float(loaded_edits[0].get("density", 0.0)), -1.25):
+		_fail("Voxel sample edits changed during save/load: " + JSON.stringify(loaded_chunk))
+		return
+
 	print("TERRA_WORLD_SAVE_TESTS: PASS")
 	quit(0)
+
+func _fail(message: String) -> void:
+	push_error("TERRA WORLD SAVE TEST FAILED: " + message)
+	quit(1)
