@@ -74,6 +74,7 @@
 - [x] Initial foliage/rock scatter, water surface, and day/night lighting cycle.
 - [x] Add lightweight shader-driven animated ripples to ocean, river, and pond surfaces; retain mobile-friendly geometry and no water collision.
 - [x] Add subtle animated foam ribbons along riverbanks and seeded pond shorelines.
+- [x] Trace sea-level terrain contours and add animated foam accents along ocean-facing coastlines.
 - [ ] Advanced PBR materials and detailed vegetation assets.
 - [x] Add deterministic tree silhouette and foliage-palette variation while retaining a single-crown mid-distance LOD.
 
