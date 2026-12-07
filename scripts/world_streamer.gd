@@ -616,6 +616,7 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	_add_chunk_river(chunk, chunk_x, chunk_z)
 	_add_chunk_lakes(chunk, chunk_x, chunk_z)
 	_add_resource_deposits(chunk, chunk_x, chunk_z)
+	_add_underwater_deposits(chunk, chunk_x, chunk_z)
 	_add_chunk_landmarks(chunk, chunk_x, chunk_z)
 	return chunk
 
@@ -1677,6 +1678,46 @@ func _add_chunk_trees(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 		tree.call("configure", tree_scale, object_id)
 		tree.position = Vector3(lx, h, lz)
 		chunk.add_child(tree)
+
+func _add_underwater_deposits(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = abs((world_seed + 18427) ^ (chunk_x * 73856093) ^ (chunk_z * 19349663))
+	var resource_script := load("res://scripts/resource_node.gd")
+	for i in range(2):
+		var lx := rng.randf_range(5.0, CHUNK_SIZE - 5.0)
+		var lz := rng.randf_range(5.0, CHUNK_SIZE - 5.0)
+		var wx := chunk_x * CHUNK_SIZE + lx
+		var wz := chunk_z * CHUNK_SIZE + lz
+		var h := get_height_at(wx, wz)
+		if h > SEA_LEVEL - 1.25 or absf(wx - get_river_center_x(wz)) < 11.0:
+			continue
+		var roll := rng.randf()
+		var kind := "sea_glass"
+		var tool := "shovel"
+		var tint := Color(0.22, 0.78, 0.82)
+		var quantity := rng.randi_range(2, 4)
+		var radius := rng.randf_range(0.30, 0.44)
+		if roll > 0.78:
+			kind = "copper_ore"
+			tool = "pickaxe"
+			tint = Color(0.63, 0.34, 0.20)
+			quantity = rng.randi_range(2, 3)
+			radius = rng.randf_range(0.38, 0.52)
+		elif roll > 0.96:
+			kind = "pearl"
+			tool = "pickaxe"
+			tint = Color(0.92, 0.88, 0.78)
+			quantity = 1
+			radius = 0.28
+		var object_id := "underwater:%d:%d:%d" % [chunk_x, chunk_z, i]
+		if depleted_objects.has(object_id):
+			continue
+		var deposit := StaticBody3D.new()
+		deposit.name = "UnderwaterDeposit_" + kind
+		deposit.set_script(resource_script)
+		deposit.call("configure", kind, quantity, tool, tint, radius, object_id)
+		deposit.position = Vector3(lx, h, lz)
+		chunk.add_child(deposit)
 
 func _add_resource_deposits(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var rng := RandomNumberGenerator.new()
