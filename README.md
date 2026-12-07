@@ -96,3 +96,7 @@ A small, deterministic cloud layer uses a single MultiMesh of low-poly cloud lob
 
 ## Submerged treasure
 Each seeded submerged ruin can contain one harvestable ancient-artifact chest. Open it with the pickaxe to collect a persistent artifact; its depletion is saved with the world's existing harvested-object data. Artifact chests are included in nearby resource discovery and use a distinct gold map marker. This is a lightweight first treasure reward, not a full loot table or quest system.
+
+
+## Underwater relic collection
+Submerged ruin chests now yield one of three deterministic relic types: the Tidal Compass, Abyssal Urn, or Stone Tablet. Relics use separate backpack inventory counters and are saved with the existing inventory data. The Discovery Journal includes a collection tracker showing which relic types have been recovered and their quantities; unopened chests remain visible through the existing nearby resource discovery map marker.
