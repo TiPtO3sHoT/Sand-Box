@@ -67,7 +67,7 @@ func _run_test() -> void:
 	if int(inventory.get(15, 0)) != 0 or float(game.get("hunger")) <= 10.0:
 		_fail("Eating food did not restore hunger.")
 		return
-	if game.get_node_or_null("CanvasLayer/Hotbar") == null:
+	if game.find_child("Hotbar",true,false) == null:
 		_fail("The visible hotbar is missing.")
 		return
 	for action in ["move_forward","move_back","move_left","move_right","jump","sprint"]:
