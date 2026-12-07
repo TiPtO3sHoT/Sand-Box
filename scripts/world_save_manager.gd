@@ -72,8 +72,16 @@ func get_active_world_id() -> String:
 		var first_id := String(worlds[0].get("id", DEFAULT_WORLD_ID))
 		set_active_world(first_id)
 		return first_id
-	create_world("My First World", randi())
-	return get_active_world_id()
+	# Never recurse when first-world creation fails. A failed save or active-pointer
+	# write must return a clear error to the launcher instead of overflowing the stack.
+	var created_id := create_world("My First World", randi())
+	if created_id.is_empty():
+		push_error("Terra could not create the initial world save.")
+		return ""
+	if not set_active_world(created_id):
+		push_error("Terra created a world but could not mark it active.")
+		return ""
+	return created_id
 
 func set_active_world(world_id: String) -> bool:
 	if not FileAccess.file_exists(_world_path(world_id)):
