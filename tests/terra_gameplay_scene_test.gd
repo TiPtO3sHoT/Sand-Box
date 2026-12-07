@@ -1,0 +1,68 @@
+extends SceneTree
+
+func _initialize() -> void:
+	call_deferred("_run_test")
+
+func _run_test() -> void:
+	var packed := load("res://scenes/main.tscn") as PackedScene
+	if packed == null:
+		_fail("Could not load scenes/main.tscn")
+		return
+
+	var game := packed.instantiate()
+	root.add_child(game)
+
+	var startup_complete := false
+	for frame in range(600):
+		await process_frame
+		var diagnostics: ConfigFile = game.get("startup_diagnostics")
+		if diagnostics != null and String(diagnostics.get_value("startup", "last_stage", "")) == "complete":
+			startup_complete = true
+			break
+
+	if not startup_complete:
+		var diagnostics: ConfigFile = game.get("startup_diagnostics")
+		var last_stage := "diagnostics unavailable"
+		if diagnostics != null:
+			last_stage = String(diagnostics.get_value("startup", "last_stage", "unknown"))
+		_fail("Gameplay startup did not complete; last stage: " + last_stage)
+		return
+
+	var player := game.get("player") as CharacterBody3D
+	if player == null or not is_instance_valid(player):
+		_fail("Gameplay scene completed without a Player CharacterBody3D")
+		return
+
+	var camera := player.get_node_or_null("CameraPivot/Camera3D") as Camera3D
+	if camera == null or not camera.current:
+		_fail("Player camera is missing or is not the active camera")
+		return
+
+	var world := game.get("world") as Node3D
+	if world == null or world.get_child_count() == 0:
+		_fail("WorldStreamer did not produce any terrain chunks")
+		return
+	if _count_meshes(world) == 0:
+		_fail("Terrain chunks contain no visible mesh instances")
+		return
+
+	var ship_system := game.get_node_or_null("ShipSystem")
+	var ship := ship_system.get_node_or_null("TerraExplorer") if ship_system != null else null
+	if ship == null or _count_meshes(ship) == 0:
+		_fail("The spacecraft was not built with visible mesh geometry")
+		return
+
+	print("TERRA GAMEPLAY SMOKE TEST PASSED: player, active camera, terrain meshes, and spacecraft meshes are present.")
+	quit(0)
+
+func _count_meshes(node: Node) -> int:
+	var count := 0
+	if node is MeshInstance3D and node.mesh != null:
+		count += 1
+	for child in node.get_children():
+		count += _count_meshes(child)
+	return count
+
+func _fail(message: String) -> void:
+	push_error("TERRA GAMEPLAY SMOKE TEST FAILED: " + message)
+	quit(1)
