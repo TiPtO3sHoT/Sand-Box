@@ -70,3 +70,7 @@ Seeded, flat low-poly leaf fragments add subtle brown and ochre variation to sui
 
 ## Woodland moss patches
 Seeded, flattened low-poly moss cushions add dark and light green accents to moist, gentle woodland ground. Two chunk-level MultiMesh batches keep the detail inexpensive; placement attempts scale by quality (Low 7, Medium 14, High 22 per chunk). Patches avoid steep, cold, dry, shoreline, and river-edge terrain and have no collision or save data.
+
+
+## Mossy woodland stones
+Small deterministic stone clusters with muted moss accents appear in suitable moist, gentle woodland clearings. Each chunk uses two MultiMesh batches, with no collision, harvesting, or save data; they are decorative ground scenery.
