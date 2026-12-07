@@ -1,6 +1,6 @@
 # Terra voxel-planet terrain architecture
 
-Status: architecture decision / implementation contract. This document does not claim that voxel terrain is implemented.
+Status: architecture decision plus initial data-layer implementation. The deterministic planet density sampler and CPU-side editable chunk data are implemented and covered by Godot tests. Rendering meshes, collision, streaming, player integration, and live gameplay migration are not implemented yet.
 
 ## Decision
 
@@ -79,10 +79,10 @@ The current heightfield remains the compatibility path for existing saves until 
 
 ## Migration sequence
 
-1. Add and test the deterministic planet coordinate and density model without replacing the live world.
-2. Add chunk storage, mesh generation, and chunk-boundary tests.
-3. Add collision and an isolated playable test planet with a ship, player spawn, and basic mining.
-4. Add sparse edit persistence and save/load round-trip tests.
+1. [x] Add and test the deterministic planet coordinate and density model without replacing the live world.
+2. [x] Add CPU-side chunk storage, cross-chunk border sampling, spherical edits, and sparse edit serialization tests.
+3. Add chunk surface meshing, seam validation, and an isolated playable test planet.
+4. Add collision and a playable test planet with a ship, player spawn, and basic mining.
 5. Integrate tools, inventory, building, depth hazards, and planetary gravity.
 6. Add planetary biomes, caves, underground water/magma, and larger geological features.
 7. Make voxel planets the default for newly created worlds only after all delivery gates pass. Keep legacy saves supported.
