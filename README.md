@@ -176,3 +176,7 @@ The dive HUD now reports whether the player is ascending, descending, or holding
 
 ## Touch dive controls
 While underwater, dedicated on-screen ASCEND and DIVE controls let mobile players swim vertically by holding the buttons. Releasing either control returns the diver to neutral buoyancy; the controls hide at the surface and do not change keyboard or emergency-ascent behavior.
+
+
+## Bluetooth / PlayStation controller support
+Terra detects connected Godot-compatible gamepads, including supported DualShock 4 controllers paired through Android Bluetooth settings. The left stick moves, the right stick controls camera look, and configurable buttons handle jump, interact, camera toggle, ascend, and dive. Button assignments are saved locally on the device. Controller input is additive to the existing touchscreen and keyboard controls.
