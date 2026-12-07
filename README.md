@@ -112,3 +112,7 @@ The backpack crafting menu now includes a reinforced diving suit recipe requirin
 
 ## Craftable underwater mobility
 The backpack crafting menu includes reinforced swim fins requiring 3 sea glass, 2 copper ore, and 1 pearl. Equip or remove them from the equipment controls. Equipped fins increase horizontal underwater swim speed by 50%; the crafted and equipped state is saved with the existing inventory data.
+
+
+## Abyssal exploration
+Deep seabed deposits can contain rare Abyssal Crystals. These deterministic deposits appear only where the seabed is at least 8 meters below the ocean surface and require a pickaxe. The underwater HUD now shows depth and Shelf, Reef, or Abyss zone; the screen tint stays subtle so the underwater view remains readable. Abyssal Crystal counts are shown in the backpack and persist with the existing inventory save.
