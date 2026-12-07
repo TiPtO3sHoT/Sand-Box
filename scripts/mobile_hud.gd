@@ -104,7 +104,8 @@ func _on_inventory_changed(items: Dictionary, status: String) -> void:
 		inventory_label.text = "BACKPACK\nWood %d  Stone %d\nSand %d  Clay %d\nIron %d  Coal %d\nGold %d  Crystal %d" % [
 			int(items.get("wood", 0)), int(items.get("stone", 0)),
 			int(items.get("sand", 0)), int(items.get("clay", 0)),
-			int(items.get("iron_ore", 0)), int(items.get("coal", 0))
+			int(items.get("iron_ore", 0)), int(items.get("coal", 0)),
+			int(items.get("gold_ore", 0)), int(items.get("crystal", 0))
 		]
 	if status_label:
 		status_label.text = status
