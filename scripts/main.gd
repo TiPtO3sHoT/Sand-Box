@@ -196,7 +196,10 @@ func apply_creation_tool(tool_name: String) -> bool:
 	if tool_name == "foundation" or tool_name == "wall" or tool_name == "pillar":
 		return bool(world.call("place_build_piece", point, tool_name))
 	if tool_name == "paint":
-		return bool(world.call("paint_at", point, Color(0.24, 0.42, 0.22), 3.4).get("ok", false))
+		var paint_result: Dictionary = world.call("paint_at", point, Color(0.24, 0.42, 0.22), 3.4)
+		if survival:
+			survival.inventory_changed.emit(survival.get("inventory"), String(paint_result.get("message", "Paint ready.")))
+		return bool(paint_result.get("ok", false))
 	var result: Dictionary = world.call("edit_terrain_at", point, tool_name, 3.4, 0.72)
 	if survival:
 		survival.inventory_changed.emit(survival.get("inventory"), String(result.get("message", "Creation tool ready.")))
