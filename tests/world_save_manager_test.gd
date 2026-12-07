@@ -84,7 +84,8 @@ func _run() -> void:
 		_fail("Voxel edit chunk count changed during save/load: " + JSON.stringify(loaded_voxel_edits))
 		return
 	var loaded_chunk: Dictionary = loaded_voxel_edits[0]
-	if loaded_chunk.get("coordinate", []) != [1, 2, 3]:
+	var loaded_coordinate: Array = loaded_chunk.get("coordinate", [])
+	if loaded_coordinate.size() != 3 or int(loaded_coordinate[0]) != 1 or int(loaded_coordinate[1]) != 2 or int(loaded_coordinate[2]) != 3:
 		_fail("Voxel edit chunk coordinates changed during save/load: " + JSON.stringify(loaded_chunk))
 		return
 	var loaded_edits: Array = loaded_chunk.get("edits", [])
