@@ -12,6 +12,8 @@ var world_environment: WorldEnvironment
 var sun_light: DirectionalLight3D
 var day_clock := 0.25
 const DAY_LENGTH_SECONDS := 720.0
+var quality_level := "medium"
+var settings_config := ConfigFile.new()
 
 func _ready() -> void:
 	save_manager = Node.new()
@@ -22,6 +24,8 @@ func _ready() -> void:
 	loaded_world_data = save_manager.call("load_world_data", world_id)
 	world_name = String(loaded_world_data.get("world_name", "My First World"))
 	world_seed = int(loaded_world_data.get("world_seed", randi()))
+	if settings_config.load("user://terra_settings.cfg") == OK:
+		quality_level = String(settings_config.get_value("graphics", "quality", "medium"))
 	_setup_environment()
 	_setup_player()
 	_setup_world()
@@ -97,6 +101,7 @@ func _setup_world() -> void:
 	world.set_script(load("res://scripts/world_streamer.gd"))
 	add_child(world)
 	world.call("configure", player, world_seed, loaded_world_data.get("harvested_objects", []), loaded_world_data.get("paint_deltas", []), loaded_world_data.get("placed_objects", []))
+	world.call("set_quality_preset", quality_level)
 	survival.call("configure_world", world)
 	world.call("restore_terrain_deltas", loaded_world_data.get("terrain_deltas", []))
 	var saved_inventory: Variant = loaded_world_data.get("inventory", {})
@@ -117,6 +122,20 @@ func _setup_hud() -> void:
 	hud.set("survival", survival)
 	hud.set("main_node", self)
 	add_child(hud)
+
+func set_graphics_quality(preset: String) -> bool:
+	var normalized := preset.to_lower()
+	if normalized not in ["low", "medium", "high"]:
+		return false
+	quality_level = normalized
+	settings_config.set_value("graphics", "quality", quality_level)
+	if settings_config.save("user://terra_settings.cfg") != OK:
+		push_warning("Terra graphics setting could not be saved.")
+	if is_instance_valid(world):
+		world.call("set_quality_preset", quality_level)
+	if is_instance_valid(sun_light):
+		sun_light.shadow_enabled = quality_level != "low"
+	return true
 
 func save_world() -> bool:
 	if not is_instance_valid(save_manager) or not is_instance_valid(player) or not is_instance_valid(world) or not is_instance_valid(survival):
