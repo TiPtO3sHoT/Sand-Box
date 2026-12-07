@@ -364,7 +364,7 @@ func _physics_process(delta: float) -> void:
 		var floor_y := maxf(_terrain_height(ship_root.global_position.x, ship_root.global_position.z), WATER_LEVEL)
 		ship_root.global_position.y = move_toward(ship_root.global_position.y, floor_y, 5.0 * delta)
 		velocity.y = 0.0
-	elif environment_mode == "water" and not autopilot_enabled and manual_vertical >= 0.0:
+	elif environment_mode == "water" and not autopilot_enabled and absf(manual_vertical) < 0.01:
 		ship_root.global_position.y = move_toward(ship_root.global_position.y, WATER_LEVEL, 2.2 * delta)
 		if absf(ship_root.global_position.y - WATER_LEVEL) < 0.05:
 			velocity.y = 0.0
