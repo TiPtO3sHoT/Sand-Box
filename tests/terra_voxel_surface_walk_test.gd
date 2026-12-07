@@ -55,6 +55,12 @@ func _run_test() -> void:
 		await physics_frame
 		gravity.call("move_character", Vector2.ZERO, 1.0 / 60.0)
 	if not body.is_on_floor():
+		var mesh_instance := chunk.get("mesh_instance") as MeshInstance3D
+		var mesh_surface_count := mesh_instance.mesh.get_surface_count() if is_instance_valid(mesh_instance) and mesh_instance.mesh != null else -1
+		var face_count := 0
+		if collision_shape.shape is ConcavePolygonShape3D:
+			face_count = (collision_shape.shape as ConcavePolygonShape3D).get_faces().size()
+		print("SURFACE WALK DIAGNOSTICS: surface_y=", surface_point.y, " chunk=", coordinate, " mesh_surfaces=", mesh_surface_count, " vertices=", chunk.get("last_rebuild_vertex_count"), " collision_faces=", face_count, " body=", body.position, " velocity=", body.velocity, " up=", body.up_direction, " floor=", body.is_on_floor())
 		_fail("A character falling onto the generated spherical surface must land on voxel collision.")
 		return
 	var radius_before := body.position.length()
