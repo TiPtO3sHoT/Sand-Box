@@ -431,10 +431,6 @@ func _open_backpack_menu() -> void:
 	inventory_filter.add_item("EQUIPMENT")
 	inventory_filter.add_item("CONSUMABLES")
 	layout.add_child(inventory_filter)
-	inventory_filter.item_selected.connect(func(index: int):
-		var selected_category := ["ALL", "MATERIALS", "TOOLS", "EQUIPMENT", "CONSUMABLES"][index]
-		_refresh_backpack_inventory(inventory_grid, selected_category, item_detail_title, item_detail_text)
-	)
 	var item_detail_title := Label.new()
 	item_detail_title.text = "SELECT AN ITEM"
 	item_detail_title.add_theme_font_size_override("font_size", 16)
@@ -444,6 +440,10 @@ func _open_backpack_menu() -> void:
 	item_detail_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	item_detail_text.custom_minimum_size = Vector2(0, 48)
 	layout.add_child(item_detail_text)
+	inventory_filter.item_selected.connect(func(index: int):
+		var selected_category := ["ALL", "MATERIALS", "TOOLS", "EQUIPMENT", "CONSUMABLES"][index]
+		_refresh_backpack_inventory(inventory_grid, selected_category, item_detail_title, item_detail_text)
+	)
 	var equipment_heading := Label.new()
 	equipment_heading.text = "EQUIPMENT"
 	equipment_heading.add_theme_font_size_override("font_size", 18)
