@@ -200,3 +200,7 @@ Terra's menu controls receive automatic focus when opened. The controller's stan
 
 ## Controller-friendly backpack inventory
 Backpack inventory entries are focusable controls rather than passive text rows. Controller users can move focus through item stacks, confirm a selection to see its name and quantity in the status area, and scroll the inventory or recipe list with focus-follow behavior. Crafting buttons remain directly focusable and usable through the existing UI navigation.
+
+
+## Contextual backpack item actions
+Oxygen Capsule stacks expose a dedicated USE control beside the selected inventory entry. It is enabled only when the player is underwater, has at least one capsule, and is below maximum oxygen. The action uses the existing validated oxygen restoration path and refreshes the backpack after use; other inventory items remain selection-only unless they have a supported dedicated equipment action.
