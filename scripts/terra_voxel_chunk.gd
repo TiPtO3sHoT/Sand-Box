@@ -62,7 +62,14 @@ func rebuild_geometry() -> bool:
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		last_rebuild_vertex_count = vertices.size()
 	if collision_enabled and is_instance_valid(collision_shape):
-		collision_shape.shape = mesh.create_trimesh_shape() if mesh.get_surface_count() > 0 else null
+		if mesh.get_surface_count() > 0:
+			var collision_mesh := mesh.create_trimesh_shape() as ConcavePolygonShape3D
+			# Planet caves expose the inside of a solid shell while surface
+			# explorers approach the outside. Accept either face orientation.
+			collision_mesh.backface_collision_enabled = true
+			collision_shape.shape = collision_mesh
+		else:
+			collision_shape.shape = null
 	return true
 
 func get_save_data() -> Dictionary:
