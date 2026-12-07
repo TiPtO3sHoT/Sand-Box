@@ -336,7 +336,9 @@ func _create_world() -> void:
 	var new_id := String(save_manager.call("create_world", clean_name, randi(), selected_style))
 	if new_id.is_empty() or not bool(save_manager.call("set_active_world", new_id)):
 		status_label.text = "World creation failed."
-		detail_label.text = "Terra could not save this world. Existing worlds were left untouched."
+		var storage_error := String(save_manager.call("get_last_storage_error")) if save_manager.has_method("get_last_storage_error") else ""
+		detail_label.text = "Terra could not save this world. " + (storage_error if not storage_error.is_empty() else "Storage did not confirm the save. Existing worlds were left untouched.")
+		_refresh_world_menu()
 		return
 	_launch_game("Generating " + clean_name + " (" + selected_style + ")...")
 
