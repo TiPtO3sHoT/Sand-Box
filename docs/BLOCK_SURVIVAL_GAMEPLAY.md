@@ -1,0 +1,35 @@
+# Block Survival Gameplay
+
+The Android-first entry scene is `scenes/block_survival.tscn`, configured as the project main scene.
+
+## Current playable systems
+
+- Seeded 5x5 chunk terrain with rolling elevation, forest/desert regions, trees, cave pockets, and coal/iron/gold/crystal ore.
+- First-person character controller with touch-look, movement joystick, jump, sprint, and keyboard support.
+- Exposed-face voxel chunk meshes and chunk-level concave collision.
+- Mine/place loop, six visible hotbar slots, extended block cycling, and backpack inventory.
+- Crafting: wood to planks, planks to sticks, stone and sticks to a stone pickaxe, coal and sticks to torches.
+- Ore mining requires a crafted stone pickaxe.
+- Hostile cube creatures pursue and damage the player; attack drops fruit.
+- Health, hunger, fruit consumption, respawn, day/night lighting, ocean surface, and basic swimming.
+- Local save data includes seed, edits, inventory, player position, health, hunger, and day clock.
+
+## Touch controls
+
+- Drag on the left side to move.
+- Drag on the right side to look around.
+- JUMP and RUN control movement.
+- MINE and PLACE interact with the targeted block.
+- ATTACK damages a targeted hostile creature.
+- CRAFT opens recipes; BAG opens the backpack; EAT consumes fruit.
+- BLOCK cycles the selected placeable block; tap a hotbar slot to select one of the first six blocks.
+
+## Validation
+
+Run `tests/block_survival_scene_test.gd` with Godot 4.3 headless. It verifies player/camera creation, seeded terrain, chunk geometry metadata, collision, controls, hostile creature spawn, crafting, food consumption, hotbar, ocean node, and saved world data.
+
+The Android workflow exports a debug APK and verifies that the project imports and the configured main scene launches. That is not a substitute for installation, thermal/frame-time profiling, and physical touchscreen playtesting on the target Samsung Galaxy A15.
+
+## Deliberate first-pass limits
+
+This is an original voxel-survival foundation, not a reproduction of Minecraft code, art, branding, or proprietary content. The current world is bounded to a 5x5 chunk starting area; it does not yet have infinite streaming, a full liquid simulation, broad animal/ecosystem AI, multiplayer, redstone-like logic, advanced structures, or the complete depth of a commercial survival sandbox.
