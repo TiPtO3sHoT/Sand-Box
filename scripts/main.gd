@@ -43,8 +43,39 @@ var day_clock := 0.25
 const DAY_LENGTH_SECONDS := 720.0
 var quality_level := "low"
 var settings_config := ConfigFile.new()
+var startup_diagnostics := ConfigFile.new()
+var startup_status_label: Label
+
+func _record_startup_stage(stage: String) -> void:
+	startup_diagnostics.set_value("startup", "last_stage", stage)
+	startup_diagnostics.set_value("startup", "timestamp", Time.get_datetime_string_from_system())
+	var save_result := startup_diagnostics.save("user://terra_startup_diagnostics.cfg")
+	if save_result != OK:
+		push_warning("Terra could not save startup diagnostics.")
+	if is_instance_valid(startup_status_label):
+		startup_status_label.text = "Terra startup: " + stage
+
+func _create_startup_diagnostic_overlay(previous_stage: String) -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "StartupDiagnostics"
+	layer.layer = 100
+	startup_status_label = Label.new()
+	startup_status_label.name = "StartupStatus"
+	startup_status_label.position = Vector2(14.0, 14.0)
+	startup_status_label.size = Vector2(900.0, 72.0)
+	startup_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	startup_status_label.add_theme_font_size_override("font_size", 18)
+	startup_status_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.48))
+	startup_status_label.text = "Previous startup stopped at: " + previous_stage
+	layer.add_child(startup_status_label)
+	add_child(layer)
 
 func _ready() -> void:
+	startup_diagnostics.load("user://terra_startup_diagnostics.cfg")
+	var previous_stage := String(startup_diagnostics.get_value("startup", "last_stage", "No previous diagnostic"))
+	_create_startup_diagnostic_overlay(previous_stage)
+	_record_startup_stage("loading saved world")
+	await get_tree().process_frame
 	save_manager = Node.new()
 	save_manager.name = "WorldSaveManager"
 	save_manager.set_script(load("res://scripts/world_save_manager.gd"))
@@ -68,20 +99,34 @@ func _ready() -> void:
 		var mobile_quality_configured := bool(settings_config.get_value("graphics", "mobile_quality_configured", false))
 		if not is_mobile_device or mobile_quality_configured:
 			quality_level = saved_quality
+	_record_startup_stage("creating environment")
 	_setup_environment()
+	await get_tree().process_frame
+	_record_startup_stage("creating player")
 	_setup_impact_feedback()
 	_setup_player()
+	await get_tree().process_frame
+	_record_startup_stage("generating terrain and loading saved objects")
 	_setup_world()
+	await get_tree().process_frame
+	_record_startup_stage("building spacecraft")
 	_setup_ship()
+	await get_tree().process_frame
+	_record_startup_stage("setting up lighting and weather")
 	_setup_lighting()
 	_setup_weather()
+	await get_tree().process_frame
+	_record_startup_stage("loading wildlife and atmosphere")
 	_setup_ambient_wildlife()
 	_setup_ambient_fireflies()
 	_setup_ambient_butterflies()
 	_setup_ambient_soundscape()
 	_setup_ambient_clouds()
+	await get_tree().process_frame
+	_record_startup_stage("creating interface")
 	_setup_hud()
 	_restore_player_state()
+	_record_startup_stage("complete")
 	print("Terra world: ", world_name, " (", world_seed, ")")
 
 func _setup_environment() -> void:
