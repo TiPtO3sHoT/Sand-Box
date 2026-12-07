@@ -13,7 +13,7 @@
 - [x] Add seeded meandering river corridors, carved banks, and subtle eroded ridge detail.
 - [x] Add seeded enclosed ponds, carved basins, and chunked shoreline water surfaces.
 - [x] Add deterministic ground-cover and rock scatter; existing trees/resources remain seeded.
-- [ ] Add distance-based vegetation LOD and geology layers.
+- [x] Add distance-based tree detail LOD; geology layers remain planned.
 - [x] Seeded procedural terrain is restored from a saved world seed.
 
 ## Milestone 3 — Survival interactions
