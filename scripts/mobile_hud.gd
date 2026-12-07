@@ -1411,6 +1411,8 @@ func _update_controller_input(delta: float) -> Vector2:
 			if controller_vibration_enabled:
 				Input.start_joy_vibration(controller_id, 0.18, 0.35, 0.12)
 		controller_previous_buttons[action] = down
+		if _close_topmost_menu(false):
+			break
 	controller_previous_buttons["ascend"] = ascend_down
 	controller_previous_buttons["dive"] = dive_down
 	return movement
@@ -1571,12 +1573,12 @@ func _process(delta: float) -> void:
 				oxygen_depleted_announced = true
 				if is_instance_valid(status_label):
 					status_label.text = "Oxygen depleted! Emergency ascent assist activated."
-	var menu_open := _close_topmost_menu(false)
 	var keys := Vector2(
 		float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
 		float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
 	)
 	var controller_movement := _update_controller_input(delta)
+	var menu_open := _close_topmost_menu(false)
 	var input_vector := Vector2.ZERO if menu_open else (controller_movement if controller_movement.length() > 0.1 else (keys if keys.length() > 0.1 else joystick_value))
 	if menu_open:
 		dive_vertical_input = 0.0
