@@ -42,6 +42,7 @@ func _draw() -> void:
 	draw_circle(center, cell_size * 0.72, Color(0.95, 0.95, 0.86))
 	draw_arc(center, cell_size * 0.95, 0.0, TAU, 24, Color(0.08, 0.12, 0.1), 2.0)
 	draw_string(ThemeDB.fallback_font, origin + Vector2(8.0, 18.0), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.95, 0.97, 0.9))
+	draw_string(ThemeDB.fallback_font, origin + Vector2(8.0, side - 10.0), "X %.1f m   Z %.1f m" % [center_x, center_z], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.98, 0.98, 0.92))
 
 func _terrain_color(world_x: float, world_z: float, elevation: float) -> Color:
 	var river_x := float(world.call("get_river_center_x", world_z))
