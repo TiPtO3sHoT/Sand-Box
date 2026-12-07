@@ -282,8 +282,43 @@ func _open_exploration_map() -> void:
 	map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map_view.custom_minimum_size = Vector2(280, 280)
-	map_view.call("configure", main_node.get("world"), player)
+	map_view.call("configure", main_node.get("world"), player, main_node.get("map_markers"))
 	layout.add_child(map_view)
+	var waypoint_row := HBoxContainer.new()
+	var marker_list := Label.new()
+	marker_list.text = _format_map_markers()
+	marker_list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	marker_list.custom_minimum_size = Vector2(0, 42)
+	var waypoint_name := LineEdit.new()
+	waypoint_name.placeholder_text = "Waypoint name"
+	waypoint_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	waypoint_row.add_child(waypoint_name)
+	var add_waypoint := Button.new()
+	add_waypoint.text = "MARK HERE"
+	add_waypoint.custom_minimum_size = Vector2(112, 44)
+	add_waypoint.pressed.connect(func():
+		if bool(main_node.call("add_map_marker", waypoint_name.text)):
+			waypoint_name.clear()
+			map_view.call("set_markers", main_node.get("map_markers"))
+			marker_list.text = _format_map_markers()
+			_on_inventory_changed(survival.get("inventory"), "Waypoint saved to this world.")
+		else:
+			_on_inventory_changed(survival.get("inventory"), "Enter a name. A world can hold up to 20 waypoints.")
+	)
+	waypoint_row.add_child(add_waypoint)
+	var remove_waypoint := Button.new()
+	remove_waypoint.text = "REMOVE LAST"
+	remove_waypoint.custom_minimum_size = Vector2(112, 44)
+	remove_waypoint.pressed.connect(func():
+		var markers: Array = main_node.get("map_markers")
+		if not markers.is_empty() and bool(main_node.call("remove_map_marker", markers.size() - 1)):
+			map_view.call("set_markers", main_node.get("map_markers"))
+			marker_list.text = _format_map_markers()
+			_on_inventory_changed(survival.get("inventory"), "Last waypoint removed.")
+	)
+	waypoint_row.add_child(remove_waypoint)
+	layout.add_child(waypoint_row)
+	layout.add_child(marker_list)
 	var legend := Label.new()
 	legend.text = "Green: lowland / forest     Tan: shore     Blue: water / rivers     Grey: high rock"
 	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -295,6 +330,16 @@ func _open_exploration_map() -> void:
 	layout.add_child(close_button)
 	window.close_requested.connect(window.queue_free)
 	window.popup_centered()
+
+func _format_map_markers() -> String:
+	var markers: Array = main_node.get("map_markers")
+	if markers.is_empty():
+		return "No waypoints saved yet."
+	var lines: Array[String] = ["WAYPOINTS"]
+	for index in range(markers.size()):
+		var marker: Dictionary = markers[index]
+		lines.append("%d. %s  (%.0f, %.0f)" % [index + 1, String(marker.get("name", "Marker")), float(marker.get("x", 0.0)), float(marker.get("z", 0.0))])
+	return "\n".join(lines)
 
 func _open_quality_menu() -> void:
 	var window := Window.new()

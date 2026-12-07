@@ -9,6 +9,7 @@ var survival: Node
 var impact_feedback: Node3D
 var save_manager: Node
 var loaded_world_data: Dictionary = {}
+var map_markers: Array = []
 var world_environment: WorldEnvironment
 var sun_light: DirectionalLight3D
 var day_clock := 0.25
@@ -24,6 +25,7 @@ func _ready() -> void:
 	world_id = save_manager.call("get_active_world_id")
 	loaded_world_data = save_manager.call("load_world_data", world_id)
 	world_name = String(loaded_world_data.get("world_name", "My First World"))
+	map_markers = loaded_world_data.get("map_markers", []).duplicate(true)
 	world_seed = int(loaded_world_data.get("world_seed", randi()))
 	if settings_config.load("user://terra_settings.cfg") == OK:
 		quality_level = String(settings_config.get_value("graphics", "quality", "medium"))
@@ -158,13 +160,33 @@ func save_world() -> bool:
 		survival.get("inventory"),
 		world.call("get_harvested_save_data"),
 		world.call("get_paint_save_data"),
-		world.call("get_placed_objects_save_data")
+		world.call("get_placed_objects_save_data"),
+		map_markers
 	))
 	if saved:
 		print("Terra world saved: ", world_name)
 	else:
 		push_warning("Terra world save failed.")
 	return saved
+
+func add_map_marker(marker_name: String) -> bool:
+	var clean_name := marker_name.strip_edges()
+	if clean_name.is_empty() or map_markers.size() >= 20 or not is_instance_valid(player):
+		return false
+	map_markers.append({
+		"name": clean_name.substr(0, 28),
+		"x": snappedf(player.global_position.x, 1.0),
+		"z": snappedf(player.global_position.z, 1.0)
+	})
+	save_world()
+	return true
+
+func remove_map_marker(marker_index: int) -> bool:
+	if marker_index < 0 or marker_index >= map_markers.size():
+		return false
+	map_markers.remove_at(marker_index)
+	save_world()
+	return true
 
 func get_world_library() -> Array:
 	return save_manager.call("list_worlds")
