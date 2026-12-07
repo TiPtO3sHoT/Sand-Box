@@ -71,6 +71,28 @@ func _draw() -> void:
 			continue
 		draw_circle(marker_point, cell_size * 0.85, Color(1.0, 0.68, 0.22))
 		draw_string(ThemeDB.fallback_font, marker_point + Vector2(5.0, -5.0), str(marker_index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.08, 0.08, 0.08))
+	var nearest: Dictionary = {}
+	if is_instance_valid(main_node):
+		nearest = main_node.call("get_nearest_waypoint")
+	if not nearest.is_empty():
+		var dx := float(nearest.get("x", center_x)) - center_x
+		var dz := float(nearest.get("z", center_z)) - center_z
+		var target_offset := Vector2(dx, dz) / METERS_PER_CELL * cell_size
+		var target_direction := target_offset.normalized()
+		var max_radius := side * 0.43
+		var target_point := center + target_offset
+		if target_offset.length() > max_radius:
+			target_point = center + target_direction * max_radius
+		draw_line(center, target_point, Color(1.0, 0.78, 0.24), 2.5)
+		draw_circle(target_point, cell_size * 1.0, Color(1.0, 0.72, 0.18))
+		var nav_text := "NEAREST: %s  •  %.0f m  •  %s %.0f°" % [
+			String(nearest.get("name", "Waypoint")),
+			float(nearest.get("distance", 0.0)),
+			String(nearest.get("direction", "N")),
+			float(nearest.get("bearing", 0.0))
+		]
+		draw_rect(Rect2(origin + Vector2(4.0, 24.0), Vector2(side - 8.0, 24.0)), Color(0.015, 0.025, 0.025, 0.82))
+		draw_string(ThemeDB.fallback_font, origin + Vector2(9.0, 41.0), nav_text, HORIZONTAL_ALIGNMENT_LEFT, side - 18.0, 12, Color(1.0, 0.92, 0.67))
 	draw_circle(center, cell_size * 0.72, Color(0.95, 0.95, 0.86))
 	draw_arc(center, cell_size * 0.95, 0.0, TAU, 24, Color(0.08, 0.12, 0.1), 2.0)
 	draw_string(ThemeDB.fallback_font, origin + Vector2(8.0, 18.0), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.95, 0.97, 0.9))

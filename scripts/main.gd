@@ -210,6 +210,30 @@ func remove_map_marker(marker_index: int) -> bool:
 	save_world()
 	return true
 
+func get_nearest_waypoint() -> Dictionary:
+	if not is_instance_valid(player) or map_markers.is_empty():
+		return {}
+	var nearest: Dictionary = {}
+	var nearest_distance := INF
+	for marker in map_markers:
+		if not marker is Dictionary:
+			continue
+		var dx := float(marker.get("x", 0.0)) - player.global_position.x
+		var dz := float(marker.get("z", 0.0)) - player.global_position.z
+		var distance := Vector2(dx, dz).length()
+		if distance < nearest_distance:
+			nearest_distance = distance
+			var bearing := fposmod(rad_to_deg(atan2(dx, -dz)), 360.0)
+			nearest = marker.duplicate(true)
+			nearest["distance"] = distance
+			nearest["bearing"] = bearing
+			nearest["direction"] = _compass_direction(bearing)
+	return nearest
+
+func _compass_direction(bearing: float) -> String:
+	var directions := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+	return directions[int(floorf(fposmod(bearing + 22.5, 360.0) / 45.0)) % directions.size()]
+
 func get_world_library() -> Array:
 	return save_manager.call("list_worlds")
 
