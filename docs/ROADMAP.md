@@ -49,6 +49,7 @@
 - [x] Add craftable reinforced swim fins that increase horizontal underwater swim speed by 50%.
 - [x] Add rare, deterministic Abyssal Crystal deposits to seabeds at least 8 meters deep, plus a depth/zone HUD and a lighter underwater tint.
 - [x] Add a craftable and equippable Abyssal Rebreather using deep-sea crystals, adding 15 seconds to maximum underwater oxygen.
+- [x] Add a craftable Abyssal Lantern with a camera-following cyan light for dark underwater exploration.
 - [x] Seeded landmark variety: Ancient Standing Stones, Abandoned Campsites, and Mineral Outcrops, with proximity discovery and persistent map markers.
 - [x] Selectable clear, overcast, and rain weather with mobile-scaled rain particles, fog, and weather-aware lighting.
 - [x] Persist weather independently in each world save, with older worlds defaulting safely to clear skies.
@@ -162,3 +163,12 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Save and reload with the rebreather crafted and equipped; confirm both inventory values persist.
 - [ ] Verify oxygen HUD maximum and refill behavior remain correct with relic and diving-suit bonuses combined.
 - [ ] Check backpack controls and underwater HUD readability on the Galaxy A15.
+
+
+## Abyssal Lantern validation
+- [ ] Gather 1 Abyssal Crystal, 2 sea glass, and 1 copper ore; craft one Abyssal Lantern.
+- [ ] Confirm crafting fails cleanly when any ingredient is insufficient and consumes no partial costs.
+- [ ] Toggle the lantern on and confirm a cool cyan light follows the camera with an 18-meter range.
+- [ ] Toggle it off and confirm the light node is removed; verify it does not consume the crafted lantern.
+- [ ] Save/reload and confirm the crafted lantern remains in inventory while the light starts switched off.
+- [ ] Inspect light readability, performance, and backpack button sizing on Low/Medium/High and the Galaxy A15.

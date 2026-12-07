@@ -8,13 +8,14 @@ var world: Node3D
 var active_tool := "shovel"
 var held_torch: Node3D
 var held_flashlight: SpotLight3D
+var held_abyssal_lantern: OmniLight3D
 var inventory: Dictionary = {
 	"wood": 0, "stone": 0, "sand": 0, "clay": 0, "soil": 0,
 	"iron_ore": 0, "coal": 0, "gold_ore": 0, "crystal": 0,
 	"copper_ore": 0, "sea_glass": 0, "pearl": 0, "abyssal_crystal": 0, "ancient_artifact": 0,
 	"relic_compass": 0, "relic_urn": 0, "relic_tablet": 0,
 	"diving_suit": 0, "diving_suit_equipped": 0, "swim_fins": 0, "swim_fins_equipped": 0,
-	"abyssal_rebreather": 0, "abyssal_rebreather_equipped": 0,
+	"abyssal_rebreather": 0, "abyssal_rebreather_equipped": 0, "abyssal_lantern": 0,
 	"wood_plank": 0, "stone_brick": 0, "campfire_kit": 0, "torch": 0, "flashlight": 0
 }
 var tools: Array[String] = ["axe", "shovel", "pickaxe", "map", "flashlight"]
@@ -27,7 +28,8 @@ const CRAFTING_RECIPES: Dictionary = {
 	"flashlight": {"name": "Flashlight", "output": 1, "cost": {"wood": 2, "iron_ore": 3, "crystal": 1}, "description": "A focused rechargeable-style beam; no battery drain yet."},
 	"diving_suit": {"name": "Reinforced Diving Suit", "output": 1, "cost": {"sea_glass": 4, "copper_ore": 3, "pearl": 1}, "description": "A pressure-resistant suit. Equip it for 10 extra seconds of underwater oxygen."},
 	"swim_fins": {"name": "Reinforced Swim Fins", "output": 1, "cost": {"sea_glass": 3, "copper_ore": 2, "pearl": 1}, "description": "Equip these fins to swim 50% faster underwater."},
-	"abyssal_rebreather": {"name": "Abyssal Rebreather", "output": 1, "cost": {"abyssal_crystal": 2, "copper_ore": 2, "sea_glass": 2}, "description": "A crystal-powered breathing regulator. Equip it for 15 extra seconds of underwater oxygen."}
+	"abyssal_rebreather": {"name": "Abyssal Rebreather", "output": 1, "cost": {"abyssal_crystal": 2, "copper_ore": 2, "sea_glass": 2}, "description": "A crystal-powered breathing regulator. Equip it for 15 extra seconds of underwater oxygen."},
+	"abyssal_lantern": {"name": "Abyssal Lantern", "output": 1, "cost": {"abyssal_crystal": 1, "sea_glass": 2, "copper_ore": 1}, "description": "A cool crystal-powered light that follows your view and illuminates dark underwater spaces."}
 }
 
 func get_crafting_recipes() -> Dictionary:
@@ -172,6 +174,33 @@ func toggle_flashlight() -> bool:
 	held_flashlight = beam
 	inventory_changed.emit(inventory, "Flashlight on. Focused beam follows your view.")
 	return true
+
+func toggle_abyssal_lantern() -> bool:
+	if is_instance_valid(held_abyssal_lantern):
+		held_abyssal_lantern.queue_free()
+		held_abyssal_lantern = null
+		inventory_changed.emit(inventory, "Abyssal Lantern switched off.")
+		return true
+	if int(inventory.get("abyssal_lantern", 0)) < 1:
+		inventory_changed.emit(inventory, "Craft an Abyssal Lantern first.")
+		return false
+	if not is_instance_valid(player):
+		return false
+	var camera := player.get_node_or_null("CameraPivot/Camera3D") as Camera3D
+	if camera == null:
+		return false
+	held_abyssal_lantern = OmniLight3D.new()
+	held_abyssal_lantern.name = "HeldAbyssalLantern"
+	held_abyssal_lantern.position = Vector3(0.0, -0.12, -0.2)
+	held_abyssal_lantern.light_color = Color(0.30, 0.88, 1.0)
+	held_abyssal_lantern.light_energy = 1.8
+	held_abyssal_lantern.omni_range = 18.0
+	held_abyssal_lantern.omni_attenuation = 1.15
+	held_abyssal_lantern.shadow_enabled = false
+	camera.add_child(held_abyssal_lantern)
+	inventory_changed.emit(inventory, "Abyssal Lantern on. Cool crystal light follows your view.")
+	return true
+
 
 func place_campfire() -> bool:
 	if int(inventory.get("campfire_kit", 0)) < 1:
