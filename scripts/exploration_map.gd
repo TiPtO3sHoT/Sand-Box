@@ -1,0 +1,61 @@
+extends Control
+## Lightweight live local-area map. North is up; the player remains centered.
+
+var world: Node3D
+var player: Node3D
+var refresh_elapsed := 0.0
+const GRID_CELLS := 31
+const METERS_PER_CELL := 5.0
+const MAP_RADIUS := GRID_CELLS * METERS_PER_CELL * 0.5
+
+func configure(world_node: Node3D, player_node: Node3D) -> void:
+	world = world_node
+	player = player_node
+	queue_redraw()
+
+func _process(delta: float) -> void:
+	refresh_elapsed += delta
+	if refresh_elapsed >= 0.75:
+		refresh_elapsed = 0.0
+		queue_redraw()
+
+func _draw() -> void:
+	var side := minf(size.x, size.y)
+	if side <= 0.0 or not is_instance_valid(world) or not is_instance_valid(player):
+		return
+	var origin := Vector2((size.x - side) * 0.5, (size.y - side) * 0.5)
+	var cell_size := side / float(GRID_CELLS)
+	var center_x := player.global_position.x
+	var center_z := player.global_position.z
+	for grid_z in range(GRID_CELLS):
+		for grid_x in range(GRID_CELLS):
+			var sample_x := center_x + (float(grid_x) - float(GRID_CELLS) * 0.5) * METERS_PER_CELL
+			var sample_z := center_z + (float(grid_z) - float(GRID_CELLS) * 0.5) * METERS_PER_CELL
+			var elevation := float(world.call("get_height_at", sample_x, sample_z))
+			var color := _terrain_color(sample_x, sample_z, elevation)
+			draw_rect(Rect2(origin.x + float(grid_x) * cell_size, origin.y + float(grid_z) * cell_size, cell_size + 0.5, cell_size + 0.5), color)
+	draw_rect(Rect2(origin, Vector2(side, side)), Color(0.78, 0.84, 0.78), false, 2.0)
+	var center := origin + Vector2(side * 0.5, side * 0.5)
+	var forward := -player.global_transform.basis.z
+	var heading := Vector2(forward.x, forward.z).normalized()
+	draw_line(center, center + heading * (cell_size * 2.2), Color(1.0, 0.92, 0.55), 3.0)
+	draw_circle(center, cell_size * 0.72, Color(0.95, 0.95, 0.86))
+	draw_arc(center, cell_size * 0.95, 0.0, TAU, 24, Color(0.08, 0.12, 0.1), 2.0)
+	draw_string(ThemeDB.fallback_font, origin + Vector2(8.0, 18.0), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.95, 0.97, 0.9))
+	draw_string(ThemeDB.fallback_font, origin + Vector2(8.0, side - 10.0), "X %.1f m   Z %.1f m" % [center_x, center_z], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.98, 0.98, 0.92))
+
+func _terrain_color(world_x: float, world_z: float, elevation: float) -> Color:
+	var river_x := float(world.call("get_river_center_x", world_z))
+	if absf(world_x - river_x) < 7.5:
+		return Color(0.16, 0.38, 0.54)
+	if elevation <= -1.7:
+		return Color(0.18, 0.43, 0.59)
+	if elevation < 0.8:
+		return Color(0.68, 0.61, 0.42)
+	if elevation > 11.0:
+		return Color(0.72, 0.75, 0.73)
+	if elevation > 6.5:
+		return Color(0.42, 0.43, 0.36)
+	if elevation > 2.5:
+		return Color(0.36, 0.48, 0.34)
+	return Color(0.43, 0.53, 0.34)
