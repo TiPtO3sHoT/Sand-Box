@@ -49,11 +49,33 @@ func _run_test() -> void:
 	if collision_chunks < 20:
 		_fail("Generated terrain is missing chunk-level collision.")
 		return
+	var mobs: Array = game.get("mobs")
+	if mobs.size() < 4:
+		_fail("The survival world did not spawn hostile creatures.")
+		return
+	if not game.has_method("_craft_recipe") or not game.has_method("_eat_food") or not game.has_method("_attack_target"):
+		_fail("Crafting, food, or combat systems are missing.")
+		return
+	var inventory: Dictionary = game.get("inventory")
+	inventory[6] = 1
+	game.call("_craft_recipe", 1)
+	if int(inventory.get(11, 0)) != 4 or int(inventory.get(6, 0)) != 0:
+		_fail("The wood-to-planks crafting recipe did not consume and produce the right items.")
+		return
+	inventory[15] = 1
+	game.set("hunger", 10.0)
+	game.call("_eat_food")
+	if int(inventory.get(15, 0)) != 0 or float(game.get("hunger")) <= 10.0:
+		_fail("Eating food did not restore hunger.")
+		return
+	if game.get_node_or_null("CanvasLayer/Hotbar") == null:
+		_fail("The visible hotbar is missing.")
+		return
 	for action in ["move_forward","move_back","move_left","move_right","jump","sprint"]:
 		if not InputMap.has_action(action):
 			_fail("Missing player input mapping: " + action)
 			return
-	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, seeded terrain, visible chunk meshes, collision, and controls.")
+	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, mobs, crafting, food, and hotbar.")
 	quit(0)
 
 func _fail(message: String) -> void:
