@@ -259,7 +259,12 @@ func get_harvested_save_data() -> Array:
 	result.sort()
 	return result
 
-func dig_at(world_position: Vector3, radius: float = DIG_RADIUS, depth: float = DIG_DEPTH) -> Dictionary:
+func dig_at(world_position: Vector3, radius: float = DIG_RADIUS, depth: float = DIG_DEPTH, tool_name: String = "shovel") -> Dictionary:
+	if tool_name != "shovel" and tool_name != "pickaxe":
+		return {"ok": false, "message": "Equip a shovel or pickaxe to mine terrain."}
+	if tool_name == "pickaxe":
+		radius = minf(radius, 2.0)
+		depth = minf(depth, 0.72)
 	var grid_step := CHUNK_SIZE / float(GRID_STEPS)
 	var center_x := roundi(world_position.x / grid_step)
 	var center_z := roundi(world_position.z / grid_step)
@@ -289,7 +294,32 @@ func dig_at(world_position: Vector3, radius: float = DIG_RADIUS, depth: float = 
 		return {"ok": false, "message": "That spot is already at the digging limit."}
 	_push_edit("terrain", before, after)
 	_rebuild_chunks_near(center_world_x, center_world_z, radius + grid_step)
-	return {"ok": true, "amount": 1, "message": "Dug the ground and collected a soil sample."}
+	if tool_name == "shovel":
+		return {"ok": true, "resource": "soil", "amount": 1, "message": "Collected a soil sample."}
+	# Surface mineral seams are deterministic per world seed and location. This
+	# gives the pickaxe a distinct mining loop without pretending the heightfield
+	# already supports underground tunnels or caves.
+	var seam := geology_noise.get_noise_2d(world_position.x * 1.7, world_position.z * 1.7)
+	var resource := "stone"
+	var amount := 2
+	var message := "Mined rough stone."
+	if seam > 0.86:
+		resource = "gold_ore"
+		amount = 1
+		message = "Found a trace of gold in the exposed seam."
+	elif seam > 0.68:
+		resource = "iron_ore"
+		amount = 1
+		message = "Extracted iron ore from the exposed seam."
+	elif seam < -0.86:
+		resource = "crystal"
+		amount = 1
+		message = "Discovered a crystal deposit."
+	elif seam < -0.68:
+		resource = "copper_ore"
+		amount = 1
+		message = "Extracted copper ore from the exposed seam."
+	return {"ok": true, "resource": resource, "amount": amount, "message": message}
 
 func _rebuild_chunks_near(world_x: float, world_z: float, radius: float) -> void:
 	for key in loaded_chunks.keys():
