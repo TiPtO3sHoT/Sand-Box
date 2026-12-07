@@ -140,7 +140,7 @@ func get_placed_objects_save_data() -> Array:
 	return placed_objects.duplicate(true)
 
 func _push_edit(kind: String, before: Dictionary, after: Dictionary) -> void:
-	if before.is_empty():
+	if before.is_empty() and after.is_empty():
 		return
 	undo_stack.append({"kind": kind, "before": before, "after": after})
 	if undo_stack.size() > MAX_UNDO_STEPS:
@@ -164,6 +164,25 @@ func _apply_edit_snapshot(kind: String, snapshot: Dictionary) -> void:
 				paint_deltas.erase(key)
 			else:
 				paint_deltas[key] = String(value)
+		elif kind == "placement":
+			var object_id := String(encoded_key)
+			if value == null:
+				for index in range(placed_objects.size() - 1, -1, -1):
+					if String(placed_objects[index].get("id", "")) == object_id:
+						placed_objects.remove_at(index)
+				var existing := get_node_or_null(NodePath(object_id))
+				if existing:
+					existing.queue_free()
+			else:
+				var object_data: Dictionary = value
+				var found := false
+				for index in range(placed_objects.size()):
+					if String(placed_objects[index].get("id", "")) == object_id:
+						placed_objects[index] = object_data
+						found = true
+				if not found:
+					placed_objects.append(object_data)
+					_spawn_placed_object(object_data)
 
 func undo_edit() -> bool:
 	if undo_stack.is_empty():
@@ -278,6 +297,7 @@ func place_build_piece(world_position: Vector3, piece_type: String, piece_scale:
 	}
 	placed_objects.append(data)
 	_spawn_placed_object(data)
+	_push_edit("placement", {String(data.id): null}, {String(data.id): data})
 	return true
 
 func _spawn_placed_object(data: Dictionary) -> void:
