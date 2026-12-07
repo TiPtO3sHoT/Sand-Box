@@ -75,6 +75,7 @@
 - [x] Add lightweight shader-driven animated ripples to ocean, river, and pond surfaces; retain mobile-friendly geometry and no water collision.
 - [x] Add subtle animated foam ribbons along riverbanks and seeded pond shorelines.
 - [x] Trace sea-level terrain contours and add animated foam accents along ocean-facing coastlines.
+- [x] Blend damp shoreline sand into dry beach sand and surrounding inland biomes with seeded surface variation.
 - [ ] Advanced PBR materials and detailed vegetation assets.
 - [x] Add deterministic tree silhouette and foliage-palette variation while retaining a single-crown mid-distance LOD.
 
