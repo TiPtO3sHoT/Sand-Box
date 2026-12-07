@@ -52,7 +52,9 @@ func toggle_torch() -> bool:
 	if int(inventory.get("torch", 0)) < 1:
 		inventory_changed.emit(inventory, "You need a crafted torch.")
 		return false
-	var camera := player.get_node_or_null("CameraPivot/Camera3D") as Camera3D if is_instance_valid(player) else null
+	var camera: Camera3D
+	if is_instance_valid(player):
+		camera = player.get_node_or_null("CameraPivot/Camera3D") as Camera3D
 	if camera == null:
 		return false
 	inventory["torch"] = int(inventory.get("torch", 0)) - 1
