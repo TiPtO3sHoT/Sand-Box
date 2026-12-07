@@ -603,8 +603,22 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	var chunk := Node3D.new()
 	chunk.name = "Chunk_%d_%d" % [chunk_x, chunk_z]
 	chunk.position = Vector3(chunk_x * CHUNK_SIZE, 0.0, chunk_z * CHUNK_SIZE)
+
+	# Build the essential terrain first, then yield between expensive detail
+	# groups. This keeps Android rendering and input responsive during startup.
 	_rebuild_chunk_terrain(chunk, chunk_x, chunk_z)
+	await get_tree().process_frame
+	_add_chunk_water(chunk)
+	_add_chunk_river(chunk, chunk_x, chunk_z)
+	_add_chunk_lakes(chunk, chunk_x, chunk_z)
+	await get_tree().process_frame
 	_add_chunk_trees(chunk, chunk_x, chunk_z)
+	_add_chunk_rocks(chunk, chunk_x, chunk_z)
+	_add_resource_deposits(chunk, chunk_x, chunk_z)
+	_add_underwater_deposits(chunk, chunk_x, chunk_z)
+	await get_tree().process_frame
+	if quality_level_is_low():
+		return chunk
 	_add_chunk_ground_cover(chunk, chunk_x, chunk_z)
 	_add_chunk_wildflowers(chunk, chunk_x, chunk_z)
 	_add_chunk_ferns(chunk, chunk_x, chunk_z)
@@ -612,15 +626,13 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	_add_chunk_leaf_litter(chunk, chunk_x, chunk_z)
 	_add_chunk_moss(chunk, chunk_x, chunk_z)
 	_add_chunk_mossy_stones(chunk, chunk_x, chunk_z)
-	_add_chunk_rocks(chunk, chunk_x, chunk_z)
-	_add_chunk_water(chunk)
-	_add_chunk_river(chunk, chunk_x, chunk_z)
-	_add_chunk_lakes(chunk, chunk_x, chunk_z)
-	_add_resource_deposits(chunk, chunk_x, chunk_z)
-	_add_underwater_deposits(chunk, chunk_x, chunk_z)
+	await get_tree().process_frame
 	_add_chunk_landmarks(chunk, chunk_x, chunk_z)
 	_add_underwater_landmarks(chunk, chunk_x, chunk_z)
 	return chunk
+
+func quality_level_is_low() -> bool:
+	return grass_instance_budget <= 24
 
 func _rebuild_chunk_terrain(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var old_surface := chunk.get_node_or_null("TerrainSurface")
