@@ -46,6 +46,7 @@
 - [x] Add three distinct collectible underwater relic types and a saved collection tracker in the Discovery Journal.
 - [x] Give collected relics passive survival effects: extra oxygen capacity, faster surface recovery, and stronger emergency ascent.
 - [x] Add a craftable and equippable reinforced diving suit for an additional 10 seconds of oxygen capacity.
+- [x] Add craftable reinforced swim fins that increase horizontal underwater swim speed by 50%.
 - [x] Seeded landmark variety: Ancient Standing Stones, Abandoned Campsites, and Mineral Outcrops, with proximity discovery and persistent map markers.
 - [x] Selectable clear, overcast, and rain weather with mobile-scaled rain particles, fog, and weather-aware lighting.
 - [x] Persist weather independently in each world save, with older worlds defaulting safely to clear skies.
@@ -130,3 +131,13 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Save/reload with the suit in inventory and equipped; verify both counts persist.
 - [ ] Confirm crafting fails cleanly when any ingredient is insufficient and does not consume partial costs.
 - [ ] Verify relic bonuses continue to stack with the suit bonus.
+
+
+## Reinforced swim fins validation
+- [ ] Gather 3 sea glass, 2 copper ore, and 1 pearl; craft one pair of reinforced swim fins.
+- [ ] Compare underwater horizontal movement with fins unequipped and equipped; verify the equipped speed target is 4.2 units/second versus the 2.8 baseline.
+- [ ] Confirm vertical buoyancy, oxygen consumption, and emergency ascent behavior remain unchanged.
+- [ ] Unequip the fins and verify normal underwater speed returns.
+- [ ] Save/reload with fins in inventory and equipped; verify both counts persist.
+- [ ] Confirm crafting fails cleanly when ingredients are insufficient and does not consume partial costs.
+- [ ] Check touch joystick and keyboard movement, including diagonal input, on the Android target.
