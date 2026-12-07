@@ -8,9 +8,38 @@ var world: Node3D
 var active_tool := "shovel"
 var inventory: Dictionary = {
 	"wood": 0, "stone": 0, "sand": 0, "clay": 0, "soil": 0,
-	"iron_ore": 0, "coal": 0, "gold_ore": 0, "crystal": 0
+	"iron_ore": 0, "coal": 0, "gold_ore": 0, "crystal": 0,
+	"wood_plank": 0, "stone_brick": 0, "campfire_kit": 0, "torch": 0
 }
 var tools: Array[String] = ["axe", "shovel", "pickaxe", "map", "flashlight"]
+
+const CRAFTING_RECIPES: Dictionary = {
+	"wood_plank": {"name": "Wood Planks", "output": 4, "cost": {"wood": 2}, "description": "Cut timber into useful building pieces."},
+	"stone_brick": {"name": "Stone Bricks", "output": 2, "cost": {"stone": 3}, "description": "Shape rough stone into sturdy blocks."},
+	"campfire_kit": {"name": "Campfire Kit", "output": 1, "cost": {"wood": 4, "stone": 6}, "description": "A portable kit for a future campfire placement system."},
+	"torch": {"name": "Torches", "output": 3, "cost": {"wood": 1, "coal": 1}, "description": "A basic light source supply for future equipment use."}
+}
+
+func get_crafting_recipes() -> Dictionary:
+	return CRAFTING_RECIPES.duplicate(true)
+
+func craft_item(recipe_id: String) -> bool:
+	if not CRAFTING_RECIPES.has(recipe_id):
+		inventory_changed.emit(inventory, "Unknown crafting recipe.")
+		return false
+	var recipe: Dictionary = CRAFTING_RECIPES[recipe_id]
+	var costs: Dictionary = recipe.get("cost", {})
+	for material in costs.keys():
+		var required := int(costs[material])
+		if int(inventory.get(material, 0)) < required:
+			inventory_changed.emit(inventory, "Not enough %s. Need %d." % [String(material).replace("_", " "), required])
+			return false
+	for material in costs.keys():
+		inventory[material] = int(inventory.get(material, 0)) - int(costs[material])
+	inventory[recipe_id] = int(inventory.get(recipe_id, 0)) + int(recipe.get("output", 1))
+	inventory_changed.emit(inventory, "Crafted %s ×%d." % [String(recipe.get("name", recipe_id)), int(recipe.get("output", 1))])
+	return true
+
 
 func configure(follow_player: CharacterBody3D) -> void:
 	player = follow_player
