@@ -351,12 +351,12 @@ func interact() -> void:
 	var target_node := hit.get("collider") as Node
 	if target_node == null:
 		return
-	if active_tool == "shovel" and target_node.has_meta("terrain_chunk") and is_instance_valid(world):
-		var dig_result: Dictionary = world.call("dig_at", hit.get("position"))
+	if (active_tool == "shovel" or active_tool == "pickaxe") and target_node.has_meta("terrain_chunk") and is_instance_valid(world):
+		var dig_result: Dictionary = world.call("dig_at", hit.get("position"), 2.8, 1.35, active_tool)
 		if dig_result.get("ok", false):
-			inventory["soil"] = int(inventory.get("soil", 0)) + int(dig_result.get("amount", 0))
-		if dig_result.get("ok", false):
-			_play_impact(hit.get("position"), "soil")
+			var mined_resource := String(dig_result.get("resource", "soil"))
+			inventory[mined_resource] = int(inventory.get(mined_resource, 0)) + int(dig_result.get("amount", 0))
+			_play_impact(hit.get("position"), mined_resource)
 		inventory_changed.emit(inventory, String(dig_result.get("message", "Ready.")))
 		return
 	if not target_node.has_method("harvest"):
