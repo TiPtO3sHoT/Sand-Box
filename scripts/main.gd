@@ -238,7 +238,6 @@ func _toggle_camera() -> void:
 func _process(delta: float) -> void:
 	day_clock = fposmod(day_clock + delta / DAY_LENGTH_SECONDS, 1.0)
 	var daylight := maxf(sin(day_clock * TAU), 0.0)
-	var twilight := 1.0 - absf(daylight * 2.0 - 1.0)
 	if is_instance_valid(sun_light):
 		sun_light.rotation_degrees.x = day_clock * 360.0 - 90.0
 		sun_light.light_energy = 0.025 + daylight * 1.35
