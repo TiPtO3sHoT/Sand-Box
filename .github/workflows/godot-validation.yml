@@ -21,11 +21,25 @@ jobs:
           unzip -q Godot_v4.3-stable_linux.x86_64.zip
           chmod +x Godot_v4.3-stable_linux.x86_64
 
-      - name: Import project and parse scripts
-        run: ./Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --quit
+      - name: Import project and fail on script errors
+        shell: bash
+        run: |
+          set -o pipefail
+          ./Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --quit 2>&1 | tee godot-import.log
+          if grep -E "SCRIPT ERROR:|ERROR: Failed to load script" godot-import.log; then
+            echo "Godot reported a script compilation/load error."
+            exit 1
+          fi
 
       - name: Test fresh-world bootstrap and save recovery
         run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/world_save_manager_test.gd
 
-      - name: Launch main scene smoke test
-        run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --quit-after 5
+      - name: Launch configured main scene and fail on script errors
+        shell: bash
+        run: |
+          set -o pipefail
+          ./Godot_v4.3-stable_linux.x86_64 --headless --path . --quit-after 5 2>&1 | tee godot-launch.log
+          if grep -E "SCRIPT ERROR:|ERROR: Failed to load script" godot-launch.log; then
+            echo "The configured startup scene failed to load or compile."
+            exit 1
+          fi

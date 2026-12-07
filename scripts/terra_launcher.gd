@@ -332,7 +332,7 @@ func _create_world() -> void:
 	if clean_name.is_empty():
 		clean_name = "My New World"
 	var selected_index := clampi(playstyle_picker.selected, 0, PLAYSTYLES.size() - 1)
-	var selected_style := PLAYSTYLES[selected_index]
+	var selected_style: String = String(PLAYSTYLES[selected_index])
 	var new_id := String(save_manager.call("create_world", clean_name, randi(), selected_style))
 	if new_id.is_empty() or not bool(save_manager.call("set_active_world", new_id)):
 		status_label.text = "World creation failed."
