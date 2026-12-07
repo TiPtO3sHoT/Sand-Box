@@ -51,6 +51,7 @@
 - [x] Add a craftable and equippable Abyssal Rebreather using deep-sea crystals, adding 15 seconds to maximum underwater oxygen.
 - [x] Add a craftable Abyssal Lantern with a camera-following cyan light for dark underwater exploration.
 - [x] Add an underwater gear-status HUD showing equipped suit, rebreather, fins, and active lantern state.
+- [x] Add sparse, deterministic, harvestable bioluminescent Glow Kelp patches to mid-depth seabeds.
 - [x] Seeded landmark variety: Ancient Standing Stones, Abandoned Campsites, and Mineral Outcrops, with proximity discovery and persistent map markers.
 - [x] Selectable clear, overcast, and rain weather with mobile-scaled rain particles, fog, and weather-aware lighting.
 - [x] Persist weather independently in each world save, with older worlds defaulting safely to clear skies.
@@ -182,3 +183,12 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Return to the surface and confirm the gear line hides with the other underwater HUD elements.
 - [ ] Confirm the HUD does not change oxygen capacity, recovery, swimming speed, or equipment persistence.
 - [ ] Check text fit and readability on narrow Android screens, including the Galaxy A15.
+
+
+## Glow Kelp validation
+- [ ] Explore seabeds 4 to under 12 meters deep and confirm sparse Glow Kelp patches can appear.
+- [ ] Confirm Glow Kelp does not spawn outside its depth band or in river channels.
+- [ ] Harvest a patch with the shovel and confirm 1–2 Glow Kelp are added to the backpack.
+- [ ] Confirm the emissive fronds remain visible in underwater lighting without excessive brightness.
+- [ ] Save, reload, and revisit the patch location; confirm harvested Glow Kelp does not respawn.
+- [ ] Check visual readability and performance on the Galaxy A15.

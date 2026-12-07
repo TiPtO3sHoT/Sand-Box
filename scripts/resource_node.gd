@@ -16,6 +16,9 @@ func configure(kind: String, quantity: int, tool: String, tint: Color, radius: f
 	if resource_type in ["ancient_artifact", "relic_compass", "relic_urn", "relic_tablet"]:
 		_build_treasure_chest(tint)
 		return
+	if resource_type == "glow_kelp":
+		_build_glow_kelp(tint, radius)
+		return
 	var mesh_instance := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
 	mesh.radius = radius
@@ -36,6 +39,42 @@ func configure(kind: String, quantity: int, tool: String, tint: Color, radius: f
 	collision.shape = shape
 	collision.position.y = radius * 0.55
 	add_child(collision)
+
+func _build_glow_kelp(tint: Color, radius: float) -> void:
+	var glow_material := StandardMaterial3D.new()
+	glow_material.albedo_color = tint
+	glow_material.emission_enabled = true
+	glow_material.emission = tint * 1.4
+	glow_material.emission_energy_multiplier = 1.6
+	glow_material.roughness = 0.48
+	var stalk := MeshInstance3D.new()
+	var stalk_mesh := CylinderMesh.new()
+	stalk_mesh.top_radius = radius * 0.10
+	stalk_mesh.bottom_radius = radius * 0.16
+	stalk_mesh.height = radius * 2.8
+	stalk.mesh = stalk_mesh
+	stalk.material_override = glow_material
+	stalk.position.y = radius * 1.4
+	add_child(stalk)
+	for i in range(3):
+		var frond := MeshInstance3D.new()
+		var frond_mesh := SphereMesh.new()
+		frond_mesh.radius = radius * 0.32
+		frond_mesh.height = radius * 1.45
+		frond.mesh = frond_mesh
+		frond.material_override = glow_material
+		frond.scale = Vector3(0.55, 1.0, 0.38)
+		frond.position = Vector3(sin(float(i) * TAU / 3.0) * radius * 0.48, radius * (0.95 + float(i) * 0.42), cos(float(i) * TAU / 3.0) * radius * 0.48)
+		frond.rotation.z = -0.35 if i % 2 == 0 else 0.35
+		add_child(frond)
+	var collision := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = radius * 0.48
+	shape.height = radius * 2.8
+	collision.shape = shape
+	collision.position.y = radius * 1.4
+	add_child(collision)
+
 
 func _build_treasure_chest(tint: Color) -> void:
 	var wood := StandardMaterial3D.new()

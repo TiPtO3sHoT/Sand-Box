@@ -1807,6 +1807,24 @@ func _add_underwater_deposits(chunk: Node3D, chunk_x: int, chunk_z: int) -> void
 		deposit.position = Vector3(lx, h, lz)
 		chunk.add_child(deposit)
 
+	# Sparse bioluminescent kelp grows on mid-depth seabeds.
+	if rng.randf() > 0.68:
+		var kelp_x := rng.randf_range(5.0, CHUNK_SIZE - 5.0)
+		var kelp_z := rng.randf_range(5.0, CHUNK_SIZE - 5.0)
+		var kelp_wx := chunk_x * CHUNK_SIZE + kelp_x
+		var kelp_wz := chunk_z * CHUNK_SIZE + kelp_z
+		var kelp_height := get_height_at(kelp_wx, kelp_wz)
+		var kelp_depth := SEA_LEVEL - kelp_height
+		if kelp_depth >= 4.0 and kelp_depth < 12.0 and absf(kelp_wx - get_river_center_x(kelp_wz)) >= 11.0:
+			var kelp_id := "glow_kelp:%d:%d" % [chunk_x, chunk_z]
+			if not depleted_objects.has(kelp_id):
+				var kelp_node := StaticBody3D.new()
+				kelp_node.name = "UnderwaterDeposit_glow_kelp"
+				kelp_node.set_script(resource_script)
+				kelp_node.call("configure", "glow_kelp", rng.randi_range(1, 2), "shovel", Color(0.18, 0.92, 0.78), 0.42, kelp_id)
+				kelp_node.position = Vector3(kelp_x, kelp_height, kelp_z)
+				chunk.add_child(kelp_node)
+
 func _add_resource_deposits(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = abs((world_seed + 7331) ^ (chunk_x * 83492791) ^ (chunk_z * 297121507))
