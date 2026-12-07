@@ -112,6 +112,37 @@ func _build_home_screen() -> void:
 	detail_label.add_theme_color_override("font_color", Color(0.72, 0.79, 0.84))
 	menu_column.add_child(detail_label)
 
+	var files_heading := Label.new()
+	files_heading.text = "STARTUP FILES"
+	files_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu_column.add_child(files_heading)
+	var files_scroll := ScrollContainer.new()
+	files_scroll.custom_minimum_size = Vector2(0, 120)
+	files_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	menu_column.add_child(files_scroll)
+	file_list = VBoxContainer.new()
+	file_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	files_scroll.add_child(file_list)
+
+	diagnostic_button = Button.new()
+	diagnostic_button.text = "STARTUP DIAGNOSTICS"
+	diagnostic_button.custom_minimum_size = Vector2(0, 44)
+	diagnostic_button.pressed.connect(_toggle_diagnostics)
+	menu_column.add_child(diagnostic_button)
+
+	diagnostic_panel = VBoxContainer.new()
+	diagnostic_panel.visible = false
+	diagnostic_panel.add_theme_constant_override("separation", 6)
+	menu_column.add_child(diagnostic_panel)
+	var diagnostic_heading := Label.new()
+	diagnostic_heading.text = "STARTUP DIAGNOSTICS"
+	diagnostic_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	diagnostic_panel.add_child(diagnostic_heading)
+	diagnostic_summary = Label.new()
+	diagnostic_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	diagnostic_summary.text = "No startup failure detected."
+	diagnostic_panel.add_child(diagnostic_summary)
+
 	continue_button = Button.new()
 	continue_button.text = "CONTINUE"
 	continue_button.disabled = true
