@@ -9,9 +9,10 @@
 
 ## Milestone 2 — World engine
 - [x] Stream terrain in chunks around the player.
-- [ ] Add biomes, erosion-shaped landforms, rivers, lakes, and coastlines.
-- [ ] Add geology layers and resource deposits.
-- [ ] Add vegetation placement and distance-based LOD.
+- [x] Add initial procedural biome color zones and coastal sea-level water surface.
+- [ ] Add erosion-shaped landforms, flowing rivers, and lakes.
+- [x] Add deterministic ground-cover and rock scatter; existing trees/resources remain seeded.
+- [ ] Add distance-based vegetation LOD and geology layers.
 - [x] Seeded procedural terrain is restored from a saved world seed.
 
 ## Milestone 3 — Survival interactions
@@ -40,7 +41,8 @@
 
 ## Milestone 6 — Visual polish and optimization
 - [ ] Lifelike female character model, rig, animation, and customization.
-- [ ] PBR materials, foliage, water, weather, and day/night cycle.
+- [x] Initial foliage/rock scatter, water surface, and day/night lighting cycle.
+- [ ] Advanced PBR materials, animated water, weather, and detailed vegetation assets.
 - [ ] Profile CPU, GPU, memory, thermals, and battery on Galaxy A15.
 - [ ] Tune quality presets and safe mobile defaults.
 
