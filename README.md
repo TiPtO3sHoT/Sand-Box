@@ -132,3 +132,7 @@ While underwater, a compact gear line appears beneath the depth readout. It repo
 
 ## Bioluminescent Glow Kelp
 Sparse Glow Kelp patches can generate deterministically on seabeds 4 to under 12 meters below sea level, away from river channels. Each patch has a soft teal emissive stalk and fronds and can be harvested with the shovel for 1–2 Glow Kelp. Harvested patches use stable depletion IDs and are tracked by the world's existing harvested-object persistence. Glow Kelp counts appear in the backpack.
+
+
+## Glow Kelp Flare
+Craft two reusable Glow Kelp Flares from 2 Glow Kelp and 1 Sea Glass. Toggle a flare from the backpack to hold a small bioluminescent bulb that casts soft teal light up to 9 meters. The flare stays in inventory when switched off; its active light is session-only and starts off after loading a world. The light uses no real-time battery drain and disables shadows for mobile performance.
