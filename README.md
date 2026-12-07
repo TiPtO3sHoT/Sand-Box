@@ -92,3 +92,7 @@ The procedural sky palette now eases between brighter daytime and darker nightti
 
 ## Procedural cloud formations
 A small, deterministic cloud layer uses a single MultiMesh of low-poly cloud lobes. Formations drift slowly above the player, tint with the day/night cycle and weather, and become fuller during overcast and rain. Cloud counts scale across Low, Medium, and High graphics presets. The system uses no external textures, downloads, or collision bodies.
+
+
+## Submerged treasure
+Each seeded submerged ruin can contain one harvestable ancient-artifact chest. Open it with the pickaxe to collect a persistent artifact; its depletion is saved with the world's existing harvested-object data. Artifact chests are included in nearby resource discovery and use a distinct gold map marker. This is a lightweight first treasure reward, not a full loot table or quest system.
