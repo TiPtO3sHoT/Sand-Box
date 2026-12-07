@@ -50,6 +50,7 @@
 - [x] Add rare, deterministic Abyssal Crystal deposits to seabeds at least 8 meters deep, plus a depth/zone HUD and a lighter underwater tint.
 - [x] Add a craftable and equippable Abyssal Rebreather using deep-sea crystals, adding 15 seconds to maximum underwater oxygen.
 - [x] Add a craftable Abyssal Lantern with a camera-following cyan light for dark underwater exploration.
+- [x] Add an underwater gear-status HUD showing equipped suit, rebreather, fins, and active lantern state.
 - [x] Seeded landmark variety: Ancient Standing Stones, Abandoned Campsites, and Mineral Outcrops, with proximity discovery and persistent map markers.
 - [x] Selectable clear, overcast, and rain weather with mobile-scaled rain particles, fog, and weather-aware lighting.
 - [x] Persist weather independently in each world save, with older worlds defaulting safely to clear skies.
@@ -172,3 +173,12 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Toggle it off and confirm the light node is removed; verify it does not consume the crafted lantern.
 - [ ] Save/reload and confirm the crafted lantern remains in inventory while the light starts switched off.
 - [ ] Inspect light readability, performance, and backpack button sizing on Low/Medium/High and the Galaxy A15.
+
+
+## Dive Status HUD validation
+- [ ] Submerge with no equipment and confirm the status line reads STANDARD KIT.
+- [ ] Equip each diving upgrade individually and confirm its label appears while underwater.
+- [ ] Switch the Abyssal Lantern on and off underwater; confirm LANTERN appears and disappears without consuming the item.
+- [ ] Return to the surface and confirm the gear line hides with the other underwater HUD elements.
+- [ ] Confirm the HUD does not change oxygen capacity, recovery, swimming speed, or equipment persistence.
+- [ ] Check text fit and readability on narrow Android screens, including the Galaxy A15.
