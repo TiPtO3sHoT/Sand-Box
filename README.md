@@ -152,3 +152,7 @@ The underwater HUD now provides a non-damaging depth advisory: normal pressure i
 
 ## Smart Oxygen Capsule use
 The underwater quick-use control disables itself and displays AIR FULL when the diver is already at maximum oxygen. The use handler independently checks the oxygen reserve before consuming a capsule, preventing accidental waste even if invoked outside the normal button state.
+
+
+## Underwater oxygen alerts
+The dive HUD now adds an explicit warning below 15 seconds of remaining oxygen, escalates to a critical ascent warning at 8 seconds, and reports depleted oxygen at zero. Existing emergency-ascent movement behavior is unchanged.
