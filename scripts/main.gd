@@ -97,6 +97,7 @@ func _setup_lighting() -> void:
 	sun_light.directional_shadow_max_distance = 140.0 if quality_level == "high" else 105.0
 	sun_light.shadow_bias = 0.08
 	sun_light.shadow_normal_bias = 1.5
+	sun_light.light_angular_distance = 0.0 if quality_level == "low" else (0.35 if quality_level == "medium" else 0.55)
 	add_child(sun_light)
 
 func _setup_impact_feedback() -> void:
@@ -238,6 +239,7 @@ func set_graphics_quality(preset: String) -> bool:
 	if is_instance_valid(sun_light):
 		sun_light.shadow_enabled = quality_level != "low"
 		sun_light.directional_shadow_max_distance = 140.0 if quality_level == "high" else 105.0
+		sun_light.light_angular_distance = 0.0 if quality_level == "low" else (0.35 if quality_level == "medium" else 0.55)
 	return true
 
 func save_world() -> bool:
@@ -523,6 +525,7 @@ func _process(delta: float) -> void:
 	_update_landmark_discoveries()
 	day_clock = fposmod(day_clock + delta / DAY_LENGTH_SECONDS, 1.0)
 	var daylight := maxf(sin(day_clock * TAU), 0.0)
+	var golden_hour := smoothstep(0.0, 0.22, daylight) * (1.0 - smoothstep(0.22, 0.75, daylight))
 	if is_instance_valid(sun_light):
 		sun_light.rotation_degrees.x = day_clock * 360.0 - 90.0
 		sun_light.light_energy = 0.025 + daylight * 1.35
@@ -531,7 +534,7 @@ func _process(delta: float) -> void:
 		world_environment.environment.ambient_light_energy = 0.12 + daylight * 0.58
 		world_environment.environment.ambient_light_color = Color(0.30, 0.34, 0.48).lerp(Color(0.88, 0.91, 1.0), daylight)
 	if is_instance_valid(weather_controller):
-		weather_controller.call("apply_weather_lighting", daylight)
+		weather_controller.call("apply_weather_lighting", daylight, golden_hour)
 	if is_instance_valid(ambient_wildlife):
 		ambient_wildlife.call("set_conditions", daylight, saved_weather)
 	if is_instance_valid(ambient_fireflies):
