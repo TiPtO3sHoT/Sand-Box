@@ -172,3 +172,7 @@ The underwater HUD header now shows the diver's current vertical distance to the
 
 ## Underwater vertical movement guidance
 The dive HUD now reports whether the player is ascending, descending, or holding depth, with vertical speed in meters per second. The indicator is visible only underwater and reads the player's current vertical velocity without changing movement physics.
+
+
+## Touch dive controls
+While underwater, dedicated on-screen ASCEND and DIVE controls let mobile players swim vertically by holding the buttons. Releasing either control returns the diver to neutral buoyancy; the controls hide at the surface and do not change keyboard or emergency-ascent behavior.

@@ -28,6 +28,9 @@ var depth_label: Label
 var pressure_label: Label
 var ascent_status_label: Label
 var dive_gear_label: Label
+var dive_vertical_input := 0.0
+var ascend_button: Button
+var descend_button: Button
 const BASE_MAX_OXYGEN_SECONDS := 30.0
 const BASE_OXYGEN_RECOVERY_PER_SECOND := 6.0
 const WATER_SURFACE_LEVEL := -2.0
@@ -255,6 +258,24 @@ func _ready() -> void:
 	jump.position = Vector2(-126, -104)
 	jump.pressed.connect(_jump)
 	root.add_child(jump)
+	ascend_button = Button.new()
+	ascend_button.text = "ASCEND ↑"
+	ascend_button.custom_minimum_size = Vector2(104, 52)
+	ascend_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	ascend_button.position = Vector2(-238, -174)
+	ascend_button.visible = false
+	ascend_button.button_down.connect(_set_dive_vertical_input.bind(1.0))
+	ascend_button.button_up.connect(_set_dive_vertical_input.bind(0.0))
+	root.add_child(ascend_button)
+	descend_button = Button.new()
+	descend_button.text = "DIVE ↓"
+	descend_button.custom_minimum_size = Vector2(104, 52)
+	descend_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	descend_button.position = Vector2(-238, -104)
+	descend_button.visible = false
+	descend_button.button_down.connect(_set_dive_vertical_input.bind(-1.0))
+	descend_button.button_up.connect(_set_dive_vertical_input.bind(0.0))
+	root.add_child(descend_button)
 	var cam := Button.new()
 	cam.text = "CAM"
 	cam.custom_minimum_size = Vector2(76, 48)
@@ -898,6 +919,9 @@ func _jump() -> void:
 	elif player.is_on_floor():
 		player.velocity.y = 5.2
 
+func _set_dive_vertical_input(value: float) -> void:
+	dive_vertical_input = value
+
 func _toggle_camera() -> void:
 	if not player:
 		return
@@ -985,6 +1009,10 @@ func _process(delta: float) -> void:
 		pressure_label.visible = is_underwater
 		ascent_status_label.visible = is_underwater
 		dive_gear_label.visible = is_underwater
+		ascend_button.visible = is_underwater
+		descend_button.visible = is_underwater
+		if not is_underwater:
+			dive_vertical_input = 0.0
 		if not is_underwater and surface_recovery_label.visible:
 			var recovery_rate := _get_oxygen_recovery_rate()
 			surface_recovery_label.text = "SURFACE AIR REFILL  +%.0f SEC / SEC" % recovery_rate
@@ -1055,8 +1083,8 @@ func _process(delta: float) -> void:
 		var swim_acceleration := 4.0 if _get_relic_count("swim_fins_equipped") > 0 else 3.2
 		player.velocity.x = move_toward(player.velocity.x, direction.x * swim_speed, swim_acceleration * delta)
 		player.velocity.z = move_toward(player.velocity.z, direction.z * swim_speed, swim_acceleration * delta)
-		player.velocity.y -= 2.4 * delta
-		player.velocity.y = move_toward(player.velocity.y, -0.15, 1.1 * delta)
+		var target_vertical_speed := dive_vertical_input * 3.0 if absf(dive_vertical_input) > 0.1 else -0.15
+		player.velocity.y = move_toward(player.velocity.y, target_vertical_speed, 5.0 * delta)
 		if oxygen_remaining <= 0.0:
 			player.velocity.y = maxf(player.velocity.y, 3.4 if _has_stone_tablet() else 2.4)
 	else:
