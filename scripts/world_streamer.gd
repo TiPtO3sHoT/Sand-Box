@@ -185,6 +185,32 @@ func mark_object_depleted(object_id: String) -> void:
 	if not object_id.is_empty():
 		depleted_objects[object_id] = true
 
+func is_object_depleted(object_id: String) -> bool:
+	return depleted_objects.has(object_id)
+
+func get_resource_nodes_near(world_position: Vector3, radius: float = 24.0) -> Array:
+	var discoveries: Array = []
+	for chunk in loaded_chunks.values():
+		if not is_instance_valid(chunk):
+			continue
+		for child in chunk.get_children():
+			if not child.has_meta("persistent_id"):
+				continue
+			var object_id := String(child.get_meta("persistent_id"))
+			if object_id.is_empty() or depleted_objects.has(object_id):
+				continue
+			var distance := Vector2(child.global_position.x - world_position.x, child.global_position.z - world_position.z).length()
+			if distance > radius:
+				continue
+			var resource_name := "wood" if child.name == "HarvestableTree" else String(child.get("resource_type"))
+			discoveries.append({
+				"id": object_id,
+				"type": resource_name,
+				"x": child.global_position.x,
+				"z": child.global_position.z
+			})
+	return discoveries
+
 func get_harvested_save_data() -> Array:
 	var result: Array = []
 	for object_id in depleted_objects.keys():
