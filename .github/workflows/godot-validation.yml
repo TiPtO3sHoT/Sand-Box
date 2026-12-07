@@ -43,3 +43,6 @@ jobs:
             echo "The configured startup scene failed to load or compile."
             exit 1
           fi
+
+      - name: Verify playable world, player camera, terrain, and spacecraft
+        run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/terra_gameplay_scene_test.gd
