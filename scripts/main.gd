@@ -10,6 +10,9 @@ var impact_feedback: Node3D
 var save_manager: Node
 var loaded_world_data: Dictionary = {}
 var map_markers: Array = []
+var explored_cells: Array = []
+const EXPLORE_CELL_SIZE := 16.0
+var last_explored_cell := Vector2i(2147483647, 2147483647)
 var world_environment: WorldEnvironment
 var sun_light: DirectionalLight3D
 var day_clock := 0.25
@@ -26,6 +29,7 @@ func _ready() -> void:
 	loaded_world_data = save_manager.call("load_world_data", world_id)
 	world_name = String(loaded_world_data.get("world_name", "My First World"))
 	map_markers = loaded_world_data.get("map_markers", []).duplicate(true)
+	explored_cells = loaded_world_data.get("explored_cells", []).duplicate()
 	world_seed = int(loaded_world_data.get("world_seed", randi()))
 	if settings_config.load("user://terra_settings.cfg") == OK:
 		quality_level = String(settings_config.get_value("graphics", "quality", "medium"))
@@ -161,13 +165,31 @@ func save_world() -> bool:
 		world.call("get_harvested_save_data"),
 		world.call("get_paint_save_data"),
 		world.call("get_placed_objects_save_data"),
-		map_markers
+		map_markers,
+		explored_cells
 	))
 	if saved:
 		print("Terra world saved: ", world_name)
 	else:
 		push_warning("Terra world save failed.")
 	return saved
+
+func _update_exploration_memory() -> void:
+	if not is_instance_valid(player):
+		return
+	var cell := Vector2i(floori(player.global_position.x / EXPLORE_CELL_SIZE), floori(player.global_position.z / EXPLORE_CELL_SIZE))
+	if cell == last_explored_cell:
+		return
+	last_explored_cell = cell
+	var key := "%d:%d" % [cell.x, cell.y]
+	if not explored_cells.has(key):
+		explored_cells.append(key)
+		# Save a bounded discovery set to protect mobile save size.
+		if explored_cells.size() > 12000:
+			explored_cells.pop_front()
+
+func get_explored_cells() -> Array:
+	return explored_cells
 
 func add_map_marker(marker_name: String) -> bool:
 	var clean_name := marker_name.strip_edges()
@@ -287,6 +309,7 @@ func _toggle_camera() -> void:
 		camera.rotation_degrees.x = -8.0
 
 func _process(delta: float) -> void:
+	_update_exploration_memory()
 	day_clock = fposmod(day_clock + delta / DAY_LENGTH_SECONDS, 1.0)
 	var daylight := maxf(sin(day_clock * TAU), 0.0)
 	if is_instance_valid(sun_light):
