@@ -24,5 +24,8 @@ jobs:
       - name: Import project and parse scripts
         run: ./Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --quit
 
+      - name: Test fresh-world bootstrap and save recovery
+        run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/world_save_manager_test.gd
+
       - name: Launch main scene smoke test
         run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --quit-after 5
