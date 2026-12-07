@@ -49,6 +49,8 @@ func interact() -> void:
 		var dig_result: Dictionary = world.call("dig_at", hit.get("position"))
 		if dig_result.get("ok", false):
 			inventory["soil"] = int(inventory.get("soil", 0)) + int(dig_result.get("amount", 0))
+		if dig_result.get("ok", false):
+			_play_impact(hit.get("position"), "soil")
 		inventory_changed.emit(inventory, String(dig_result.get("message", "Ready.")))
 		return
 	if not target_node.has_method("harvest"):
@@ -57,10 +59,21 @@ func interact() -> void:
 	var result: Dictionary = target_node.call("harvest", active_tool)
 	if result.get("ok", false):
 		var resource_name: String = result.get("resource", "")
+		_play_impact(hit.get("position"), resource_name)
 		inventory[resource_name] = int(inventory.get(resource_name, 0)) + int(result.get("amount", 0))
 		if is_instance_valid(world) and target_node.has_meta("persistent_id"):
 			world.call("mark_object_depleted", String(target_node.get_meta("persistent_id")))
 	inventory_changed.emit(inventory, String(result.get("message", "Ready.")))
+
+func _play_impact(world_position: Vector3, material_kind: String) -> void:
+	if not is_instance_valid(player):
+		return
+	var main_node := player.get_parent()
+	if main_node == null:
+		return
+	var feedback := main_node.get_node_or_null("ImpactFeedback")
+	if is_instance_valid(feedback) and feedback.has_method("play_impact"):
+		feedback.call("play_impact", world_position, material_kind)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
