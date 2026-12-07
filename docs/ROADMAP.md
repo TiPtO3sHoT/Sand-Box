@@ -57,6 +57,7 @@
 - [x] Lightweight distant bird flocks that follow the player, animate in daylight, and scale with graphics quality.
 - [x] Procedural fireflies drift and pulse near the player at night, with mobile quality scaling and rain shelter behavior.
 - [x] Seeded low-cost wildflower ground cover appears in suitable gentle, moist terrain and scales with graphics quality.
+- [x] Daytime butterflies flutter around the player, with simple wing animation and mobile-scaled counts.
 - [x] Initial foliage/rock scatter, water surface, and day/night lighting cycle.
 - [ ] Advanced PBR materials, animated water, and detailed vegetation assets.
 - [ ] Profile CPU, GPU, memory, thermals, and battery on Galaxy A15.
