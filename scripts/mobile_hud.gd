@@ -186,7 +186,8 @@ func _get_relic_count(relic_id: String) -> int:
 func _get_max_oxygen_seconds() -> float:
 	var bonus := 5.0 if _get_relic_count("relic_compass") > 0 else 0.0
 	var full_set := _get_relic_count("relic_compass") > 0 and _get_relic_count("relic_urn") > 0 and _get_relic_count("relic_tablet") > 0
-	return BASE_MAX_OXYGEN_SECONDS + bonus + (10.0 if full_set else 0.0)
+	var suit_bonus := 10.0 if _get_relic_count("diving_suit_equipped") > 0 else 0.0
+	return BASE_MAX_OXYGEN_SECONDS + bonus + (10.0 if full_set else 0.0) + suit_bonus
 
 func _get_oxygen_recovery_rate() -> float:
 	return BASE_OXYGEN_RECOVERY_PER_SECOND + (2.0 if _get_relic_count("relic_urn") > 0 else 0.0)
@@ -287,7 +288,16 @@ func _open_backpack_menu() -> void:
 		_refresh_backpack_inventory(inventory_grid)
 	)
 	equipment_row.add_child(campfire_button)
+	var diving_suit_button := Button.new()
+	diving_suit_button.text = "EQUIP / REMOVE DIVING SUIT"
+	diving_suit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	diving_suit_button.custom_minimum_size = Vector2(0, 48)
+	diving_suit_button.pressed.connect(func():
+		survival.call("toggle_diving_suit")
+		_refresh_backpack_inventory(inventory_grid)
+	)
 	layout.add_child(equipment_row)
+	layout.add_child(diving_suit_button)
 	var recipe_heading := Label.new()
 	recipe_heading.text = "CRAFTING RECIPES"
 	recipe_heading.add_theme_font_size_override("font_size", 18)

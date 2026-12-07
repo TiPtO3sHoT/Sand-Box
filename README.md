@@ -104,3 +104,7 @@ Submerged ruin chests now yield one of three deterministic relic types: the Tida
 
 ## Relic survival bonuses
 Recovered relics provide passive underwater benefits: the Tidal Compass adds 5 seconds to the oxygen reserve, the Abyssal Urn increases surface oxygen recovery by 2 seconds per second, and the Stone Tablet strengthens emergency ascent assistance. Completing the three-relic set adds another 10 seconds of oxygen capacity. Benefits derive directly from saved inventory counts, so no extra world-save fields are required.
+
+
+## Craftable diving equipment
+The backpack crafting menu now includes a reinforced diving suit recipe requiring 4 sea glass, 3 copper ore, and 1 pearl. Craft it, then equip or remove it from the equipment controls. While equipped, it adds 10 seconds to maximum underwater oxygen; its crafted and equipped state use the existing saved inventory data.
