@@ -590,7 +590,7 @@ func _refresh_chunks() -> void:
 			var key := Vector2i(x, z)
 			wanted[key] = true
 			if not loaded_chunks.has(key):
-				var chunk := _create_chunk(x, z)
+				var chunk: Node3D = await _create_chunk(x, z)
 				add_child(chunk)
 				loaded_chunks[key] = chunk
 	var old_keys: Array = loaded_chunks.keys()
