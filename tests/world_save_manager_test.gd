@@ -49,7 +49,9 @@ func _run() -> void:
 	assert(not creative_id.is_empty(), "Could not create a playstyle world")
 	var creative_data: Dictionary = manager.call("load_world_data", creative_id)
 	assert(String(creative_data.get("playstyle", "")) == "Creative", "New world did not preserve its selected playstyle")
-	assert(String(creative_data.get("terrain_mode", "")) == "voxel", "New worlds must opt into voxel terrain while legacy saves remain unchanged")
+	if String(creative_data.get("terrain_mode", "")) != "voxel":
+		_fail("New worlds must opt into voxel terrain while legacy saves remain unchanged")
+		return
 	var listed_worlds: Array = manager.call("list_worlds")
 	var found_creative := false
 	for world_entry in listed_worlds:
@@ -70,10 +72,20 @@ func _run() -> void:
 		[], {}, [], [], [], [], [], [], [], "clear", 0.25, {}, "Creative",
 		voxel_edits, "voxel"
 	))
-	assert(voxel_saved, "Could not save voxel terrain edit records")
+	if not voxel_saved:
+		_fail("Could not save voxel terrain edit records: " + String(manager.call("get_last_storage_error")))
+		return
 	var voxel_reloaded: Dictionary = manager.call("load_world_data", creative_id)
-	assert(String(voxel_reloaded.get("terrain_mode", "")) == "voxel", "Saving a voxel world must preserve its terrain mode")
-	assert(voxel_reloaded.get("voxel_chunk_edits", []) == voxel_edits, "Voxel terrain edits did not survive save/load")
+	if String(voxel_reloaded.get("terrain_mode", "")) != "voxel":
+		_fail("Saving a voxel world must preserve its terrain mode")
+		return
+	if voxel_reloaded.get("voxel_chunk_edits", []) != voxel_edits:
+		_fail("Voxel terrain edits did not survive save/load")
+		return
 
 	print("TERRA_WORLD_SAVE_TESTS: PASS")
 	quit(0)
+
+func _fail(message: String) -> void:
+	push_error("TERRA WORLD SAVE TEST FAILED: " + message)
+	quit(1)
