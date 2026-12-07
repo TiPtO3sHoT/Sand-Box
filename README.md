@@ -120,3 +120,7 @@ Deep seabed deposits can contain rare Abyssal Crystals. These deterministic depo
 
 ## Abyssal Rebreather
 The backpack crafting menu includes an Abyssal Rebreather requiring 2 Abyssal Crystals, 2 copper ore, and 2 sea glass. Craft it and equip or remove it from the equipment controls. While equipped, it adds 15 seconds to maximum underwater oxygen. Crafted and equipped state use the existing saved inventory data.
+
+
+## Abyssal Lantern
+Craft an Abyssal Lantern in the backpack using 1 Abyssal Crystal, 2 sea glass, and 1 copper ore. Its equipment control toggles a cool cyan OmniLight attached to the camera, giving the player a view-following 18-meter light source for exploring dark underwater areas. The crafted lantern is stored in the existing inventory save; its light turns off when toggled off or when the session ends.
