@@ -224,3 +224,7 @@ The backpack crafting panel includes a controller-focusable recipe filter for Al
 
 ## Backpack inventory filters
 The backpack inventory supports All Items, Materials, Tools, Equipment, and Consumables filters. Categories are assigned from existing inventory item IDs and filtering changes only which item rows are shown; it does not modify saved inventory or item quantities. The filter is a standard OptionButton and supports controller focus navigation.
+
+
+## Backpack item details
+Selecting an inventory item displays its current quantity, category, a contextual description, and a relevant usage hint where applicable. Item details are informational; existing equipment controls and item-use validation remain responsible for gameplay actions.
