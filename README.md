@@ -47,3 +47,7 @@ Procedural emissive fireflies drift and pulse near the player after dark. Their 
 
 ## Wildflower ground cover
 Chunk-seeded low-poly wildflowers add sparse pink-lavender blooms to suitable gentle, moist terrain. Flowers avoid steep slopes, shorelines, and cold/high ground. Low/Medium/High presets use 10/22/34 placement attempts per chunk. Flowers are static MultiMesh scenery without collision or save data.
+
+
+## Daytime butterflies
+Small stylized butterflies flutter around the player during clear or overcast daylight. Their wing animation and count scale with graphics quality (2/4/6); they shelter during rain and are ambient scenery without collision or save data.
