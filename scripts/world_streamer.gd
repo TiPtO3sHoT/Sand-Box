@@ -35,6 +35,7 @@ var flower_instance_budget := 24
 var fern_instance_budget := 14
 var shrub_instance_budget := 7
 var leaf_litter_instance_budget := 22
+var moss_instance_budget := 14
 var last_center := Vector2i(999999, 999999)
 var lod_update_timer := 0.0
 const VEGETATION_LOD_INTERVAL := 0.25
@@ -149,6 +150,7 @@ func set_quality_preset(preset: String) -> void:
 			fern_instance_budget = 6
 			shrub_instance_budget = 4
 			leaf_litter_instance_budget = 12
+			moss_instance_budget = 7
 			VIEW_RADIUS = 1
 		"high":
 			grass_instance_budget = 86
@@ -158,6 +160,7 @@ func set_quality_preset(preset: String) -> void:
 			fern_instance_budget = 22
 			shrub_instance_budget = 10
 			leaf_litter_instance_budget = 34
+			moss_instance_budget = 22
 			VIEW_RADIUS = 1
 		_:
 			grass_instance_budget = 54
@@ -167,6 +170,7 @@ func set_quality_preset(preset: String) -> void:
 			fern_instance_budget = 14
 			shrub_instance_budget = 7
 			leaf_litter_instance_budget = 22
+			moss_instance_budget = 14
 			VIEW_RADIUS = 1
 	var old_keys: Array = loaded_chunks.keys()
 	for key in old_keys:
@@ -605,6 +609,7 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	_add_chunk_ferns(chunk, chunk_x, chunk_z)
 	_add_chunk_shrubs(chunk, chunk_x, chunk_z)
 	_add_chunk_leaf_litter(chunk, chunk_x, chunk_z)
+	_add_chunk_moss(chunk, chunk_x, chunk_z)
 	_add_chunk_rocks(chunk, chunk_x, chunk_z)
 	_add_chunk_water(chunk)
 	_add_chunk_river(chunk, chunk_x, chunk_z)
@@ -1020,6 +1025,74 @@ func _add_chunk_leaf_litter(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 		dry_leaves.material_override = dry_material
 		dry_leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		chunk.add_child(dry_leaves)
+
+func _add_chunk_moss(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
+	## Moisture-biased moss cushions add low-profile green variation to the forest floor.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = abs((world_seed + 105943) ^ (chunk_x * 83492791) ^ (chunk_z * 297121507))
+	var moss_mesh := SphereMesh.new()
+	moss_mesh.radius = 0.5
+	moss_mesh.height = 1.0
+	moss_mesh.radial_segments = 6
+	moss_mesh.rings = 3
+	var dark_material := StandardMaterial3D.new()
+	dark_material.albedo_color = Color(0.12, 0.25, 0.13)
+	dark_material.roughness = 1.0
+	var light_material := StandardMaterial3D.new()
+	light_material.albedo_color = Color(0.20, 0.32, 0.16)
+	light_material.roughness = 1.0
+	var dark_transforms: Array[Transform3D] = []
+	var light_transforms: Array[Transform3D] = []
+	for patch_index in range(moss_instance_budget):
+		var lx := rng.randf_range(2.0, CHUNK_SIZE - 2.0)
+		var lz := rng.randf_range(2.0, CHUNK_SIZE - 2.0)
+		var wx := chunk_x * CHUNK_SIZE + lx
+		var wz := chunk_z * CHUNK_SIZE + lz
+		var height := get_height_at(wx, wz)
+		var moisture := moisture_noise.get_noise_2d(wx, wz)
+		var temperature := temperature_noise.get_noise_2d(wx, wz)
+		var river_distance := absf(wx - get_river_center_x(wz))
+		if height < SEA_LEVEL + 2.0 or height > 8.0 or moisture < 0.08 or temperature < -0.48 or river_distance < 8.0:
+			continue
+		var slope := absf(get_height_at(wx + 1.0, wz) - get_height_at(wx - 1.0, wz)) + absf(get_height_at(wx, wz + 1.0) - get_height_at(wx, wz - 1.0))
+		if slope > 1.7:
+			continue
+		var scale_value := rng.randf_range(0.65, 1.35)
+		var angle := rng.randf_range(0.0, TAU)
+		var basis := Basis(Vector3.UP, angle).scaled(Vector3(0.34 * scale_value, 0.035 * scale_value, 0.23 * scale_value))
+		var transform := Transform3D(basis, Vector3(lx, height + 0.035, lz))
+		if rng.randf() < 0.55:
+			dark_transforms.append(transform)
+		else:
+			light_transforms.append(transform)
+	if dark_transforms.is_empty() and light_transforms.is_empty():
+		return
+	if not dark_transforms.is_empty():
+		var dark_mm := MultiMesh.new()
+		dark_mm.transform_format = MultiMesh.TRANSFORM_3D
+		dark_mm.mesh = moss_mesh
+		dark_mm.instance_count = dark_transforms.size()
+		for i in range(dark_transforms.size()):
+			dark_mm.set_instance_transform(i, dark_transforms[i])
+		var dark_patches := MultiMeshInstance3D.new()
+		dark_patches.name = "DarkMossPatches"
+		dark_patches.multimesh = dark_mm
+		dark_patches.material_override = dark_material
+		dark_patches.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		chunk.add_child(dark_patches)
+	if not light_transforms.is_empty():
+		var light_mm := MultiMesh.new()
+		light_mm.transform_format = MultiMesh.TRANSFORM_3D
+		light_mm.mesh = moss_mesh
+		light_mm.instance_count = light_transforms.size()
+		for i in range(light_transforms.size()):
+			light_mm.set_instance_transform(i, light_transforms[i])
+		var light_patches := MultiMeshInstance3D.new()
+		light_patches.name = "LightMossPatches"
+		light_patches.multimesh = light_mm
+		light_patches.material_override = light_material
+		light_patches.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		chunk.add_child(light_patches)
 
 func _add_chunk_rocks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var rng := RandomNumberGenerator.new()
