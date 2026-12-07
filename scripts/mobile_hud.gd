@@ -1287,7 +1287,10 @@ func _interact() -> void:
 func _jump() -> void:
 	if not is_instance_valid(player):
 		return
-	if is_underwater:
+	var radial_gravity := player.get_node_or_null("PlanetGravity")
+	if is_instance_valid(radial_gravity) and bool(radial_gravity.call("is_active")):
+		radial_gravity.call("apply_jump")
+	elif is_underwater:
 		player.velocity.y = 3.0
 	elif player.is_on_floor():
 		player.velocity.y = 5.2
@@ -1850,6 +1853,10 @@ func _process(delta: float) -> void:
 	if menu_open:
 		dive_vertical_input = 0.0
 		look_delta = Vector2.ZERO
+	var radial_gravity := player.get_node_or_null("PlanetGravity")
+	var use_radial_gravity := is_instance_valid(radial_gravity) and bool(radial_gravity.call("is_active")) and not is_underwater
+	if use_radial_gravity:
+		radial_gravity.call("prepare_character")
 	var direction := (player.global_transform.basis.x * input_vector.x + player.global_transform.basis.z * input_vector.y).normalized()
 	if is_underwater:
 		var swim_speed := 4.2 if _get_relic_count("swim_fins_equipped") > 0 else 2.8
@@ -1860,6 +1867,8 @@ func _process(delta: float) -> void:
 		player.velocity.y = move_toward(player.velocity.y, target_vertical_speed, 5.0 * delta)
 		if oxygen_remaining <= 0.0:
 			player.velocity.y = maxf(player.velocity.y, 3.4 if _has_stone_tablet() else 2.4)
+	elif use_radial_gravity:
+		radial_gravity.call("move_character", input_vector, delta)
 	else:
 		if player.is_on_floor():
 			player.velocity.x = direction.x * 5.0
@@ -1869,7 +1878,7 @@ func _process(delta: float) -> void:
 			player.velocity.z = move_toward(player.velocity.z, direction.z * 5.0, 0.12)
 		if not player.is_on_floor():
 			player.velocity.y -= 9.8 * delta
-	player.move_and_slide()
+		player.move_and_slide()
 
 	if look_delta.length() > 0.0:
 		player.rotate_y(-look_delta.x * look_sensitivity)

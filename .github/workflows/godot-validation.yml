@@ -52,6 +52,9 @@ jobs:
       - name: Test bounded voxel chunk streaming
         run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/terra_voxel_streamer_test.gd
 
+      - name: Test radial planetary gravity and movement orientation
+        run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/terra_planet_gravity_test.gd
+
       - name: Launch configured main scene and fail on script errors
         shell: bash
         run: |
