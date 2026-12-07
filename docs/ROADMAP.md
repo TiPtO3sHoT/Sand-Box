@@ -34,7 +34,9 @@
 
 ## Milestone 5 — Inventory and persistence
 - [x] Organized expandable backpack with live material counts and starter crafting recipes.
-- [ ] Map and flashlight interfaces and usable crafted equipment/placement.
+- [ ] Map and flashlight interfaces.
+- [x] Equip crafted torches with a view-following light.
+- [x] Place persistent campfires from crafted kits; placement participates in world save and undo/redo.
 - [x] Versioned local world saves with last-known-good backups.
 - [x] Manual save and save on app pause/close.
 - [x] Multiple named worlds with create, open, rename, and delete controls.
