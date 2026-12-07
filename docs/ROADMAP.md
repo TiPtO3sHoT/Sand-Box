@@ -77,6 +77,7 @@
 - [x] Trace sea-level terrain contours and add animated foam accents along ocean-facing coastlines.
 - [x] Blend damp shoreline sand into dry beach sand and surrounding inland biomes with seeded surface variation.
 - [x] Tint submerged terrain by depth, transitioning from pale shallow shelves to darker blue-green seabeds.\n- [x] Add a subtle animated underwater caustic-light pattern to submerged terrain, fading with depth.\n- [x] Add a lightweight underwater screen tint and buoyant swimming movement with a swim-up action.
+- [x] Add a timed oxygen reserve, surface recovery, low-oxygen warning, and emergency ascent assist.
 - [ ] Advanced PBR materials and detailed vegetation assets.
 - [x] Add deterministic tree silhouette and foliage-palette variation while retaining a single-crown mid-distance LOD.
 
