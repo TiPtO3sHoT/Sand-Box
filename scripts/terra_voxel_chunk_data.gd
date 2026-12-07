@@ -56,6 +56,13 @@ func configure(model: RefCounted, coordinate: Vector3i, cells: int = 16, voxel_s
 func is_configured() -> bool:
 	return _configured
 
+func get_origin() -> Vector3:
+	return Vector3(
+		float(chunk_coordinate.x * chunk_size) * cell_size,
+		float(chunk_coordinate.y * chunk_size) * cell_size,
+		float(chunk_coordinate.z * chunk_size) * cell_size
+	)
+
 func _index(x: int, y: int, z: int) -> int:
 	return x + sample_count * (y + sample_count * z)
 
