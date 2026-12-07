@@ -1423,6 +1423,47 @@ func _add_chunk_water(chunk: Node3D) -> void:
 	water.material_override = _make_water_material(Color(0.10, 0.34, 0.48, 0.78), 1.0)
 	chunk.add_child(water)
 
+	# Trace terrain crossings at sea level to place foam only where ocean meets land.
+	var foam_vertices := PackedVector3Array()
+	var foam_indices := PackedInt32Array()
+	var chunk_x := int(roundi(chunk.position.x / CHUNK_SIZE))
+	var chunk_z := int(roundi(chunk.position.z / CHUNK_SIZE))
+	var chunk_world_x := float(chunk_x) * CHUNK_SIZE
+	var chunk_world_z := float(chunk_z) * CHUNK_SIZE
+	var step := CHUNK_SIZE / float(GRID_STEPS)
+	for grid_z in range(GRID_STEPS):
+		for grid_x in range(GRID_STEPS):
+			var x0 := float(grid_x) * step
+			var z0 := float(grid_z) * step
+			var corners := [
+				Vector2(x0, z0),
+				Vector2(x0 + step, z0),
+				Vector2(x0 + step, z0 + step),
+				Vector2(x0, z0 + step)
+			]
+			var heights := [
+				get_height_at(chunk_world_x + x0, chunk_world_z + z0),
+				get_height_at(chunk_world_x + x0 + step, chunk_world_z + z0),
+				get_height_at(chunk_world_x + x0 + step, chunk_world_z + z0 + step),
+				get_height_at(chunk_world_x + x0, chunk_world_z + z0 + step)
+			]
+			var crossings: Array[Vector3] = []
+			for edge in range(4):
+				var next_edge := (edge + 1) % 4
+				var h_a := float(heights[edge]) - SEA_LEVEL
+				var h_b := float(heights[next_edge]) - SEA_LEVEL
+				if h_a * h_b >= 0.0:
+					continue
+				var fraction := clampf(h_a / (h_a - h_b), 0.0, 1.0)
+				var point := corners[edge].lerp(corners[next_edge], fraction)
+				crossings.append(Vector3(point.x, SEA_LEVEL + 0.065, point.y))
+			if crossings.size() == 2:
+				_append_foam_segment(foam_vertices, foam_indices, crossings[0], crossings[1], 0.72)
+			elif crossings.size() == 4:
+				_append_foam_segment(foam_vertices, foam_indices, crossings[0], crossings[1], 0.58)
+				_append_foam_segment(foam_vertices, foam_indices, crossings[2], crossings[3], 0.58)
+	_add_shore_foam_mesh(chunk, foam_vertices, foam_indices, "OceanCoastalFoam")
+
 func _add_chunk_landmarks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	# One deterministic landmark candidate per 256 m world cell; only its owning chunk creates it.
 	var min_x := chunk_x * CHUNK_SIZE
