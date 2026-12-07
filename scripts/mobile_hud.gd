@@ -144,7 +144,7 @@ func _open_world_menu() -> void:
 	var create_button := Button.new()
 	create_button.text = "CREATE"
 	create_button.pressed.connect(func():
-		if String(main_node.call("create_new_world", name_input.text)):
+		if bool(main_node.call("create_new_world", name_input.text)):
 			window.queue_free()
 		else:
 			_on_inventory_changed(survival.get("inventory"), "Could not create that world.")
