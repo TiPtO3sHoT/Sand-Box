@@ -12,6 +12,10 @@ var world_seed: int
 var world_id := "default"
 var world_name := "My First World"
 var world_playstyle := "Explorer"
+var terrain_mode := "legacy"
+var voxel_streamer: Node3D
+var planet_gravity: Node
+const VOXEL_PLANET_CENTER := Vector3(0.0, -6000.0, 0.0)
 var survival: Node
 var impact_feedback: Node3D
 var save_manager: Node
@@ -118,6 +122,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	world_name = String(loaded_world_data.get("world_name", "My First World"))
 	world_playstyle = String(loaded_world_data.get("playstyle", "Explorer"))
+	terrain_mode = String(loaded_world_data.get("terrain_mode", "legacy"))
 	map_markers = _safe_saved_array("map_markers", true)
 	explored_cells = _safe_saved_array("explored_cells", false)
 	discovered_resources = _safe_saved_array("discovered_resources", true)
@@ -301,9 +306,31 @@ func _setup_world() -> void:
 	world.set_script(load("res://scripts/world_streamer.gd"))
 	add_child(world)
 	world.call("set_quality_preset", quality_level)
+	if terrain_mode == "voxel":
+		voxel_streamer = Node3D.new()
+		voxel_streamer.name = "VoxelPlanetStreamer"
+		voxel_streamer.set_script(load("res://scripts/terra_voxel_streamer.gd"))
+		voxel_streamer.position = VOXEL_PLANET_CENTER
+		add_child(voxel_streamer)
+		var stream_radius := 0 if quality_level == "low" else 1
+		var max_chunks := 1 if quality_level == "low" else 27
+		if not bool(voxel_streamer.call("configure", player, world_seed, 6000.0, 16, 2.0, stream_radius, max_chunks)):
+			_record_startup_stage("ERROR: voxel planet streamer configuration failed")
+			push_error("Terra could not initialize the voxel planet streamer.")
+			return
+		world.call("set_voxel_planet_mode", true, voxel_streamer, VOXEL_PLANET_CENTER)
+		planet_gravity = Node.new()
+		planet_gravity.name = "PlanetGravity"
+		planet_gravity.set_script(load("res://scripts/terra_planet_gravity.gd"))
+		player.add_child(planet_gravity)
+		planet_gravity.call("configure", player, VOXEL_PLANET_CENTER, 9.8)
 	world.call("configure", player, world_seed, loaded_world_data.get("harvested_objects", []), loaded_world_data.get("paint_deltas", []), loaded_world_data.get("placed_objects", []))
 	survival.call("configure_world", world)
 	world.call("restore_terrain_deltas", loaded_world_data.get("terrain_deltas", []))
+	if is_instance_valid(voxel_streamer):
+		var saved_voxel_edits: Variant = loaded_world_data.get("voxel_chunk_edits", [])
+		if saved_voxel_edits is Array and not bool(voxel_streamer.call("restore_chunk_save_data", saved_voxel_edits)):
+			push_warning("Terra ignored invalid voxel chunk edits; the original save remains untouched.")
 	var saved_inventory: Variant = loaded_world_data.get("inventory", {})
 	if saved_inventory is Dictionary:
 		survival.call("restore_inventory", saved_inventory)
@@ -383,7 +410,9 @@ func save_world() -> bool:
 		saved_weather,
 		day_clock,
 		survival.get("storage"),
-		world_playstyle
+		world_playstyle,
+		voxel_streamer.call("get_chunk_save_data") if is_instance_valid(voxel_streamer) else [],
+		terrain_mode
 	))
 	if saved:
 		print("Terra world saved: ", world_name)

@@ -1854,6 +1854,10 @@ func _process(delta: float) -> void:
 		dive_vertical_input = 0.0
 		look_delta = Vector2.ZERO
 	var radial_gravity := player.get_node_or_null("PlanetGravity")
+	var ship_node: Node = main_node.get("ship_system") if is_instance_valid(main_node) else null
+	var player_inside_ship := is_instance_valid(ship_node) and bool(ship_node.call("is_player_inside_ship"))
+	if is_instance_valid(radial_gravity):
+		radial_gravity.call("set_enabled", not player_inside_ship)
 	var use_radial_gravity := is_instance_valid(radial_gravity) and bool(radial_gravity.call("is_active")) and not is_underwater
 	if use_radial_gravity:
 		radial_gravity.call("prepare_character")

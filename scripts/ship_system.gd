@@ -561,3 +561,9 @@ func save_ship() -> void:
 
 func get_ship_position() -> Vector3:
 	return ship_root.global_position if is_instance_valid(ship_root) else Vector3.ZERO
+
+func is_player_inside_ship() -> bool:
+	if not is_instance_valid(ship_root) or not is_instance_valid(player):
+		return false
+	var local_player := ship_root.to_local(player.global_position)
+	return absf(local_player.x) < 12.0 and local_player.z > -34.0 and local_player.z < 34.0 and local_player.y > -0.5 and local_player.y < 5.0
