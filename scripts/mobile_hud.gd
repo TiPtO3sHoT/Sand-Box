@@ -68,6 +68,12 @@ func _ready() -> void:
 	bag_button.position = Vector2(480, 158)
 	bag_button.pressed.connect(_open_backpack_menu)
 	root.add_child(bag_button)
+	var map_button := Button.new()
+	map_button.text = "MAP"
+	map_button.custom_minimum_size = Vector2(82, 42)
+	map_button.position = Vector2(600, 158)
+	map_button.pressed.connect(_open_exploration_map)
+	root.add_child(map_button)
 	var worlds_button := Button.new()
 	worlds_button.text = "WORLDS"
 	worlds_button.custom_minimum_size = Vector2(100, 42)
@@ -252,6 +258,47 @@ func _refresh_backpack_inventory(grid: GridContainer) -> void:
 		count_label.text = str(int(items[item]))
 		count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		grid.add_child(count_label)
+
+func _open_exploration_map() -> void:
+	var window := Window.new()
+	window.title = "Terra Exploration Map"
+	window.size = Vector2i(620, 680)
+	window.min_size = Vector2i(360, 420)
+	window.transient = true
+	window.exclusive = true
+	add_child(window)
+	var layout := VBoxContainer.new()
+	layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layout.add_theme_constant_override("separation", 8)
+	window.add_child(layout)
+	var heading := Label.new()
+	heading.text = "LOCAL TERRAIN  •  NORTH UP"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 18)
+	layout.add_child(heading)
+	var map_view := Control.new()
+	map_view.name = "ExplorationMap"
+	map_view.set_script(load("res://scripts/exploration_map.gd"))
+	map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map_view.custom_minimum_size = Vector2(280, 280)
+	map_view.call("configure", main_node.get("world"), player)
+	layout.add_child(map_view)
+	var legend := Label.new()
+	legend.text = "Green: lowland / forest     Tan: shore     Blue: water / rivers     Grey: high rock"
+	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(legend)
+	var coordinates := Label.new()
+	coordinates.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coordinates.text = "X %.1f m   •   Z %.1f m" % [player.global_position.x, player.global_position.z]
+	layout.add_child(coordinates)
+	var close_button := Button.new()
+	close_button.text = "CLOSE MAP"
+	close_button.custom_minimum_size = Vector2(0, 46)
+	close_button.pressed.connect(window.queue_free)
+	layout.add_child(close_button)
+	window.close_requested.connect(window.queue_free)
+	window.popup_centered()
 
 func _open_quality_menu() -> void:
 	var window := Window.new()
