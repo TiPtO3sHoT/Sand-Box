@@ -35,6 +35,8 @@ var player_was_inside := true
 var previous_ship_position := Vector3.ZERO
 var station_nodes: Dictionary = {}
 var ship_name := "TERRA EXPLORER"
+var saved_ship_position := Vector3.ZERO
+var has_saved_ship_position := false
 
 func configure(target_player: CharacterBody3D, terrain_world: Node3D) -> void:
 	player = target_player
@@ -42,7 +44,9 @@ func configure(target_player: CharacterBody3D, terrain_world: Node3D) -> void:
 	_load_ship_config()
 	_build_ship()
 	var ground := _terrain_height(0.0, 0.0)
-	ship_root.global_position = Vector3(0.0, ground, 0.0)
+	ship_root.global_position = saved_ship_position if has_saved_ship_position else Vector3(0.0, ground, 0.0)
+	if has_saved_ship_position:
+		ship_root.rotation.y = float(ship_config.get_value("ship", "rotation_y", 0.0))
 	player.global_position = ship_root.to_global(Vector3(0.0, 1.15, -22.0))
 	previous_ship_position = ship_root.global_position
 	ship_status_changed.emit("Welcome aboard the " + ship_name + ". Command systems online.")
@@ -205,6 +209,8 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(ship_root):
 		return
 	var old_position := ship_root.global_position
+	var player_local_before := ship_root.to_local(player.global_position) if is_instance_valid(player) else Vector3.ZERO
+	var player_inside_before := is_instance_valid(player) and absf(player_local_before.x) < 12.0 and player_local_before.z > -34.0 and player_local_before.z < 34.0 and player_local_before.y > -0.5 and player_local_before.y < 5.0
 	var altitude := _current_altitude()
 	var surface := maxf(_terrain_height(ship_root.global_position.x, ship_root.global_position.z), WATER_LEVEL)
 	var in_water := _terrain_height(ship_root.global_position.x, ship_root.global_position.z) < WATER_LEVEL and altitude < 2.0
@@ -275,7 +281,8 @@ func _physics_process(delta: float) -> void:
 		var floor_y := maxf(_terrain_height(ship_root.global_position.x, ship_root.global_position.z), WATER_LEVEL)
 		ship_root.global_position.y = move_toward(ship_root.global_position.y, floor_y, 5.0 * delta)
 		velocity.y = 0.0
-	_carry_player(old_position, ship_root.global_position)
+	if player_inside_before and is_instance_valid(player):
+		player.global_position = ship_root.to_global(player_local_before)
 	status_elapsed += delta
 
 func _carry_player(old_position: Vector3, new_position: Vector3) -> void:
@@ -358,6 +365,10 @@ func _load_ship_config() -> void:
 	sensor_range_km = float(ship_config.get_value("ship", "sensor_range_km", sensor_range_km))
 	cargo_capacity_tonnes = float(ship_config.get_value("ship", "cargo_capacity_tonnes", cargo_capacity_tonnes))
 	upgrade_levels = ship_config.get_value("ship", "upgrade_levels", upgrade_levels)
+	var saved_position: Variant = ship_config.get_value("ship", "position", [])
+	if saved_position is Array and saved_position.size() == 3:
+		saved_ship_position = Vector3(float(saved_position[0]), float(saved_position[1]), float(saved_position[2]))
+		has_saved_ship_position = true
 
 func _save_ship_config() -> void:
 	ship_config.set_value("ship", "name", ship_name)
@@ -367,6 +378,9 @@ func _save_ship_config() -> void:
 	ship_config.set_value("ship", "sensor_range_km", sensor_range_km)
 	ship_config.set_value("ship", "cargo_capacity_tonnes", cargo_capacity_tonnes)
 	ship_config.set_value("ship", "upgrade_levels", upgrade_levels)
+	if is_instance_valid(ship_root):
+		ship_config.set_value("ship", "position", [ship_root.global_position.x, ship_root.global_position.y, ship_root.global_position.z])
+		ship_config.set_value("ship", "rotation_y", ship_root.rotation.y)
 	ship_config.save("user://terra_ship.cfg")
 
 func save_ship() -> void:
