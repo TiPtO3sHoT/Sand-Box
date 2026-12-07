@@ -1568,6 +1568,19 @@ func _open_ship_command_menu() -> void:
 	report.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	report.add_theme_color_override("font_color", Color(0.60, 0.91, 0.96))
 	layout.add_child(report)
+	var science_readout := Label.new()
+	science_readout.text = "SCIENCE / STATION OUTPUT\\nSelect a station to run diagnostics or a sensor scan."
+	science_readout.custom_minimum_size = Vector2(620, 82)
+	science_readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(science_readout)
+	var telemetry_timer := Timer.new()
+	telemetry_timer.wait_time = 0.5
+	telemetry_timer.timeout.connect(func():
+		if is_instance_valid(ship) and is_instance_valid(report):
+			report.text = String(ship.call("get_status_report"))
+	)
+	window.add_child(telemetry_timer)
+	telemetry_timer.start()
 	var nav_heading := Label.new()
 	nav_heading.text = "NAVIGATION & HELM"
 	layout.add_child(nav_heading)
@@ -1632,7 +1645,7 @@ func _open_ship_command_menu() -> void:
 	var medical_button := Button.new()
 	medical_button.text = "MEDICAL: CREW DIAGNOSTICS"
 	medical_button.pressed.connect(func():
-		report.text = String(ship.call("medical_diagnostics")) + "\\n\\n" + String(ship.call("get_status_report"))
+		science_readout.text = String(ship.call("medical_diagnostics"))
 	)
 	station_grid.add_child(medical_button)
 	var science_button := Button.new()
@@ -1662,6 +1675,7 @@ func _open_ship_command_menu() -> void:
 	refresh_button.text = "REFRESH TELEMETRY"
 	refresh_button.pressed.connect(func():
 		report.text = String(ship.call("get_status_report"))
+		science_readout.text = String(ship.call("scan_environment"))
 	)
 	layout.add_child(refresh_button)
 	var close_button := Button.new()
