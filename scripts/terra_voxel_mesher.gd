@@ -102,9 +102,11 @@ func _emit_triangle(a: Vector3, b: Vector3, c: Vector3, outward_hint: Vector3, v
 		c = swap
 		face_normal = -face_normal
 	face_normal = face_normal.normalized()
+	# Godot's concave static collision uses clockwise front-face winding.
+	# Keep the explicit outward normal while reversing the triangle order.
 	vertices.append(a)
-	vertices.append(b)
 	vertices.append(c)
+	vertices.append(b)
 	normals.append(face_normal)
 	normals.append(face_normal)
 	normals.append(face_normal)

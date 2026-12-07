@@ -48,6 +48,7 @@ func configure(follow_target: Node3D, seed_value: int, radius: float = 6000.0, c
 	_terrain_material = StandardMaterial3D.new()
 	_terrain_material.albedo_color = Color(0.31, 0.34, 0.32)
 	_terrain_material.roughness = 0.94
+	_terrain_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_terrain_material.metallic = 0.04
 	_update_elapsed = update_interval
 	_refresh_desired_chunks()
