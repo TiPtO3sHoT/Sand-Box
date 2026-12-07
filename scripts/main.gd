@@ -100,8 +100,8 @@ func _setup_world() -> void:
 	world.name = "WorldStreamer"
 	world.set_script(load("res://scripts/world_streamer.gd"))
 	add_child(world)
-	world.call("configure", player, world_seed, loaded_world_data.get("harvested_objects", []), loaded_world_data.get("paint_deltas", []), loaded_world_data.get("placed_objects", []))
 	world.call("set_quality_preset", quality_level)
+	world.call("configure", player, world_seed, loaded_world_data.get("harvested_objects", []), loaded_world_data.get("paint_deltas", []), loaded_world_data.get("placed_objects", []))
 	survival.call("configure_world", world)
 	world.call("restore_terrain_deltas", loaded_world_data.get("terrain_deltas", []))
 	var saved_inventory: Variant = loaded_world_data.get("inventory", {})
