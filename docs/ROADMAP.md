@@ -253,3 +253,10 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Confirm the meter changes from cyan to amber at 15 seconds and red at 8 seconds.
 - [ ] Confirm equipment bonuses correctly change the meter's full capacity.
 - [ ] Check the meter, capsule button, depth and warning labels on narrow Android screens.
+
+
+## Surface oxygen recovery feedback validation
+- [ ] Surface with partially depleted oxygen and confirm the refill rate is displayed.
+- [ ] Equip the Tidal Urn relic and confirm the displayed rate includes its recovery bonus.
+- [ ] Confirm the refill status hides underwater and AIR SUPPLY FULL appears at maximum oxygen.
+- [ ] Confirm oxygen continues to recover at the displayed rate and respects equipment-adjusted maximum capacity.

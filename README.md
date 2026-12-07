@@ -160,3 +160,7 @@ The dive HUD now adds an explicit warning below 15 seconds of remaining oxygen, 
 
 ## Underwater oxygen meter
 The underwater HUD includes a compact visual oxygen meter beneath the numeric timer. Its fill tracks the current oxygen fraction and changes from cyan to amber and red as oxygen becomes low or critical. The meter is hidden while above water.
+
+
+## Surface oxygen recovery feedback
+When the diver is above water and oxygen is not full, the HUD displays the active refill rate. The displayed rate includes the Tidal Urn relic recovery bonus; the status disappears when the diver submerges and changes to AIR SUPPLY FULL at maximum oxygen.
