@@ -618,6 +618,7 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	_add_resource_deposits(chunk, chunk_x, chunk_z)
 	_add_underwater_deposits(chunk, chunk_x, chunk_z)
 	_add_chunk_landmarks(chunk, chunk_x, chunk_z)
+	_add_underwater_landmarks(chunk, chunk_x, chunk_z)
 	return chunk
 
 func _rebuild_chunk_terrain(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
@@ -1519,6 +1520,74 @@ func _add_chunk_water(chunk: Node3D) -> void:
 				_append_foam_segment(foam_vertices, foam_indices, crossings[0], crossings[1], 0.58)
 				_append_foam_segment(foam_vertices, foam_indices, crossings[2], crossings[3], 0.58)
 	_add_shore_foam_mesh(chunk, foam_vertices, foam_indices, "OceanCoastalFoam")
+
+func _add_underwater_landmarks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
+	# A separate deterministic candidate grid keeps submerged ruins independent of land POIs.
+	var min_x := chunk_x * CHUNK_SIZE
+	var min_z := chunk_z * CHUNK_SIZE
+	var first_cell_x := floori(float(min_x) / 256.0)
+	var last_cell_x := floori(float(min_x + CHUNK_SIZE - 0.01) / 256.0)
+	var first_cell_z := floori(float(min_z) / 256.0)
+	var last_cell_z := floori(float(min_z + CHUNK_SIZE - 0.01) / 256.0)
+	for cell_z in range(first_cell_z, last_cell_z + 1):
+		for cell_x in range(first_cell_x, last_cell_x + 1):
+			var rng := RandomNumberGenerator.new()
+			rng.seed = abs((world_seed + 92741) ^ (cell_x * 83492791) ^ (cell_z * 297121507))
+			var world_x := float(cell_x) * 256.0 + rng.randf_range(48.0, 208.0)
+			var world_z := float(cell_z) * 256.0 + rng.randf_range(48.0, 208.0)
+			if floori(world_x / CHUNK_SIZE) != chunk_x or floori(world_z / CHUNK_SIZE) != chunk_z:
+				continue
+			var height := get_height_at(world_x, world_z)
+			if height > SEA_LEVEL - 2.5 or absf(world_x - get_river_center_x(world_z)) < 18.0:
+				continue
+			var ruin := Node3D.new()
+			ruin.name = "SubmergedStoneRuin"
+			ruin.set_meta("landmark_id", "landmark:submerged_ruin:%d:%d" % [cell_x, cell_z])
+			ruin.set_meta("landmark_name", "Submerged Stone Ruins")
+			ruin.set_meta("landmark_type", "submerged_ruin")
+			_create_submerged_ruin(ruin, rng)
+			ruin.position = Vector3(world_x - min_x, height, world_z - min_z)
+			chunk.add_child(ruin)
+
+func _create_submerged_ruin(ruin: Node3D, rng: RandomNumberGenerator) -> void:
+	var stone_material := StandardMaterial3D.new()
+	stone_material.albedo_color = Color(0.22, 0.34, 0.34)
+	stone_material.roughness = 0.96
+	stone_material.metallic = 0.04
+	# Broken corner pillars suggest a collapsed rectangular chamber.
+	for i in range(4):
+		var x := -2.4 if i < 2 else 2.4
+		var z := -2.0 if i % 2 == 0 else 2.0
+		var height := rng.randf_range(1.5, 2.8)
+		var pillar := MeshInstance3D.new()
+		var pillar_mesh := CylinderMesh.new()
+		pillar_mesh.top_radius = rng.randf_range(0.28, 0.42)
+		pillar_mesh.bottom_radius = 0.48
+		pillar_mesh.height = height
+		pillar_mesh.radial_segments = 7
+		pillar.mesh = pillar_mesh
+		pillar.material_override = stone_material
+		pillar.position = Vector3(x, height * 0.5, z)
+		pillar.rotation_degrees = Vector3(rng.randf_range(-5.0, 5.0), rng.randf_range(0.0, 360.0), rng.randf_range(-6.0, 6.0))
+		ruin.add_child(pillar)
+	# A fallen lintel and scattered stone blocks make the ruin readable from a distance.
+	var lintel := MeshInstance3D.new()
+	var lintel_mesh := BoxMesh.new()
+	lintel_mesh.size = Vector3(3.2, 0.42, 0.62)
+	lintel.mesh = lintel_mesh
+	lintel.material_override = stone_material
+	lintel.position = Vector3(0.8, 0.36, 0.1)
+	lintel.rotation_degrees = Vector3(0.0, 18.0, 13.0)
+	ruin.add_child(lintel)
+	for i in range(5):
+		var block := MeshInstance3D.new()
+		var block_mesh := BoxMesh.new()
+		block_mesh.size = Vector3(rng.randf_range(0.45, 0.9), rng.randf_range(0.25, 0.48), rng.randf_range(0.4, 0.8))
+		block.mesh = block_mesh
+		block.material_override = stone_material
+		block.position = Vector3(rng.randf_range(-2.8, 2.8), block_mesh.size.y * 0.5, rng.randf_range(-2.4, 2.4))
+		block.rotation.y = rng.randf_range(0.0, TAU)
+		ruin.add_child(block)
 
 func _add_chunk_landmarks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	# One deterministic landmark candidate per 256 m world cell; only its owning chunk creates it.
