@@ -16,6 +16,8 @@ var height_noise := FastNoiseLite.new()
 var detail_noise := FastNoiseLite.new()
 var moisture_noise := FastNoiseLite.new()
 var temperature_noise := FastNoiseLite.new()
+var erosion_noise := FastNoiseLite.new()
+var river_noise := FastNoiseLite.new()
 var loaded_chunks: Dictionary = {}
 var terrain_deltas: Dictionary = {}
 var depleted_objects: Dictionary = {}
@@ -57,13 +59,32 @@ func configure(follow_target: Node3D, seed_value: int, saved_harvested: Array = 
 	temperature_noise.seed = world_seed + 303
 	temperature_noise.frequency = 0.0018
 	temperature_noise.fractal_octaves = 2
+	erosion_noise.seed = world_seed + 404
+	erosion_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	erosion_noise.frequency = 0.014
+	erosion_noise.fractal_octaves = 3
+	river_noise.seed = world_seed + 505
+	river_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	river_noise.frequency = 0.0014
+	river_noise.fractal_octaves = 3
 	_refresh_chunks()
 	for object_data in placed_objects:
 		if object_data is Dictionary:
 			_spawn_placed_object(object_data)
 
+func get_river_center_x(world_z: float) -> float:
+	var broad_curve := sin(world_z * 0.0024 + float(world_seed) * 0.0003) * 72.0
+	var meander := river_noise.get_noise_2d(0.0, world_z) * 34.0
+	return broad_curve + meander
+
 func get_height_at(world_x: float, world_z: float) -> float:
-	return height_noise.get_noise_2d(world_x, world_z) * HEIGHT_SCALE + detail_noise.get_noise_2d(world_x, world_z) * 2.0
+	var base_height := height_noise.get_noise_2d(world_x, world_z) * HEIGHT_SCALE + detail_noise.get_noise_2d(world_x, world_z) * 2.0
+	var ridge := 1.0 - absf(erosion_noise.get_noise_2d(world_x, world_z))
+	base_height += (ridge - 0.5) * 2.2
+	var river_distance := absf(world_x - get_river_center_x(world_z))
+	var river_influence := 1.0 - clampf(river_distance / 9.0, 0.0, 1.0)
+	river_influence = river_influence * river_influence * (3.0 - 2.0 * river_influence)
+	return lerpf(base_height, SEA_LEVEL + 0.08, river_influence)
 
 func set_quality_preset(preset: String) -> void:
 	match preset.to_lower():
@@ -411,6 +432,7 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	_add_chunk_ground_cover(chunk, chunk_x, chunk_z)
 	_add_chunk_rocks(chunk, chunk_x, chunk_z)
 	_add_chunk_water(chunk)
+	_add_chunk_river(chunk, chunk_x, chunk_z)
 	_add_resource_deposits(chunk, chunk_x, chunk_z)
 	return chunk
 
@@ -476,6 +498,8 @@ func _terrain_color(height: float, world_x: float, world_z: float, grid_x: int =
 			return Color.from_string(painted, Color(0.34, 0.43, 0.27))
 	var moisture := moisture_noise.get_noise_2d(world_x, world_z)
 	var temperature := temperature_noise.get_noise_2d(world_x, world_z) - maxf(height, 0.0) * 0.018
+	if absf(world_x - get_river_center_x(world_z)) < 10.0 and height < SEA_LEVEL + 3.0:
+		return Color(0.58, 0.52, 0.38)
 	if height > 12.5 and temperature < 0.05:
 		return Color(0.83, 0.86, 0.87)
 	if height > 8.5:
@@ -509,7 +533,8 @@ func _add_chunk_ground_cover(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 		var wz := chunk_z * CHUNK_SIZE + lz
 		var height := get_height_at(wx, wz)
 		var moisture := moisture_noise.get_noise_2d(wx, wz)
-		if height < SEA_LEVEL + 1.8 or height > 8.5 or moisture < -0.22:
+		var river_distance := absf(wx - get_river_center_x(wz))
+		if height < SEA_LEVEL + 1.8 or height > 8.5 or moisture < -0.22 or river_distance < 8.5:
 			continue
 		var scale_value := rng.randf_range(0.55, 1.35)
 		var rotation := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(scale_value, scale_value, scale_value))
@@ -560,6 +585,57 @@ func _add_chunk_rocks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	rocks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chunk.add_child(rocks)
 
+func _add_chunk_river(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
+	const RIVER_HALF_WIDTH := 5.5
+	const RIVER_SURFACE := SEA_LEVEL + 0.28
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	var chunk_min_x := float(chunk_x) * CHUNK_SIZE
+	var chunk_max_x := chunk_min_x + CHUNK_SIZE
+	var intersects_chunk := false
+	for step in range(GRID_STEPS + 1):
+		var local_z := float(step) / float(GRID_STEPS) * CHUNK_SIZE
+		var world_z := float(chunk_z) * CHUNK_SIZE + local_z
+		var center_x := get_river_center_x(world_z)
+		var river_left := center_x - RIVER_HALF_WIDTH
+		var river_right := center_x + RIVER_HALF_WIDTH
+		if river_right >= chunk_min_x and river_left <= chunk_max_x:
+			intersects_chunk = true
+		var left_x := clampf(river_left, chunk_min_x, chunk_max_x) - chunk_min_x
+		var right_x := clampf(river_right, chunk_min_x, chunk_max_x) - chunk_min_x
+		vertices.append(Vector3(left_x, RIVER_SURFACE, local_z))
+		vertices.append(Vector3(right_x, RIVER_SURFACE, local_z))
+		normals.append(Vector3.UP)
+		normals.append(Vector3.UP)
+	if not intersects_chunk:
+		return
+	for step in range(GRID_STEPS):
+		var a := step * 2
+		var b := a + 1
+		var c := a + 2
+		var d := a + 3
+		indices.append_array(PackedInt32Array([a, c, b, b, c, d]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var river_mesh := ArrayMesh.new()
+	river_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var river := MeshInstance3D.new()
+	river.name = "RiverSurface"
+	river.mesh = river_mesh
+	river.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.06, 0.28, 0.40, 0.88)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.roughness = 0.2
+	material.metallic = 0.06
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	river.material_override = material
+	chunk.add_child(river)
+
 func _add_chunk_water(chunk: Node3D) -> void:
 	var water_mesh := PlaneMesh.new()
 	water_mesh.size = Vector2(CHUNK_SIZE, CHUNK_SIZE)
@@ -590,7 +666,8 @@ func _add_chunk_trees(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 		var wz := chunk_z * CHUNK_SIZE + lz
 		var h := get_height_at(wx, wz)
 		var moisture := moisture_noise.get_noise_2d(wx, wz)
-		if h < SEA_LEVEL + 1.5 or h > 8.5 or moisture < -0.12:
+		var river_distance := absf(wx - get_river_center_x(wz))
+		if h < SEA_LEVEL + 1.5 or h > 8.5 or moisture < -0.12 or river_distance < 8.5:
 			continue
 		var tree_scale := rng.randf_range(0.8, 1.25)
 		var object_id := "tree:%d:%d:%d" % [chunk_x, chunk_z, i]
