@@ -10,7 +10,8 @@
 ## Milestone 2 — World engine
 - [x] Stream terrain in chunks around the player.
 - [x] Add initial procedural biome color zones and coastal sea-level water surface.
-- [ ] Add erosion-shaped landforms, flowing rivers, and lakes.
+- [x] Add seeded meandering river corridors, carved banks, and subtle eroded ridge detail.
+- [ ] Add enclosed lakes and ponds with shoreline transitions.
 - [x] Add deterministic ground-cover and rock scatter; existing trees/resources remain seeded.
 - [ ] Add distance-based vegetation LOD and geology layers.
 - [x] Seeded procedural terrain is restored from a saved world seed.
