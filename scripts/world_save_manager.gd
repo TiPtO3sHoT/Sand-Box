@@ -4,7 +4,7 @@ extends Node
 
 const SAVE_DIRECTORY := "user://terra_worlds"
 const ACTIVE_PATH := SAVE_DIRECTORY + "/active_world.txt"
-const SCHEMA_VERSION := 6
+const SCHEMA_VERSION := 7
 const DEFAULT_WORLD_ID := "default"
 
 func _ready() -> void:
@@ -133,6 +133,7 @@ func create_world(world_name: String, seed_value: int = 0) -> String:
 		"explored_cells": [],
 		"discovered_resources": [],
 		"discovered_landmarks": [],
+		"weather": "clear",
 		"saved_at_unix": int(Time.get_unix_time_from_system())
 	}
 	if not _write_payload(id, initial):
@@ -170,7 +171,7 @@ func delete_world(world_id: String) -> bool:
 			set_active_world(String(remaining[0].get("id", DEFAULT_WORLD_ID)))
 	return true
 
-func save_world_data(world_id: String, world_name: String, world_seed: int, player_position: Vector3, terrain_deltas: Array, inventory: Dictionary, harvested_objects: Array, paint_deltas: Array = [], placed_objects: Array = [], map_markers: Array = [], explored_cells: Array = [], discovered_resources: Array = [], discovered_landmarks: Array = []) -> bool:
+func save_world_data(world_id: String, world_name: String, world_seed: int, player_position: Vector3, terrain_deltas: Array, inventory: Dictionary, harvested_objects: Array, paint_deltas: Array = [], placed_objects: Array = [], map_markers: Array = [], explored_cells: Array = [], discovered_resources: Array = [], discovered_landmarks: Array = [], weather: String = "clear") -> bool:
 	var payload := {
 		"schema_version": SCHEMA_VERSION,
 		"world_id": _safe_id(world_id),
@@ -186,6 +187,7 @@ func save_world_data(world_id: String, world_name: String, world_seed: int, play
 		"explored_cells": explored_cells.duplicate(),
 		"discovered_resources": discovered_resources.duplicate(true),
 		"discovered_landmarks": discovered_landmarks.duplicate(true),
+		"weather": weather if weather in ["clear", "overcast", "rain"] else "clear",
 		"saved_at_unix": int(Time.get_unix_time_from_system())
 	}
 	return _write_payload(world_id, payload)
