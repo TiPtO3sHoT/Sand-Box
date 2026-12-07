@@ -26,6 +26,7 @@ var oxygen_warning_label: Label
 var oxygen_capsule_button: Button
 var depth_label: Label
 var pressure_label: Label
+var ascent_status_label: Label
 var dive_gear_label: Label
 const BASE_MAX_OXYGEN_SECONDS := 30.0
 const BASE_OXYGEN_RECOVERY_PER_SECOND := 6.0
@@ -124,9 +125,17 @@ func _ready() -> void:
 	pressure_label.visible = false
 	pressure_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(pressure_label)
+	ascent_status_label = Label.new()
+	ascent_status_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	ascent_status_label.position = Vector2(-110, 194)
+	ascent_status_label.add_theme_font_size_override("font_size", 14)
+	ascent_status_label.add_theme_color_override("font_color", Color(0.48, 0.92, 0.78))
+	ascent_status_label.visible = false
+	ascent_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(ascent_status_label)
 	dive_gear_label = Label.new()
 	dive_gear_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	dive_gear_label.position = Vector2(-170, 216)
+	dive_gear_label.position = Vector2(-170, 238)
 	dive_gear_label.add_theme_font_size_override("font_size", 12)
 	dive_gear_label.add_theme_color_override("font_color", Color(0.68, 0.94, 0.90))
 	dive_gear_label.visible = false
@@ -974,6 +983,7 @@ func _process(delta: float) -> void:
 			oxygen_capsule_button.disabled = false
 		depth_label.visible = is_underwater
 		pressure_label.visible = is_underwater
+		ascent_status_label.visible = is_underwater
 		dive_gear_label.visible = is_underwater
 		if not is_underwater and surface_recovery_label.visible:
 			var recovery_rate := _get_oxygen_recovery_rate()
@@ -983,6 +993,16 @@ func _process(delta: float) -> void:
 		if is_underwater:
 			var depth := maxf(WATER_SURFACE_LEVEL - player.global_position.y, 0.0)
 			underwater_label.text = "UNDERWATER  •  SURFACE %.1f m ABOVE" % depth
+			var vertical_speed := player.velocity.y
+			if vertical_speed > 0.18:
+				ascent_status_label.text = "ASCENDING  ↑  %.1f m/s" % vertical_speed
+				ascent_status_label.add_theme_color_override("font_color", Color(0.42, 0.96, 0.78))
+			elif vertical_speed < -0.18:
+				ascent_status_label.text = "DESCENDING  ↓  %.1f m/s" % absf(vertical_speed)
+				ascent_status_label.add_theme_color_override("font_color", Color(1.0, 0.68, 0.38))
+			else:
+				ascent_status_label.text = "HOLDING DEPTH"
+				ascent_status_label.add_theme_color_override("font_color", Color(0.72, 0.86, 1.0))
 			underwater_overlay.color = Color(0.035, 0.22, 0.34, lerpf(0.08, 0.19, clampf(depth / 18.0, 0.0, 1.0)))
 			var depth_zone := "ABYSS" if depth >= 8.0 else ("REEF" if depth >= 4.0 else "SHELF")
 			depth_label.text = "DEPTH  %.1f m  •  %s" % [depth, depth_zone]

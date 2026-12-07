@@ -168,3 +168,7 @@ When the diver is above water and oxygen is not full, the HUD displays the activ
 
 ## Live underwater surface-distance cue
 The underwater HUD header now shows the diver's current vertical distance to the water surface, updating with depth to make ascent orientation easier to judge.
+
+
+## Underwater vertical movement guidance
+The dive HUD now reports whether the player is ascending, descending, or holding depth, with vertical speed in meters per second. The indicator is visible only underwater and reads the player's current vertical velocity without changing movement physics.
