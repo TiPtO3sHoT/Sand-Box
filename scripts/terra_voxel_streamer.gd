@@ -108,7 +108,7 @@ func _refresh_desired_chunks() -> void:
 func _process_generation_queue() -> void:
 	var generated_this_frame := 0
 	while generated_this_frame < chunks_per_frame and not _generation_queue.is_empty():
-		var coordinate := _generation_queue.pop_front()
+		var coordinate: Vector3i = _generation_queue.pop_front()
 		var key := _key(coordinate)
 		if _chunk_nodes.has(key) or not _desired.has(key):
 			continue
