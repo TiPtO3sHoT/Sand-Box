@@ -10,6 +10,14 @@ on:
       - "scenes/**"
       - "scripts/**"
       - ".github/workflows/terra-android-apk.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "project.godot"
+      - "export_presets.cfg"
+      - "scenes/**"
+      - "scripts/**"
+      - ".github/workflows/terra-android-apk.yml"
 
 permissions:
   contents: read
