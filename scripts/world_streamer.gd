@@ -575,7 +575,7 @@ func _update_tree_lod() -> void:
 	for chunk in loaded_chunks.values():
 		for child in chunk.get_children():
 			if child.has_method("update_lod"):
-				var distance := child.global_position.distance_to(player_position)
+				var distance: float = child.global_position.distance_to(player_position)
 				child.call("update_lod", distance)
 
 func _refresh_chunks() -> void:
@@ -1433,7 +1433,7 @@ func _add_chunk_lakes(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 					continue
 				var point_a := Vector3(center_x + cos(angle_a) * foam_radius - chunk_min_x, water_level + 0.035, center_z + sin(angle_a) * foam_radius - chunk_min_z)
 				var point_b := Vector3(center_x + cos(angle_b) * foam_radius - chunk_min_x, water_level + 0.035, center_z + sin(angle_b) * foam_radius - chunk_min_z)
-			_append_foam_segment(foam_vertices, foam_indices, point_a, point_b, 0.52)
+				_append_foam_segment(foam_vertices, foam_indices, point_a, point_b, 0.52)
 			for grid_z in range(GRID_STEPS):
 				for grid_x in range(GRID_STEPS):
 					var local_x := float(grid_x) * 2.0
@@ -1512,7 +1512,7 @@ func _add_chunk_water(chunk: Node3D) -> void:
 				if h_a * h_b >= 0.0:
 					continue
 				var fraction := clampf(h_a / (h_a - h_b), 0.0, 1.0)
-				var point := corners[edge].lerp(corners[next_edge], fraction)
+				var point: Vector2 = corners[edge].lerp(corners[next_edge], fraction)
 				crossings.append(Vector3(point.x, SEA_LEVEL + 0.065, point.y))
 			if crossings.size() == 2:
 				_append_foam_segment(foam_vertices, foam_indices, crossings[0], crossings[1], 0.72)
