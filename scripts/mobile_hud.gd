@@ -82,7 +82,7 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if not player:
 		return
-	var keys := Vector2(Input.get_action_strength("move_right") - Input.get_action_strength("move_left"), Input.get_action_strength("move_back") - Input.get_action_strength("move_forward"))
+	var keys := Vector2(float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)), float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
 	var input_vector := keys if keys.length() > 0.1 else joystick_value
 	var direction := (player.global_transform.basis.x * input_vector.x + player.global_transform.basis.z * input_vector.y).normalized()
 	if player.is_on_floor():
