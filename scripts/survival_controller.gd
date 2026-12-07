@@ -6,6 +6,7 @@ signal inventory_changed(items: Dictionary, status: String)
 var player: CharacterBody3D
 var world: Node3D
 var active_tool := "shovel"
+var held_torch: Node3D
 var inventory: Dictionary = {
 	"wood": 0, "stone": 0, "sand": 0, "clay": 0, "soil": 0,
 	"iron_ore": 0, "coal": 0, "gold_ore": 0, "crystal": 0,
@@ -40,6 +41,87 @@ func craft_item(recipe_id: String) -> bool:
 	inventory_changed.emit(inventory, "Crafted %s ×%d." % [String(recipe.get("name", recipe_id)), int(recipe.get("output", 1))])
 	return true
 
+
+
+func toggle_torch() -> bool:
+	if is_instance_valid(held_torch):
+		held_torch.queue_free()
+		held_torch = null
+		inventory_changed.emit(inventory, "Torch put away.")
+		return true
+	if int(inventory.get("torch", 0)) < 1:
+		inventory_changed.emit(inventory, "You need a crafted torch.")
+		return false
+	var camera: Camera3D
+	if is_instance_valid(player):
+		camera = player.get_node_or_null("CameraPivot/Camera3D") as Camera3D
+	if camera == null:
+		return false
+	inventory["torch"] = int(inventory.get("torch", 0)) - 1
+	held_torch = Node3D.new()
+	held_torch.name = "HeldTorch"
+	var handle := MeshInstance3D.new()
+	var handle_mesh := CylinderMesh.new()
+	handle_mesh.top_radius = 0.045
+	handle_mesh.bottom_radius = 0.065
+	handle_mesh.height = 0.42
+	handle.mesh = handle_mesh
+	var wood_material := StandardMaterial3D.new()
+	wood_material.albedo_color = Color(0.28, 0.16, 0.09)
+	handle.material_override = wood_material
+	handle.position = Vector3(0.32, -0.34, -0.52)
+	handle.rotation_degrees.z = -18.0
+	held_torch.add_child(handle)
+	var flame := MeshInstance3D.new()
+	var flame_mesh := SphereMesh.new()
+	flame_mesh.radius = 0.075
+	flame_mesh.height = 0.22
+	flame.mesh = flame_mesh
+	var flame_material := StandardMaterial3D.new()
+	flame_material.albedo_color = Color(1.0, 0.48, 0.12)
+	flame_material.emission_enabled = true
+	flame_material.emission = Color(1.0, 0.24, 0.035)
+	flame_material.emission_energy_multiplier = 2.0
+	flame.material_override = flame_material
+	flame.position = Vector3(0.32, -0.09, -0.52)
+	held_torch.add_child(flame)
+	var light := OmniLight3D.new()
+	light.position = Vector3(0.32, -0.12, -0.52)
+	light.light_color = Color(1.0, 0.66, 0.34)
+	light.light_energy = 1.45
+	light.omni_range = 11.0
+	light.shadow_enabled = false
+	held_torch.add_child(light)
+	camera.add_child(held_torch)
+	inventory_changed.emit(inventory, "Torch equipped. Light follows your view.")
+	return true
+
+func place_campfire() -> bool:
+	if int(inventory.get("campfire_kit", 0)) < 1:
+		inventory_changed.emit(inventory, "You need a crafted campfire kit.")
+		return false
+	if not is_instance_valid(player) or not is_instance_valid(world):
+		return false
+	var camera := player.get_node_or_null("CameraPivot/Camera3D") as Camera3D
+	if camera == null:
+		return false
+	var origin := camera.global_position
+	var query := PhysicsRayQueryParameters3D.create(origin, origin - camera.global_transform.basis.z * 10.0)
+	query.exclude = [player.get_rid()]
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		inventory_changed.emit(inventory, "Aim at nearby ground to place a campfire.")
+		return false
+	var collider := hit.get("collider") as Node
+	if collider == null or not collider.has_meta("terrain_chunk"):
+		inventory_changed.emit(inventory, "Campfires can only be placed on natural terrain.")
+		return false
+	if bool(world.call("place_build_piece", hit.get("position"), "campfire")):
+		inventory["campfire_kit"] = int(inventory.get("campfire_kit", 0)) - 1
+		inventory_changed.emit(inventory, "Campfire placed. It will remain in this saved world.")
+		return true
+	inventory_changed.emit(inventory, "Could not place the campfire here.")
+	return false
 
 func configure(follow_player: CharacterBody3D) -> void:
 	player = follow_player

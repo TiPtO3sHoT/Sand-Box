@@ -393,7 +393,7 @@ func paint_at(world_position: Vector3, color: Color, radius: float = 3.0) -> Dic
 	return {"ok": true, "message": "Surface material painted."}
 
 func place_build_piece(world_position: Vector3, piece_type: String, piece_scale: float = 1.0) -> bool:
-	if piece_type not in ["foundation", "wall", "pillar"]:
+	if piece_type not in ["foundation", "wall", "pillar", "campfire"]:
 		return false
 	var data := {
 		"id": "build_%d_%d" % [int(Time.get_unix_time_from_system()), randi_range(1000, 9999)],
@@ -411,11 +411,57 @@ func _spawn_placed_object(data: Dictionary) -> void:
 	if not position_data is Array or position_data.size() != 3:
 		return
 	var kind := String(data.get("type", "foundation"))
-	if kind not in ["foundation", "wall", "pillar"]:
+	if kind not in ["foundation", "wall", "pillar", "campfire"]:
 		return
 	var scale_value := clampf(float(data.get("scale", 1.0)), 0.5, 2.0)
 	var body := StaticBody3D.new()
 	body.name = String(data.get("id", "BuildPiece"))
+	if kind == "campfire":
+		var log_material := StandardMaterial3D.new()
+		log_material.albedo_color = Color(0.24, 0.13, 0.075)
+		log_material.roughness = 0.96
+		for index in range(3):
+			var log_mesh := MeshInstance3D.new()
+			var log_shape := BoxMesh.new()
+			log_shape.size = Vector3(0.95, 0.13, 0.16)
+			log_mesh.mesh = log_shape
+			log_mesh.material_override = log_material
+			log_mesh.position = Vector3(0.0, 0.12 + float(index % 2) * 0.12, 0.0)
+			log_mesh.rotation.y = float(index) * PI / 3.0
+			body.add_child(log_mesh)
+		var flame := MeshInstance3D.new()
+		var flame_mesh := SphereMesh.new()
+		flame_mesh.radius = 0.22
+		flame_mesh.height = 0.62
+		flame.mesh = flame_mesh
+		flame.position.y = 0.43
+		flame.scale = Vector3(0.72, 1.4, 0.72)
+		var flame_material := StandardMaterial3D.new()
+		flame_material.albedo_color = Color(1.0, 0.34, 0.055)
+		flame_material.emission_enabled = true
+		flame_material.emission = Color(1.0, 0.16, 0.025)
+		flame_material.emission_energy_multiplier = 2.4
+		flame.material_override = flame_material
+		body.add_child(flame)
+		var light := OmniLight3D.new()
+		light.position.y = 0.55
+		light.light_color = Color(1.0, 0.55, 0.25)
+		light.light_energy = 1.8
+		light.omni_range = 9.0
+		light.shadow_enabled = false
+		body.add_child(light)
+		var fire_collision := CollisionShape3D.new()
+		var fire_shape := CylinderShape3D.new()
+		fire_shape.radius = 0.62
+		fire_shape.height = 0.3
+		fire_collision.shape = fire_shape
+		fire_collision.position.y = 0.15
+		body.add_child(fire_collision)
+		var fire_position := Vector3(float(position_data[0]), float(position_data[1]), float(position_data[2]))
+		fire_position.y += 0.04
+		body.position = fire_position
+		add_child(body)
+		return
 	var mesh_instance := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	match kind:
