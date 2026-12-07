@@ -37,6 +37,9 @@ jobs:
       - name: Test shovel, pickaxe, and deterministic geology
         run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/terra_mining_test.gd
 
+      - name: Test voxel planet density and cube-sphere coordinates
+        run: ./Godot_v4.3-stable_linux.x86_64 --headless --path . --script res://tests/terra_voxel_planet_model_test.gd
+
       - name: Launch configured main scene and fail on script errors
         shell: bash
         run: |
