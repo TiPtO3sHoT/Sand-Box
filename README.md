@@ -100,3 +100,7 @@ Each seeded submerged ruin can contain one harvestable ancient-artifact chest. O
 
 ## Underwater relic collection
 Submerged ruin chests now yield one of three deterministic relic types: the Tidal Compass, Abyssal Urn, or Stone Tablet. Relics use separate backpack inventory counters and are saved with the existing inventory data. The Discovery Journal includes a collection tracker showing which relic types have been recovered and their quantities; unopened chests remain visible through the existing nearby resource discovery map marker.
+
+
+## Relic survival bonuses
+Recovered relics provide passive underwater benefits: the Tidal Compass adds 5 seconds to the oxygen reserve, the Abyssal Urn increases surface oxygen recovery by 2 seconds per second, and the Stone Tablet strengthens emergency ascent assistance. Completing the three-relic set adds another 10 seconds of oxygen capacity. Benefits derive directly from saved inventory counts, so no extra world-save fields are required.
