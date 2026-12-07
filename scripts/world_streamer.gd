@@ -610,6 +610,7 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	_add_chunk_shrubs(chunk, chunk_x, chunk_z)
 	_add_chunk_leaf_litter(chunk, chunk_x, chunk_z)
 	_add_chunk_moss(chunk, chunk_x, chunk_z)
+	_add_chunk_mossy_stones(chunk, chunk_x, chunk_z)
 	_add_chunk_rocks(chunk, chunk_x, chunk_z)
 	_add_chunk_water(chunk)
 	_add_chunk_river(chunk, chunk_x, chunk_z)
@@ -1093,6 +1094,79 @@ func _add_chunk_moss(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 		light_patches.material_override = light_material
 		light_patches.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		chunk.add_child(light_patches)
+
+func _add_chunk_mossy_stones(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
+	## Small moss-tinted stone clusters enrich damp woodland clearings.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = abs((world_seed + 119357) ^ (chunk_x * 83492791) ^ (chunk_z * 297121507))
+	var stone_mesh := SphereMesh.new()
+	stone_mesh.radius = 0.5
+	stone_mesh.height = 0.82
+	stone_mesh.radial_segments = 6
+	stone_mesh.rings = 3
+	var stone_material := StandardMaterial3D.new()
+	stone_material.albedo_color = Color(0.30, 0.34, 0.29)
+	stone_material.roughness = 1.0
+	var moss_material := StandardMaterial3D.new()
+	moss_material.albedo_color = Color(0.16, 0.29, 0.15)
+	moss_material.roughness = 1.0
+	var stone_transforms: Array[Transform3D] = []
+	var moss_transforms: Array[Transform3D] = []
+	for cluster_index in range(5):
+		var lx := rng.randf_range(4.0, CHUNK_SIZE - 4.0)
+		var lz := rng.randf_range(4.0, CHUNK_SIZE - 4.0)
+		var wx := chunk_x * CHUNK_SIZE + lx
+		var wz := chunk_z * CHUNK_SIZE + lz
+		var height := get_height_at(wx, wz)
+		var moisture := moisture_noise.get_noise_2d(wx, wz)
+		var temperature := temperature_noise.get_noise_2d(wx, wz)
+		var river_distance := absf(wx - get_river_center_x(wz))
+		if height < SEA_LEVEL + 2.0 or height > 9.0 or moisture < 0.04 or temperature < -0.48 or river_distance < 9.0:
+			continue
+		var slope := absf(get_height_at(wx + 1.0, wz) - get_height_at(wx - 1.0, wz)) + absf(get_height_at(wx, wz + 1.0) - get_height_at(wx, wz - 1.0))
+		if slope > 1.9:
+			continue
+		var cluster_scale := rng.randf_range(0.7, 1.2)
+		var rock_count := rng.randi_range(2, 3)
+		for rock_index in range(rock_count):
+			var angle := rng.randf_range(0.0, TAU)
+			var radius := rng.randf_range(0.12, 0.38) * cluster_scale
+			var scale_value := rng.randf_range(0.22, 0.42) * cluster_scale
+			var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(scale_value, scale_value * rng.randf_range(0.65, 0.95), scale_value))
+			var offset := Vector3(cos(angle) * radius, scale_value * 0.28, sin(angle) * radius)
+			stone_transforms.append(Transform3D(basis, Vector3(lx, height, lz) + offset))
+			if rng.randf() < 0.65:
+				var moss_scale := scale_value * rng.randf_range(0.35, 0.55)
+				var moss_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(moss_scale, moss_scale * 0.16, moss_scale))
+				var moss_offset := Vector3(cos(angle) * radius, scale_value * 0.55, sin(angle) * radius)
+				moss_transforms.append(Transform3D(moss_basis, Vector3(lx, height, lz) + moss_offset))
+	if stone_transforms.is_empty():
+		return
+	var stone_mm := MultiMesh.new()
+	stone_mm.transform_format = MultiMesh.TRANSFORM_3D
+	stone_mm.mesh = stone_mesh
+	stone_mm.instance_count = stone_transforms.size()
+	for i in range(stone_transforms.size()):
+		stone_mm.set_instance_transform(i, stone_transforms[i])
+	var stones := MultiMeshInstance3D.new()
+	stones.name = "MossyStoneClusters"
+	stones.multimesh = stone_mm
+	stones.material_override = stone_material
+	stones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chunk.add_child(stones)
+	if not moss_transforms.is_empty():
+		var moss_mm := MultiMesh.new()
+		moss_mm.transform_format = MultiMesh.TRANSFORM_3D
+		moss_mm.mesh = stone_mesh
+		moss_mm.instance_count = moss_transforms.size()
+		for i in range(moss_transforms.size()):
+			moss_mm.set_instance_transform(i, moss_transforms[i])
+		var moss := MultiMeshInstance3D.new()
+		moss.name = "StoneMossAccents"
+		moss.multimesh = moss_mm
+		moss.material_override = moss_material
+		moss.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		chunk.add_child(moss)
 
 func _add_chunk_rocks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var rng := RandomNumberGenerator.new()
