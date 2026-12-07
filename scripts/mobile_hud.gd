@@ -424,6 +424,17 @@ func _open_backpack_menu() -> void:
 	inventory_grid.columns = 2
 	inventory_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	inventory_scroll.add_child(inventory_grid)
+	var inventory_filter := OptionButton.new()
+	inventory_filter.add_item("ALL ITEMS")
+	inventory_filter.add_item("MATERIALS")
+	inventory_filter.add_item("TOOLS")
+	inventory_filter.add_item("EQUIPMENT")
+	inventory_filter.add_item("CONSUMABLES")
+	layout.add_child(inventory_filter)
+	inventory_filter.item_selected.connect(func(index: int):
+		var selected_category := ["ALL", "MATERIALS", "TOOLS", "EQUIPMENT", "CONSUMABLES"][index]
+		_refresh_backpack_inventory(inventory_grid, selected_category)
+	)
 	var equipment_heading := Label.new()
 	equipment_heading.text = "EQUIPMENT"
 	equipment_heading.add_theme_font_size_override("font_size", 18)
@@ -646,7 +657,17 @@ func _sync_backpack_equipment_button(button: Button, item_key: String, state_key
 	button.tooltip_text = active_text if is_active else ("Available in backpack: %d" % owned_count if owned_count > 0 else "Craft or find this item first.")
 
 
-func _refresh_backpack_inventory(grid: GridContainer) -> void:
+func _get_inventory_category(item_id: String) -> String:
+	if item_id in ["oxygen_capsule"]:
+		return "CONSUMABLES"
+	if item_id in ["torch", "flashlight", "campfire_kit", "glow_kelp_flare", "abyssal_lantern"]:
+		return "TOOLS"
+	if item_id.ends_with("_equipped") or item_id in ["diving_suit", "swim_fins", "abyssal_rebreather"]:
+		return "EQUIPMENT"
+	return "MATERIALS"
+
+
+func _refresh_backpack_inventory(grid: GridContainer, category: String = "ALL") -> void:
 	for child in grid.get_children():
 		child.queue_free()
 	if not is_instance_valid(survival):
@@ -655,6 +676,8 @@ func _refresh_backpack_inventory(grid: GridContainer) -> void:
 	var item_names := items.keys()
 	item_names.sort()
 	for item in item_names:
+		if category != "ALL" and _get_inventory_category(String(item)) != category:
+			continue
 		var item_button := Button.new()
 		var item_count := int(items[item])
 		item_button.text = "%s   × %d" % [String(item).replace("_", " ").capitalize(), item_count]
