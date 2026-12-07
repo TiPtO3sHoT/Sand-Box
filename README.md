@@ -62,3 +62,7 @@ Chunk-seeded low-poly shrubs add darker leafy clumps and occasional muted berry 
 
 ## Tree canopy variation
 Harvestable trees now receive stable per-tree variation in trunk proportions, canopy width/height, a secondary foliage lobe, and muted green/bark tones. Variation is seeded from each tree's persistent ID, so chunk reloads preserve its appearance. The mid-distance LOD keeps a single compact crown, and the existing far-distance hide threshold, collision, harvesting, and save IDs are unchanged.
+
+
+## Woodland floor litter
+Seeded, flat low-poly leaf fragments add subtle brown and ochre variation to suitable gentle woodland terrain. Two chunk-level MultiMesh batches avoid per-leaf nodes; placement attempts scale by quality (Low 12, Medium 22, High 34 per chunk). Litter has no collision, interaction, or save data.
