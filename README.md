@@ -84,3 +84,7 @@ Rainy weather can also produce occasional distant, low-volume thunder. Thunder i
 
 ## Weather-aware distance atmosphere
 Overcast and rain apply tinted distance fog that gradually softens far terrain. Clear weather eases back to a long, lightly hazed view. Fog density and distance are smoothly blended rather than switched abruptly, and visibility distance scales with Low/Medium/High graphics quality.
+
+
+## Day/night and weather sky transitions
+The procedural sky palette now eases between brighter daytime and darker nighttime colors. Overcast and rain tint the sky and horizon, while the ground-side sky colors transition with the daylight cycle. These are palette transitions on the existing procedural sky, not a cloud-rendering or starfield system.
