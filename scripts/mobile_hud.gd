@@ -36,7 +36,10 @@ var controller_status_label: Label
 var controller_button_map := {"jump": 0, "interact": 1, "camera": 3, "ascend": 4, "dive": 5}
 var controller_previous_buttons := {}
 var controller_config_path := "user://terra_controller.cfg"
-var controller_button_names := ["Cross / A", "Circle / B", "Square / X", "Triangle / Y", "L1 / LB", "R1 / RB", "L2 / LT", "R2 / RT", "Share / Back", "Options / Start", "L3", "R3", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "PS / Guide", "Touchpad"]
+var controller_button_names := ["Cross / A", "Circle / B", "Square / Y", "Triangle / X", "L1 / LB", "R1 / RB", "L2 / LT", "R2 / RT", "Share / Back", "Options / Start", "L3", "R3", "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "PS / Guide", "Touchpad"]
+var controller_deadzone := 0.18
+var controller_look_sensitivity := 7.0
+var controller_vibration_enabled := true
 const BASE_MAX_OXYGEN_SECONDS := 30.0
 const BASE_OXYGEN_RECOVERY_PER_SECOND := 6.0
 const WATER_SURFACE_LEVEL := -2.0
@@ -956,17 +959,23 @@ func _load_controller_config() -> void:
 	if config.load(controller_config_path) == OK:
 		for action in controller_button_map.keys():
 			controller_button_map[action] = int(config.get_value("buttons", action, controller_button_map[action]))
+		controller_deadzone = float(config.get_value("settings", "deadzone", controller_deadzone))
+		controller_look_sensitivity = float(config.get_value("settings", "look_sensitivity", controller_look_sensitivity))
+		controller_vibration_enabled = bool(config.get_value("settings", "vibration", controller_vibration_enabled))
 
 func _save_controller_config() -> void:
 	var config := ConfigFile.new()
 	for action in controller_button_map.keys():
 		config.set_value("buttons", action, int(controller_button_map[action]))
+	config.set_value("settings", "deadzone", controller_deadzone)
+	config.set_value("settings", "look_sensitivity", controller_look_sensitivity)
+	config.set_value("settings", "vibration", controller_vibration_enabled)
 	config.save(controller_config_path)
 
 func _open_controller_settings() -> void:
 	var window := Window.new()
 	window.title = "Controller Settings"
-	window.size = Vector2i(440, 520)
+	window.size = Vector2i(480, 700)
 	window.transient = true
 	window.exclusive = true
 	add_child(window)
@@ -987,6 +996,56 @@ func _open_controller_settings() -> void:
 	var device := Label.new()
 	device.text = "Connected: " + (Input.get_joy_name(controller_id) if controller_id >= 0 else "No controller detected")
 	layout.add_child(device)
+	var profile_label := Label.new()
+	profile_label.text = "CONTROL PROFILE"
+	layout.add_child(profile_label)
+	var profile_choice := OptionButton.new()
+	profile_choice.add_item("PlayStation / DualShock")
+	profile_choice.add_item("Xbox-style")
+	profile_choice.item_selected.connect(func(index: int):
+		var preset := [0, 1, 3, 4, 5] if index == 0 else [0, 1, 3, 4, 5]
+		var actions := ["jump", "interact", "camera", "ascend", "dive"]
+		for i in range(actions.size()):
+			controller_button_map[actions[i]] = preset[i]
+			_save_controller_config()
+	)
+	layout.add_child(profile_choice)
+	var deadzone_label := Label.new()
+	deadzone_label.text = "Stick dead zone: %.2f" % controller_deadzone
+	layout.add_child(deadzone_label)
+	var deadzone_slider := HSlider.new()
+	deadzone_slider.min_value = 0.05
+	deadzone_slider.max_value = 0.40
+	deadzone_slider.step = 0.01
+	deadzone_slider.value = controller_deadzone
+	deadzone_slider.value_changed.connect(func(value: float):
+		controller_deadzone = value
+		deadzone_label.text = "Stick dead zone: %.2f" % value
+		_save_controller_config()
+	)
+	layout.add_child(deadzone_slider)
+	var sensitivity_label := Label.new()
+	sensitivity_label.text = "Camera sensitivity: %.1f" % controller_look_sensitivity
+	layout.add_child(sensitivity_label)
+	var sensitivity_slider := HSlider.new()
+	sensitivity_slider.min_value = 2.0
+	sensitivity_slider.max_value = 14.0
+	sensitivity_slider.step = 0.5
+	sensitivity_slider.value = controller_look_sensitivity
+	sensitivity_slider.value_changed.connect(func(value: float):
+		controller_look_sensitivity = value
+		sensitivity_label.text = "Camera sensitivity: %.1f" % value
+		_save_controller_config()
+	)
+	layout.add_child(sensitivity_slider)
+	var vibration_toggle := CheckBox.new()
+	vibration_toggle.text = "Controller vibration feedback"
+	vibration_toggle.button_pressed = controller_vibration_enabled
+	vibration_toggle.toggled.connect(func(enabled: bool):
+		controller_vibration_enabled = enabled
+		_save_controller_config()
+	)
+	layout.add_child(vibration_toggle)
 	for action in ["jump", "interact", "camera", "ascend", "dive"]:
 		var row := HBoxContainer.new()
 		var action_label := Label.new()
@@ -1027,8 +1086,8 @@ func _update_controller_input() -> Vector2:
 		Input.get_joy_axis(controller_id, JOY_AXIS_RIGHT_X),
 		Input.get_joy_axis(controller_id, JOY_AXIS_RIGHT_Y)
 	)
-	if look.length() > 0.16:
-		look_delta += look * 7.0
+	if look.length() > controller_deadzone:
+		look_delta += look * controller_look_sensitivity
 	var ascend_down := _controller_button_down("ascend")
 	var dive_down := _controller_button_down("dive")
 	dive_vertical_input = 1.0 if ascend_down and not dive_down else (-1.0 if dive_down and not ascend_down else 0.0)
@@ -1042,8 +1101,10 @@ func _update_controller_input() -> Vector2:
 				_interact()
 			else:
 				_toggle_camera()
+			if controller_vibration_enabled:
+				Input.start_joy_vibration(controller_id, 0.18, 0.35, 0.12)
 		controller_previous_buttons[action] = down
-	return movement if movement.length() > 0.16 else Vector2.ZERO
+	return movement if movement.length() > controller_deadzone else Vector2.ZERO
 
 func _controller_button_down(action: String) -> bool:
 	if controller_id < 0:
