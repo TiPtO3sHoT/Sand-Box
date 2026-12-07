@@ -140,3 +140,7 @@ Craft two reusable Glow Kelp Flares from 2 Glow Kelp and 1 Sea Glass. Toggle a f
 
 ## Emergency oxygen capsules
 Craft two Oxygen Capsules from 1 Glow Kelp, 2 Sea Glass, and 1 Copper Ore. While underwater, a quick-use HUD control consumes one capsule and restores up to 20 seconds of oxygen, capped at the player's current maximum oxygen capacity. Capsules are stored in the existing persistent backpack inventory; the quick-use control appears only underwater when at least one capsule is available.
+
+
+## Dive equipment HUD update
+The underwater gear strip now also reports an active Glow Kelp Flare, alongside the diving suit, rebreather, swim fins, and Abyssal Lantern. This is a live equipment-state indicator only; it does not alter light behavior or consume additional inventory.
