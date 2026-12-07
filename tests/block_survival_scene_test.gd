@@ -61,6 +61,18 @@ func _run_test() -> void:
 	if int(inventory.get(11, 0)) != 4 or int(inventory.get(6, 0)) != 0:
 		_fail("The wood-to-planks crafting recipe did not consume and produce the right items.")
 		return
+	inventory[3] = 3
+	inventory[12] = 2
+	game.call("_craft_recipe", 3)
+	if int(inventory.get(13, 0)) != 1 or int(inventory.get(3, 0)) != 0 or int(inventory.get(12, 0)) != 0:
+		_fail("The stone pickaxe recipe did not consume materials and produce a tool.")
+		return
+	inventory[7] = 1
+	inventory[12] = 1
+	game.call("_craft_recipe", 4)
+	if int(inventory.get(14, 0)) != 4:
+		_fail("The torch recipe did not produce four torches.")
+		return
 	inventory[15] = 1
 	game.set("hunger", 10.0)
 	game.call("_eat_food")
