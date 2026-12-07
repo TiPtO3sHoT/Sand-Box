@@ -4,19 +4,27 @@ extends Control
 var world: Node3D
 var player: Node3D
 var markers: Array = []
+var explored: Dictionary = {}
 var refresh_elapsed := 0.0
 const GRID_CELLS := 31
 const METERS_PER_CELL := 5.0
 const MAP_RADIUS := GRID_CELLS * METERS_PER_CELL * 0.5
 
-func configure(world_node: Node3D, player_node: Node3D, saved_markers: Array = []) -> void:
+func configure(world_node: Node3D, player_node: Node3D, saved_markers: Array = [], explored_cells: Array = []) -> void:
 	world = world_node
 	player = player_node
 	markers = saved_markers.duplicate(true)
+	set_explored_cells(explored_cells)
 	queue_redraw()
 
 func set_markers(saved_markers: Array) -> void:
 	markers = saved_markers.duplicate(true)
+	queue_redraw()
+
+func set_explored_cells(cells: Array) -> void:
+	explored.clear()
+	for cell_key in cells:
+		explored[String(cell_key)] = true
 	queue_redraw()
 
 func _process(delta: float) -> void:
@@ -39,6 +47,9 @@ func _draw() -> void:
 			var sample_z := center_z + (float(grid_z) - float(GRID_CELLS) * 0.5) * METERS_PER_CELL
 			var elevation := float(world.call("get_height_at", sample_x, sample_z))
 			var color := _terrain_color(sample_x, sample_z, elevation)
+			var discovery_key := "%d:%d" % [floori(sample_x / 16.0), floori(sample_z / 16.0)]
+			if not explored.has(discovery_key):
+				color = Color(0.025, 0.035, 0.04)
 			draw_rect(Rect2(origin.x + float(grid_x) * cell_size, origin.y + float(grid_z) * cell_size, cell_size + 0.5, cell_size + 0.5), color)
 	draw_rect(Rect2(origin, Vector2(side, side)), Color(0.78, 0.84, 0.78), false, 2.0)
 	var center := origin + Vector2(side * 0.5, side * 0.5)
