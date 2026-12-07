@@ -39,6 +39,7 @@ func _build_cloud_layer() -> void:
 	material.roughness = 1.0
 	material.vertex_color_use_as_albedo = true
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.shadow_to_opacity = false
 	sphere.material = material
 	cloud_multimesh = MultiMesh.new()
 	cloud_multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -58,7 +59,7 @@ func _build_cloud_layer() -> void:
 	cloud_instance = MultiMeshInstance3D.new()
 	cloud_instance.name = "ProceduralClouds"
 	cloud_instance.multimesh = cloud_multimesh
-	cloud_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cloud_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if quality_level != "low" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(cloud_instance)
 
 func set_conditions(daylight_value: float, weather_value: String) -> void:
