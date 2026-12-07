@@ -363,6 +363,16 @@ func _save_world() -> void:
 		_on_inventory_changed(survival.get("inventory"), "World saved." if saved else "Save failed. Check the game log.")
 
 
+
+func _focus_first_window_control(window: Window) -> void:
+	if not is_instance_valid(window):
+		return
+	for node in window.find_children("*", "Control", true, false):
+		var control := node as Control
+		if control and control.visible and control.focus_mode != Control.FOCUS_NONE and control.is_visible_in_tree():
+			control.grab_focus()
+			return
+
 func _open_backpack_menu() -> void:
 	var window := Window.new()
 	window.title = "Terra Backpack & Crafting"
@@ -511,6 +521,7 @@ func _open_backpack_menu() -> void:
 	layout.add_child(close_button)
 	window.close_requested.connect(window.queue_free)
 	window.popup_centered()
+	call_deferred("_focus_first_window_control", window)
 
 func _refresh_backpack_inventory(grid: GridContainer) -> void:
 	for child in grid.get_children():
@@ -601,6 +612,7 @@ func _open_exploration_map() -> void:
 	layout.add_child(close_button)
 	window.close_requested.connect(window.queue_free)
 	window.popup_centered()
+	call_deferred("_focus_first_window_control", window)
 
 func _open_landmark_journal() -> void:
 	var window := Window.new()
@@ -693,6 +705,7 @@ func _open_landmark_journal() -> void:
 	layout.add_child(close_button)
 	window.close_requested.connect(window.queue_free)
 	window.popup_centered()
+	call_deferred("_focus_first_window_control", window)
 
 func _format_map_markers() -> String:
 	var markers: Array = main_node.get("map_markers")
@@ -738,6 +751,7 @@ func _open_weather_menu() -> void:
 	layout.add_child(close_button)
 	window.close_requested.connect(window.queue_free)
 	window.popup_centered()
+	call_deferred("_focus_first_window_control", window)
 
 func _open_quality_menu() -> void:
 	var window := Window.new()
@@ -768,6 +782,7 @@ func _open_quality_menu() -> void:
 	layout.add_child(note)
 	window.close_requested.connect(window.queue_free)
 	window.popup_centered()
+	call_deferred("_focus_first_window_control", window)
 
 func _open_world_menu() -> void:
 	var window := Window.new()
@@ -866,6 +881,7 @@ func _open_world_menu() -> void:
 	layout.add_child(close_button)
 	window.close_requested.connect(window.queue_free)
 	window.popup_centered()
+	call_deferred("_focus_first_window_control", window)
 
 func _open_creation_menu() -> void:
 	var window := Window.new()
@@ -898,6 +914,7 @@ func _open_creation_menu() -> void:
 	layout.add_child(close_button)
 	window.close_requested.connect(window.queue_free)
 	window.popup_centered()
+	call_deferred("_focus_first_window_control", window)
 
 func _add_creation_row(layout: VBoxContainer, window: Window, labels: Array, tools: Array) -> void:
 	var row := HBoxContainer.new()

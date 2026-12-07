@@ -188,3 +188,7 @@ The controller settings panel includes configurable stick dead zones, right-stic
 
 ## Controller gameplay shortcuts
 Controller button mappings now include quick access to the backpack and crafting, exploration map, landmark journal, and world management. These shortcuts can be reassigned in Controller Settings and are saved alongside movement and action mappings. Standard Godot focus navigation remains available for interactive controls and menus.
+
+
+## Controller menu navigation
+When a Terra menu opens, focus moves to its first available interactive control. Godot's built-in UI focus navigation can then move between focusable controls using a connected controller's directional inputs, with the selected button or option available for confirmation. Touch and mouse interaction remain supported.
