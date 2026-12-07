@@ -438,6 +438,18 @@ func _open_backpack_menu() -> void:
 	layout.add_child(inventory_sort)
 	var selected_inventory_category := "ALL"
 	var selected_inventory_sort := "NAME"
+	var inventory_preferences := ConfigFile.new()
+	if inventory_preferences.load("user://terra_inventory.cfg") == OK:
+		selected_inventory_category = String(inventory_preferences.get_value("view", "category", "ALL"))
+		selected_inventory_sort = String(inventory_preferences.get_value("view", "sort", "NAME"))
+	var category_options := ["ALL", "MATERIALS", "TOOLS", "EQUIPMENT", "CONSUMABLES"]
+	var sort_options := ["NAME", "QUANTITY", "CATEGORY"]
+	if not category_options.has(selected_inventory_category):
+		selected_inventory_category = "ALL"
+	if not sort_options.has(selected_inventory_sort):
+		selected_inventory_sort = "NAME"
+	inventory_filter.select(category_options.find(selected_inventory_category))
+	inventory_sort.select(sort_options.find(selected_inventory_sort))
 	var item_detail_title := Label.new()
 	item_detail_title.text = "SELECT AN ITEM"
 	item_detail_title.add_theme_font_size_override("font_size", 16)
@@ -448,11 +460,13 @@ func _open_backpack_menu() -> void:
 	item_detail_text.custom_minimum_size = Vector2(0, 48)
 	layout.add_child(item_detail_text)
 	inventory_filter.item_selected.connect(func(index: int):
-		selected_inventory_category = ["ALL", "MATERIALS", "TOOLS", "EQUIPMENT", "CONSUMABLES"][index]
+		selected_inventory_category = category_options[index]
+		_save_backpack_view_preferences(selected_inventory_category, selected_inventory_sort)
 		_refresh_backpack_inventory(inventory_grid, selected_inventory_category, item_detail_title, item_detail_text, selected_inventory_sort)
 	)
 	inventory_sort.item_selected.connect(func(index: int):
-		selected_inventory_sort = ["NAME", "QUANTITY", "CATEGORY"][index]
+		selected_inventory_sort = sort_options[index]
+		_save_backpack_view_preferences(selected_inventory_category, selected_inventory_sort)
 		_refresh_backpack_inventory(inventory_grid, selected_inventory_category, item_detail_title, item_detail_text, selected_inventory_sort)
 	)
 	var equipment_heading := Label.new()
@@ -709,6 +723,15 @@ func _get_inventory_item_description(item_id: String) -> String:
 			return "Placeable campfire kit for a warm, persistent light source."
 		_:
 			return "Collected world resource or crafting material. Keep it for recipes and future survival equipment."
+
+
+func _save_backpack_view_preferences(category: String, sort_mode: String) -> void:
+	var preferences := ConfigFile.new()
+	preferences.set_value("view", "category", category)
+	preferences.set_value("view", "sort", sort_mode)
+	var save_error := preferences.save("user://terra_inventory.cfg")
+	if save_error != OK and is_instance_valid(status_label):
+		status_label.text = "Could not save backpack view preferences."
 
 
 func _refresh_backpack_inventory(grid: GridContainer, category: String = "ALL", detail_title: Label = null, detail_text: Label = null, sort_mode: String = "NAME") -> void:
