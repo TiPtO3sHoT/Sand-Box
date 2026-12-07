@@ -31,3 +31,7 @@ Terra includes selectable clear, overcast, and rain conditions. Weather adjusts 
 
 
 Weather selections are saved per world. Existing worlds without a saved weather choice continue with clear skies; new choices are restored when that world is reopened.
+
+
+## World time
+Each world stores its own day/night cycle position. The HUD displays the in-world time, and returning to a saved world resumes its previous lighting phase. Older saves start at the morning default.

@@ -12,6 +12,8 @@ var look_sensitivity := 0.004
 var inventory_label: Label
 var status_label: Label
 var title_label: Label
+var world_time_label: Label
+var time_refresh_elapsed := 0.0
 
 func _ready() -> void:
 	var root := Control.new()
@@ -34,6 +36,11 @@ func _ready() -> void:
 	title_label.text = "TERRA  •  " + String(main_node.get("world_name")).to_upper()
 	title_label.position = Vector2(18, 14)
 	root.add_child(title_label)
+	world_time_label = Label.new()
+	world_time_label.position = Vector2(18, 66)
+	world_time_label.add_theme_color_override("font_color", Color(0.95, 0.88, 0.66))
+	root.add_child(world_time_label)
+	_update_world_time_label()
 	inventory_label = Label.new()
 	inventory_label.position = Vector2(18, 42)
 	inventory_label.custom_minimum_size = Vector2(230, 108)
@@ -137,6 +144,19 @@ func _ready() -> void:
 	if survival != null:
 		survival.connect("inventory_changed", _on_inventory_changed)
 		_on_inventory_changed(survival.get("inventory"), "Ready. Explore, gather, and shape your world.")
+
+func _update_world_time_label() -> void:
+	if not is_instance_valid(world_time_label) or not is_instance_valid(main_node):
+		return
+	var clock := fposmod(float(main_node.call("get_day_clock")), 1.0)
+	var total_minutes := int(floor(clock * 24.0 * 60.0))
+	var hour := int(total_minutes / 60) % 24
+	var minute := total_minutes % 60
+	var period := "AM" if hour < 12 else "PM"
+	var display_hour := hour % 12
+	if display_hour == 0:
+		display_hour = 12
+	world_time_label.text = "WORLD TIME  %02d:%02d %s" % [display_hour, minute, period]
 
 func set_world_title(world_name: String) -> void:
 	if title_label:
@@ -692,6 +712,10 @@ func _input(event: InputEvent) -> void:
 			look_delta += event.relative
 
 func _process(delta: float) -> void:
+	time_refresh_elapsed += delta
+	if time_refresh_elapsed >= 1.0:
+		time_refresh_elapsed = 0.0
+		_update_world_time_label()
 	if not player:
 		return
 	var keys := Vector2(

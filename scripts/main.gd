@@ -45,6 +45,7 @@ func _ready() -> void:
 	discovered_resources = loaded_world_data.get("discovered_resources", []).duplicate(true)
 	discovered_landmarks = loaded_world_data.get("discovered_landmarks", []).duplicate(true)
 	saved_weather = String(loaded_world_data.get("weather", "clear"))
+	day_clock = clampf(float(loaded_world_data.get("day_clock", 0.25)), 0.0, 0.999999)
 	world_seed = int(loaded_world_data.get("world_seed", randi()))
 	if settings_config.load("user://terra_settings.cfg") == OK:
 		quality_level = String(settings_config.get_value("graphics", "quality", "medium"))
@@ -193,7 +194,8 @@ func save_world() -> bool:
 		explored_cells,
 		discovered_resources,
 		discovered_landmarks,
-		saved_weather
+		saved_weather,
+		day_clock
 	))
 	if saved:
 		print("Terra world saved: ", world_name)
@@ -226,6 +228,9 @@ func set_world_weather(next_weather: String) -> bool:
 
 func get_world_weather() -> String:
 	return saved_weather
+
+func get_day_clock() -> float:
+	return day_clock
 
 func get_explored_cells() -> Array:
 	return explored_cells
