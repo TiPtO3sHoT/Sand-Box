@@ -7,8 +7,26 @@ const ACTIVE_PATH := SAVE_DIRECTORY + "/active_world.txt"
 const SCHEMA_VERSION := 9
 const DEFAULT_WORLD_ID := "default"
 
+var last_storage_error := ""
+
 func _ready() -> void:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIRECTORY))
+	_ensure_save_directory()
+
+func _ensure_save_directory() -> bool:
+	var absolute_directory := ProjectSettings.globalize_path(SAVE_DIRECTORY)
+	if DirAccess.dir_exists_absolute(absolute_directory):
+		last_storage_error = ""
+		return true
+	var directory_error := DirAccess.make_dir_recursive_absolute(absolute_directory)
+	if directory_error != OK and not DirAccess.dir_exists_absolute(absolute_directory):
+		last_storage_error = "Could not create save folder (error %d)." % directory_error
+		push_error("Terra: " + last_storage_error)
+		return false
+	last_storage_error = ""
+	return true
+
+func get_last_storage_error() -> String:
+	return last_storage_error
 
 func _world_path(world_id: String) -> String:
 	return SAVE_DIRECTORY + "/" + _safe_id(world_id) + ".json"
@@ -224,37 +242,45 @@ func save_world_data(world_id: String, world_name: String, world_seed: int, play
 	return _write_payload(world_id, payload)
 
 func _write_payload(world_id: String, payload: Dictionary) -> bool:
-	var directory_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIRECTORY))
-	if directory_error != OK:
-		push_error("Could not create Terra world directory.")
+	if not _ensure_save_directory():
 		return false
-	var temp_path := _temp_path(world_id)
-	var file := FileAccess.open(temp_path, FileAccess.WRITE)
+	var save_path := _world_path(world_id)
+	var backup_path := _backup_path(world_id)
+
+	# Keep the last-known-good save without relying on absolute-path rename,
+	# which can fail on some Android app-private storage implementations.
+	if FileAccess.file_exists(save_path):
+		var previous_bytes := FileAccess.get_file_as_bytes(save_path)
+		if previous_bytes.is_empty():
+			last_storage_error = "Could not read the previous save before updating it."
+			push_error("Terra: " + last_storage_error)
+			return false
+		var backup_file := FileAccess.open(backup_path, FileAccess.WRITE)
+		if backup_file == null:
+			last_storage_error = "Could not create the recovery backup (FileAccess error %d)." % FileAccess.get_open_error()
+			push_error("Terra: " + last_storage_error)
+			return false
+		backup_file.store_buffer(previous_bytes)
+		backup_file.flush()
+		var backup_error := backup_file.get_error()
+		backup_file.close()
+		if backup_error != OK:
+			last_storage_error = "Could not finish writing the recovery backup (error %d)." % backup_error
+			push_error("Terra: " + last_storage_error)
+			return false
+
+	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
-		push_error("Could not open temporary Terra world save.")
+		last_storage_error = "Could not open world save for writing (FileAccess error %d)." % FileAccess.get_open_error()
+		push_error("Terra: " + last_storage_error)
 		return false
 	file.store_string(JSON.stringify(payload))
 	file.flush()
 	var write_error := file.get_error()
 	file.close()
 	if write_error != OK:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+		last_storage_error = "Writing the world save failed (error %d)." % write_error
+		push_error("Terra: " + last_storage_error)
 		return false
-	var absolute_save := ProjectSettings.globalize_path(_world_path(world_id))
-	var absolute_backup := ProjectSettings.globalize_path(_backup_path(world_id))
-	var absolute_temp := ProjectSettings.globalize_path(temp_path)
-	if FileAccess.file_exists(_backup_path(world_id)):
-		DirAccess.remove_absolute(absolute_backup)
-	if FileAccess.file_exists(_world_path(world_id)):
-		var backup_error := DirAccess.rename_absolute(absolute_save, absolute_backup)
-		if backup_error != OK:
-			DirAccess.remove_absolute(absolute_temp)
-			push_error("Could not rotate Terra world backup.")
-			return false
-	var rename_error := DirAccess.rename_absolute(absolute_temp, absolute_save)
-	if rename_error != OK:
-		if FileAccess.file_exists(_backup_path(world_id)):
-			DirAccess.rename_absolute(absolute_backup, absolute_save)
-		push_error("Could not finalize Terra world save.")
-		return false
+	last_storage_error = ""
 	return true
