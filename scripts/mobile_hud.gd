@@ -196,7 +196,7 @@ func set_world_title(world_name: String) -> void:
 
 func _on_inventory_changed(items: Dictionary, status: String) -> void:
 	if inventory_label:
-		inventory_label.text = "BACKPACK\nWood %d  Soil %d\nStone %d  Sand %d\nClay %d  Iron %d\nCoal %d  Gold %d\nCrystal %d" % [
+		inventory_label.text = "BACKPACK\nWood %d  Soil %d\nStone %d  Sand %d\nClay %d  Iron %d\nCoal %d  Gold %d\nCrystal %d\nSea glass %d  Pearls %d\nArtifacts %d" % [
 			int(items.get("wood", 0)), int(items.get("soil", 0)),
 			int(items.get("stone", 0)), int(items.get("sand", 0)),
 			int(items.get("clay", 0)), int(items.get("iron_ore", 0)),
