@@ -211,3 +211,11 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Confirm one capsule is consumed per use and the backpack count updates immediately.
 - [ ] Save/reload and verify remaining capsule inventory persists.
 - [ ] Check quick-use control placement and readability on the Galaxy A15.
+
+
+## Dive equipment HUD validation
+- [ ] Equip each underwater item separately and confirm the dive strip reports the correct active equipment.
+- [ ] Toggle the Abyssal Lantern and Glow Kelp Flare independently and confirm both labels update immediately.
+- [ ] Turn both lights off and confirm their labels disappear while passive equipment labels remain.
+- [ ] Surface and confirm the dive strip hides; submerge and confirm it reflects current equipment state.
+- [ ] Check label fit and readability on narrow Android screens.
