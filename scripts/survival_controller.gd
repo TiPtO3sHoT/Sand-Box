@@ -14,6 +14,7 @@ var inventory: Dictionary = {
 	"copper_ore": 0, "sea_glass": 0, "pearl": 0, "abyssal_crystal": 0, "ancient_artifact": 0,
 	"relic_compass": 0, "relic_urn": 0, "relic_tablet": 0,
 	"diving_suit": 0, "diving_suit_equipped": 0, "swim_fins": 0, "swim_fins_equipped": 0,
+	"abyssal_rebreather": 0, "abyssal_rebreather_equipped": 0,
 	"wood_plank": 0, "stone_brick": 0, "campfire_kit": 0, "torch": 0, "flashlight": 0
 }
 var tools: Array[String] = ["axe", "shovel", "pickaxe", "map", "flashlight"]
@@ -25,7 +26,8 @@ const CRAFTING_RECIPES: Dictionary = {
 	"torch": {"name": "Torches", "output": 3, "cost": {"wood": 1, "coal": 1}, "description": "Portable flame light."},
 	"flashlight": {"name": "Flashlight", "output": 1, "cost": {"wood": 2, "iron_ore": 3, "crystal": 1}, "description": "A focused rechargeable-style beam; no battery drain yet."},
 	"diving_suit": {"name": "Reinforced Diving Suit", "output": 1, "cost": {"sea_glass": 4, "copper_ore": 3, "pearl": 1}, "description": "A pressure-resistant suit. Equip it for 10 extra seconds of underwater oxygen."},
-	"swim_fins": {"name": "Reinforced Swim Fins", "output": 1, "cost": {"sea_glass": 3, "copper_ore": 2, "pearl": 1}, "description": "Equip these fins to swim 50% faster underwater."}
+	"swim_fins": {"name": "Reinforced Swim Fins", "output": 1, "cost": {"sea_glass": 3, "copper_ore": 2, "pearl": 1}, "description": "Equip these fins to swim 50% faster underwater."},
+	"abyssal_rebreather": {"name": "Abyssal Rebreather", "output": 1, "cost": {"abyssal_crystal": 2, "copper_ore": 2, "sea_glass": 2}, "description": "A crystal-powered breathing regulator. Equip it for 15 extra seconds of underwater oxygen."}
 }
 
 func get_crafting_recipes() -> Dictionary:
@@ -60,6 +62,19 @@ func toggle_diving_suit() -> bool:
 		return false
 	inventory["diving_suit_equipped"] = 1
 	inventory_changed.emit(inventory, "Reinforced diving suit equipped. +10 seconds maximum oxygen.")
+	return true
+
+
+func toggle_abyssal_rebreather() -> bool:
+	if int(inventory.get("abyssal_rebreather_equipped", 0)) > 0:
+		inventory["abyssal_rebreather_equipped"] = 0
+		inventory_changed.emit(inventory, "Abyssal Rebreather unequipped.")
+		return true
+	if int(inventory.get("abyssal_rebreather", 0)) < 1:
+		inventory_changed.emit(inventory, "Craft an Abyssal Rebreather first.")
+		return false
+	inventory["abyssal_rebreather_equipped"] = 1
+	inventory_changed.emit(inventory, "Abyssal Rebreather equipped. +15 seconds maximum oxygen.")
 	return true
 
 
