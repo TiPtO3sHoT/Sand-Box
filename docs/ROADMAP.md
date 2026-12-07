@@ -15,10 +15,11 @@
 - [ ] Seeded procedural worlds plus persistent named worlds.
 
 ## Milestone 3 — Survival interactions
-- [ ] First-person tool interaction and third-person animation.
-- [ ] Tree harvesting, digging, gathering, and resource drops.
-- [ ] Material-specific interaction feedback and sound.
-- [ ] Starter equipment and survival loop.
+- [x] Short-range resource targeting and harvest interaction.
+- [x] Starter axe and shovel selection; keyboard E and mobile Gather control.
+- [x] Backpack counters and deterministic terrain resource deposits.
+- [ ] Tree harvesting, digging deformation, material feedback, and sound.
+- [ ] Pickaxe and ore extraction; save gathered inventory between sessions.
 
 ## Milestone 4 — Creation engine
 - [ ] Terrain sculpt, move, erase, replace, and paint operations.
