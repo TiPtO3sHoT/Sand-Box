@@ -34,6 +34,7 @@ var tree_instance_budget := 11
 var flower_instance_budget := 24
 var fern_instance_budget := 14
 var shrub_instance_budget := 7
+var leaf_litter_instance_budget := 22
 var last_center := Vector2i(999999, 999999)
 var lod_update_timer := 0.0
 const VEGETATION_LOD_INTERVAL := 0.25
@@ -147,6 +148,7 @@ func set_quality_preset(preset: String) -> void:
 			flower_instance_budget = 10
 			fern_instance_budget = 6
 			shrub_instance_budget = 4
+			leaf_litter_instance_budget = 12
 			VIEW_RADIUS = 1
 		"high":
 			grass_instance_budget = 86
@@ -155,6 +157,7 @@ func set_quality_preset(preset: String) -> void:
 			flower_instance_budget = 34
 			fern_instance_budget = 22
 			shrub_instance_budget = 10
+			leaf_litter_instance_budget = 34
 			VIEW_RADIUS = 1
 		_:
 			grass_instance_budget = 54
@@ -163,6 +166,7 @@ func set_quality_preset(preset: String) -> void:
 			flower_instance_budget = 22
 			fern_instance_budget = 14
 			shrub_instance_budget = 7
+			leaf_litter_instance_budget = 22
 			VIEW_RADIUS = 1
 	var old_keys: Array = loaded_chunks.keys()
 	for key in old_keys:
@@ -600,6 +604,7 @@ func _create_chunk(chunk_x: int, chunk_z: int) -> Node3D:
 	_add_chunk_wildflowers(chunk, chunk_x, chunk_z)
 	_add_chunk_ferns(chunk, chunk_x, chunk_z)
 	_add_chunk_shrubs(chunk, chunk_x, chunk_z)
+	_add_chunk_leaf_litter(chunk, chunk_x, chunk_z)
 	_add_chunk_rocks(chunk, chunk_x, chunk_z)
 	_add_chunk_water(chunk)
 	_add_chunk_river(chunk, chunk_x, chunk_z)
@@ -947,6 +952,74 @@ func _add_chunk_shrubs(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 		berries.material_override = berry_material
 		berries.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		chunk.add_child(berries)
+
+func _add_chunk_leaf_litter(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
+	## Flat leaf fragments add subtle woodland floor variation in one chunk batch.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = abs((world_seed + 91457) ^ (chunk_x * 83492791) ^ (chunk_z * 297121507))
+	var leaf_mesh := SphereMesh.new()
+	leaf_mesh.radius = 0.5
+	leaf_mesh.height = 1.0
+	leaf_mesh.radial_segments = 5
+	leaf_mesh.rings = 3
+	var leaf_material := StandardMaterial3D.new()
+	leaf_material.albedo_color = Color(0.30, 0.22, 0.12)
+	leaf_material.roughness = 1.0
+	var dry_material := StandardMaterial3D.new()
+	dry_material.albedo_color = Color(0.48, 0.36, 0.19)
+	dry_material.roughness = 1.0
+	var leaf_transforms: Array[Transform3D] = []
+	var dry_transforms: Array[Transform3D] = []
+	for leaf_index in range(leaf_litter_instance_budget):
+		var lx := rng.randf_range(2.0, CHUNK_SIZE - 2.0)
+		var lz := rng.randf_range(2.0, CHUNK_SIZE - 2.0)
+		var wx := chunk_x * CHUNK_SIZE + lx
+		var wz := chunk_z * CHUNK_SIZE + lz
+		var height := get_height_at(wx, wz)
+		var moisture := moisture_noise.get_noise_2d(wx, wz)
+		var temperature := temperature_noise.get_noise_2d(wx, wz)
+		var river_distance := absf(wx - get_river_center_x(wz))
+		if height < SEA_LEVEL + 2.0 or height > 8.5 or moisture < -0.12 or temperature < -0.48 or river_distance < 8.0:
+			continue
+		var slope := absf(get_height_at(wx + 1.0, wz) - get_height_at(wx - 1.0, wz)) + absf(get_height_at(wx, wz + 1.0) - get_height_at(wx, wz - 1.0))
+		if slope > 1.8:
+			continue
+		var scale_value := rng.randf_range(0.55, 1.25)
+		var angle := rng.randf_range(0.0, TAU)
+		var basis := Basis(Vector3.UP, angle).scaled(Vector3(0.16 * scale_value, 0.018 * scale_value, 0.075 * scale_value))
+		var transform := Transform3D(basis, Vector3(lx, height + 0.025, lz))
+		if rng.randf() < 0.68:
+			leaf_transforms.append(transform)
+		else:
+			dry_transforms.append(transform)
+	if leaf_transforms.is_empty() and dry_transforms.is_empty():
+		return
+	if not leaf_transforms.is_empty():
+		var leaf_mm := MultiMesh.new()
+		leaf_mm.transform_format = MultiMesh.TRANSFORM_3D
+		leaf_mm.mesh = leaf_mesh
+		leaf_mm.instance_count = leaf_transforms.size()
+		for i in range(leaf_transforms.size()):
+			leaf_mm.set_instance_transform(i, leaf_transforms[i])
+		var leaves := MultiMeshInstance3D.new()
+		leaves.name = "ForestLeafLitter"
+		leaves.multimesh = leaf_mm
+		leaves.material_override = leaf_material
+		leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		chunk.add_child(leaves)
+	if not dry_transforms.is_empty():
+		var dry_mm := MultiMesh.new()
+		dry_mm.transform_format = MultiMesh.TRANSFORM_3D
+		dry_mm.mesh = leaf_mesh
+		dry_mm.instance_count = dry_transforms.size()
+		for i in range(dry_transforms.size()):
+			dry_mm.set_instance_transform(i, dry_transforms[i])
+		var dry_leaves := MultiMeshInstance3D.new()
+		dry_leaves.name = "DryForestLeafLitter"
+		dry_leaves.multimesh = dry_mm
+		dry_leaves.material_override = dry_material
+		dry_leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		chunk.add_child(dry_leaves)
 
 func _add_chunk_rocks(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var rng := RandomNumberGenerator.new()
