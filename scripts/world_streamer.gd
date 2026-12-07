@@ -1240,12 +1240,63 @@ void fragment() {
 	material.set_shader_parameter("ripple_strength", ripple_strength)
 	return material
 
+func _append_foam_segment(vertices: PackedVector3Array, indices: PackedInt32Array, start: Vector3, finish: Vector3, width: float) -> void:
+	var direction := Vector2(finish.x - start.x, finish.z - start.z)
+	if direction.length_squared() < 0.0001:
+		return
+	var side := Vector3(-direction.y, 0.0, direction.x).normalized() * width * 0.5
+	var first := vertices.size()
+	vertices.append(start - side)
+	vertices.append(start + side)
+	vertices.append(finish - side)
+	vertices.append(finish + side)
+	indices.append_array(PackedInt32Array([first, first + 2, first + 1, first + 1, first + 2, first + 3]))
+
+func _add_shore_foam_mesh(chunk: Node3D, vertices: PackedVector3Array, indices: PackedInt32Array, node_name: String) -> void:
+	if vertices.is_empty():
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var foam_mesh := ArrayMesh.new()
+	foam_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var foam := MeshInstance3D.new()
+	foam.name = node_name
+	foam.mesh = foam_mesh
+	foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded;
+uniform vec4 foam_tint : source_color = vec4(0.78, 0.88, 0.86, 0.52);
+uniform float flow_speed = 0.7;
+varying vec3 foam_world_position;
+void vertex() {
+	foam_world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	float drift = sin(foam_world_position.x * 1.7 + foam_world_position.z * 0.8 + TIME * flow_speed);
+	float fleck = smoothstep(-0.25, 0.75, drift);
+	ALBEDO = foam_tint.rgb;
+	ALPHA = foam_tint.a * (0.55 + fleck * 0.45);
+}
+"""
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	foam.material_override = material
+	chunk.add_child(foam)
+
 func _add_chunk_river(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var river_half_width := 5.5
 	var river_surface := SEA_LEVEL + 0.28
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var indices := PackedInt32Array()
+	var foam_vertices := PackedVector3Array()
+	var foam_indices := PackedInt32Array()
+	var left_bank: Array[Vector3] = []
+	var right_bank: Array[Vector3] = []
 	var chunk_min_x := float(chunk_x) * CHUNK_SIZE
 	var chunk_max_x := chunk_min_x + CHUNK_SIZE
 	var intersects_chunk := false
@@ -1261,6 +1312,8 @@ func _add_chunk_river(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 		var right_x := clampf(river_right, chunk_min_x, chunk_max_x) - chunk_min_x
 		vertices.append(Vector3(left_x, river_surface, local_z))
 		vertices.append(Vector3(right_x, river_surface, local_z))
+		left_bank.append(Vector3(left_x, river_surface + 0.035, local_z))
+		right_bank.append(Vector3(right_x, river_surface + 0.035, local_z))
 		normals.append(Vector3.UP)
 		normals.append(Vector3.UP)
 	if not intersects_chunk:
@@ -1284,6 +1337,10 @@ func _add_chunk_river(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	river.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	river.material_override = _make_water_material(Color(0.06, 0.28, 0.40, 0.88), 1.25)
 	chunk.add_child(river)
+	for step in range(left_bank.size() - 1):
+		_append_foam_segment(foam_vertices, foam_indices, left_bank[step], left_bank[step + 1], 0.42)
+		_append_foam_segment(foam_vertices, foam_indices, right_bank[step], right_bank[step + 1], 0.42)
+	_add_shore_foam_mesh(chunk, foam_vertices, foam_indices, "RiverShoreFoam")
 
 func _add_chunk_lakes(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var chunk_min_x := float(chunk_x) * CHUNK_SIZE
@@ -1297,6 +1354,8 @@ func _add_chunk_lakes(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var indices := PackedInt32Array()
+	var foam_vertices := PackedVector3Array()
+	var foam_indices := PackedInt32Array()
 	for pond_z in range(first_cell_z, last_cell_z + 1):
 		for pond_x in range(first_cell_x, last_cell_x + 1):
 			var pond := _get_pond_data(pond_x, pond_z)
@@ -1306,6 +1365,18 @@ func _add_chunk_lakes(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 			var center_z := float(pond.center_z)
 			var radius := float(pond.radius) - 1.0
 			var water_level := float(pond.water_level)
+			var foam_radius := radius + 0.35
+			for segment in range(96):
+				var angle_a := TAU * float(segment) / 96.0
+				var angle_b := TAU * float(segment + 1) / 96.0
+				var mid_angle := (angle_a + angle_b) * 0.5
+				var mid_x := center_x + cos(mid_angle) * foam_radius
+				var mid_z := center_z + sin(mid_angle) * foam_radius
+				if mid_x < chunk_min_x or mid_x > chunk_max_x or mid_z < chunk_min_z or mid_z > chunk_max_z:
+					continue
+				var point_a := Vector3(center_x + cos(angle_a) * foam_radius - chunk_min_x, water_level + 0.035, center_z + sin(angle_a) * foam_radius - chunk_min_z)
+				var point_b := Vector3(center_x + cos(angle_b) * foam_radius - chunk_min_x, water_level + 0.035, center_z + sin(angle_b) * foam_radius - chunk_min_z)
+			_append_foam_segment(foam_vertices, foam_indices, point_a, point_b, 0.52)
 			for grid_z in range(GRID_STEPS):
 				for grid_x in range(GRID_STEPS):
 					var local_x := float(grid_x) * 2.0
@@ -1339,6 +1410,7 @@ func _add_chunk_lakes(chunk: Node3D, chunk_x: int, chunk_z: int) -> void:
 	lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lake.material_override = _make_water_material(Color(0.08, 0.30, 0.43, 0.86), 0.72)
 	chunk.add_child(lake)
+	_add_shore_foam_mesh(chunk, foam_vertices, foam_indices, "PondShoreFoam")
 
 func _add_chunk_water(chunk: Node3D) -> void:
 	var water_mesh := PlaneMesh.new()
