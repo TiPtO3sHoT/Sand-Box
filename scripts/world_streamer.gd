@@ -149,22 +149,8 @@ func _push_edit(kind: String, before: Dictionary, after: Dictionary) -> void:
 
 func _apply_edit_snapshot(kind: String, snapshot: Dictionary) -> void:
 	for encoded_key in snapshot.keys():
-		var parts := String(encoded_key).split(":")
-		if parts.size() != 2:
-			continue
-		var key := Vector2i(int(parts[0]), int(parts[1]))
 		var value: Variant = snapshot[encoded_key]
-		if kind == "terrain":
-			if value == null:
-				terrain_deltas.erase(key)
-			else:
-				terrain_deltas[key] = float(value)
-		elif kind == "paint":
-			if value == null or String(value).is_empty():
-				paint_deltas.erase(key)
-			else:
-				paint_deltas[key] = String(value)
-		elif kind == "placement":
+		if kind == "placement":
 			var object_id := String(encoded_key)
 			if value == null:
 				for index in range(placed_objects.size() - 1, -1, -1):
@@ -183,6 +169,21 @@ func _apply_edit_snapshot(kind: String, snapshot: Dictionary) -> void:
 				if not found:
 					placed_objects.append(object_data)
 					_spawn_placed_object(object_data)
+			continue
+		var parts := String(encoded_key).split(":")
+		if parts.size() != 2:
+			continue
+		var key := Vector2i(int(parts[0]), int(parts[1]))
+		if kind == "terrain":
+			if value == null:
+				terrain_deltas.erase(key)
+			else:
+				terrain_deltas[key] = float(value)
+		elif kind == "paint":
+			if value == null or String(value).is_empty():
+				paint_deltas.erase(key)
+			else:
+				paint_deltas[key] = String(value)
 
 func undo_edit() -> bool:
 	if undo_stack.is_empty():
