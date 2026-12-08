@@ -25,6 +25,14 @@ var map_markers: Array = []
 var explored_cells: Array = []
 var discovered_resources: Array = []
 var discovered_landmarks: Array = []
+var credits := 250
+var active_contracts: Array = []
+var completed_contract_ids: Array = []
+const CONTRACT_BOARD := [
+	{"id": "ore_survey_01", "title": "IRON FRONTIER", "description": "Deliver 5 Iron Ore to the ship cargo terminal.", "item": "iron_ore", "amount": 5, "reward": 450},
+	{"id": "crystal_sample_02", "title": "CRYSTAL RESEARCH", "description": "Deliver 3 Crystal samples to the ship cargo terminal.", "item": "crystal", "amount": 3, "reward": 600},
+	{"id": "copper_supply_03", "title": "COPPER SUPPLY RUN", "description": "Deliver 8 Copper Ore to the ship cargo terminal.", "item": "copper_ore", "amount": 8, "reward": 520}
+]
 var resource_scan_elapsed := 0.0
 var landmark_scan_elapsed := 0.0
 const RESOURCE_DISCOVERY_RADIUS := 24.0
@@ -128,6 +136,13 @@ func _ready() -> void:
 	explored_cells = _safe_saved_array("explored_cells", false)
 	discovered_resources = _safe_saved_array("discovered_resources", true)
 	discovered_landmarks = _safe_saved_array("discovered_landmarks", true)
+	var saved_economy: Variant = loaded_world_data.get("economy", {})
+	if saved_economy is Dictionary:
+		credits = maxi(0, int(saved_economy.get("credits", 250)))
+		var saved_active: Variant = saved_economy.get("active_contracts", [])
+		var saved_completed: Variant = saved_economy.get("completed_contract_ids", [])
+		active_contracts = saved_active.duplicate(true) if saved_active is Array else []
+		completed_contract_ids = saved_completed.duplicate(true) if saved_completed is Array else []
 	saved_weather = String(loaded_world_data.get("weather", "clear"))
 	day_clock = clampf(float(loaded_world_data.get("day_clock", 0.25)), 0.0, 0.999999)
 	world_seed = int(loaded_world_data.get("world_seed", randi()))
@@ -411,7 +426,8 @@ func save_world() -> bool:
 		survival.get("storage"),
 		world_playstyle,
 		voxel_streamer.call("get_chunk_save_data") if is_instance_valid(voxel_streamer) else [],
-		terrain_mode
+		terrain_mode,
+		{"credits": credits, "active_contracts": active_contracts, "completed_contract_ids": completed_contract_ids}
 	))
 	if saved:
 		print("Terra world saved: ", world_name)
@@ -515,6 +531,90 @@ func _update_resource_discoveries() -> void:
 		changed = true
 	if changed:
 		save_world()
+
+func get_contract_board() -> Array:
+	var board: Array = []
+	for contract in CONTRACT_BOARD:
+		var entry: Dictionary = contract.duplicate(true)
+		entry["active"] = _is_contract_active(String(entry.get("id", "")))
+		entry["completed"] = completed_contract_ids.has(String(entry.get("id", "")))
+		board.append(entry)
+	return board
+
+func _is_contract_active(contract_id: String) -> bool:
+	for contract in active_contracts:
+		if contract is Dictionary and String(contract.get("id", "")) == contract_id:
+			return true
+	return false
+
+func accept_contract(contract_id: String) -> bool:
+	if _is_contract_active(contract_id) or completed_contract_ids.has(contract_id):
+		return false
+	for contract in CONTRACT_BOARD:
+		if String(contract.get("id", "")) != contract_id:
+			continue
+		active_contracts.append(contract.duplicate(true))
+		if save_world():
+			return true
+		active_contracts.pop_back()
+		return false
+	return false
+
+func deliver_contract(contract_id: String) -> bool:
+	if not is_instance_valid(ship_system) or not bool(ship_system.call("can_access_cargo_terminal")):
+		return false
+	for index in range(active_contracts.size()):
+		var contract: Dictionary = active_contracts[index]
+		if String(contract.get("id", "")) != contract_id:
+			continue
+		var item_id := String(contract.get("item", ""))
+		var amount := int(contract.get("amount", 0))
+		var manifest: Dictionary = ship_system.call("get_cargo_manifest")
+		if amount < 1 or int(manifest.get(item_id, 0)) < amount:
+			return false
+		var old_credits := credits
+		manifest[item_id] = int(manifest[item_id]) - amount
+		if int(manifest[item_id]) <= 0:
+			manifest.erase(item_id)
+		ship_system.set("ship_cargo", manifest)
+		credits += int(contract.get("reward", 0))
+		active_contracts.remove_at(index)
+		completed_contract_ids.append(contract_id)
+		ship_system.call("save_ship")
+		if save_world():
+			return true
+		credits = old_credits
+		completed_contract_ids.erase(contract_id)
+		active_contracts.insert(index, contract)
+		manifest[item_id] = int(manifest.get(item_id, 0)) + amount
+		ship_system.set("ship_cargo", manifest)
+		ship_system.call("save_ship")
+		return false
+	return false
+
+func sell_cargo(item_id: String, amount: int) -> int:
+	if not is_instance_valid(ship_system) or not bool(ship_system.call("can_access_cargo_terminal")) or amount < 1:
+		return 0
+	var prices := {"wood": 4, "stone": 3, "sand": 2, "clay": 3, "soil": 1, "iron_ore": 18, "coal": 8, "gold_ore": 45, "crystal": 55, "copper_ore": 14, "sea_glass": 22, "pearl": 65, "abyssal_crystal": 90, "glow_kelp": 12, "ancient_artifact": 180}
+	if not prices.has(item_id):
+		return 0
+	var manifest: Dictionary = ship_system.call("get_cargo_manifest")
+	if int(manifest.get(item_id, 0)) < amount:
+		return 0
+	manifest[item_id] = int(manifest[item_id]) - amount
+	if int(manifest[item_id]) <= 0:
+		manifest.erase(item_id)
+	ship_system.set("ship_cargo", manifest)
+	var payout := int(prices[item_id]) * amount
+	credits += payout
+	ship_system.call("save_ship")
+	if not save_world():
+		credits -= payout
+		manifest[item_id] = int(manifest.get(item_id, 0)) + amount
+		ship_system.set("ship_cargo", manifest)
+		ship_system.call("save_ship")
+		return 0
+	return payout
 
 func scan_planetary_surface(radius: float = 180.0) -> String:
 	if not is_instance_valid(player) or not is_instance_valid(world):

@@ -1684,6 +1684,11 @@ func _open_ship_command_menu() -> void:
 	cargo_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cargo_button.pressed.connect(_open_ship_cargo_menu.bind(ship))
 	gear_row.add_child(cargo_button)
+	var contract_button := Button.new()
+	contract_button.text = "CONTRACT BOARD"
+	contract_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	contract_button.pressed.connect(_open_contract_board.bind(ship))
+	gear_row.add_child(contract_button)
 	var manual_heading := Label.new()
 	manual_heading.text = "MANUAL FLIGHT  •  HOLD A CONTROL TO APPLY INPUT"
 	layout.add_child(manual_heading)
@@ -1777,6 +1782,82 @@ func _open_ship_command_menu() -> void:
 	window.popup_centered()
 	call_deferred("_focus_first_window_control", window)
 
+
+func _open_contract_board(ship: Node) -> void:
+	if not is_instance_valid(main_node):
+		return
+	var window := Window.new()
+	window.title = "TERRA EXPLORER  •  CONTRACT EXCHANGE"
+	window.size = Vector2i(620, 520)
+	window.min_size = Vector2i(500, 420)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 10)
+	window.add_child(layout)
+	var heading := Label.new()
+	heading.text = "MISSION BOARD  /  RESOURCE DELIVERY"
+	heading.add_theme_font_size_override("font_size", 21)
+	layout.add_child(heading)
+	var wallet := Label.new()
+	wallet.add_theme_font_size_override("font_size", 18)
+	layout.add_child(wallet)
+	var note := Label.new()
+	note.text = "Accept a contract, survey and mine the required deposit, then load the shipment and deliver it at the cargo terminal."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(note)
+	var rows: Array[Dictionary] = []
+	var refresh := func() -> void:
+		wallet.text = "AVAILABLE CREDITS: %s CR" % str(int(main_node.get("credits")))
+		var board: Array = main_node.call("get_contract_board")
+		for row in rows:
+			var contract: Dictionary = row.get("contract", {})
+			var button: Button = row.get("button")
+			var id := String(contract.get("id", ""))
+			var current: Dictionary = {}
+			for item in board:
+				if String(item.get("id", "")) == id:
+					current = item
+					break
+			if bool(current.get("completed", false)):
+				button.text = "COMPLETED"
+				button.disabled = true
+			elif bool(current.get("active", false)):
+				button.text = "DELIVER SHIPMENT"
+				button.disabled = false
+			else:
+				button.text = "ACCEPT CONTRACT"
+				button.disabled = false
+	for contract in main_node.call("get_contract_board"):
+		var row := HBoxContainer.new()
+		layout.add_child(row)
+		var details := Label.new()
+		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		details.text = "%s  •  %s\nREWARD: %d CR" % [String(contract.get("title", "")), String(contract.get("description", "")), int(contract.get("reward", 0))]
+		row.add_child(details)
+		var action := Button.new()
+		action.custom_minimum_size = Vector2(150, 48)
+		var contract_id := String(contract.get("id", ""))
+		action.pressed.connect(func():
+			var current_board: Array = main_node.call("get_contract_board")
+			var is_active := false
+			for item in current_board:
+				if String(item.get("id", "")) == contract_id:
+					is_active = bool(item.get("active", false))
+					break
+			var success := bool(main_node.call("deliver_contract", contract_id)) if is_active else bool(main_node.call("accept_contract", contract_id))
+			if is_instance_valid(status_label):
+				status_label.text = "Shipment delivered. Credits transferred." if success and is_active else ("Contract accepted. Start gathering the requested resources." if success else "Cannot complete that action. Check cargo, contract status, and terminal access.")
+			refresh.call()
+		)
+		row.add_child(action)
+		rows.append({"contract": contract, "button": action})
+	var close_button := Button.new()
+	close_button.text = "CLOSE MISSION BOARD"
+	close_button.pressed.connect(func(): window.queue_free())
+	layout.add_child(close_button)
+	refresh.call()
+	add_child(window)
+	window.popup_centered()
 
 func _open_ship_cargo_menu(ship: Node) -> void:
 	var survival_node := player.get_node_or_null("SurvivalController") if is_instance_valid(player) else null

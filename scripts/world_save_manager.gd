@@ -230,7 +230,7 @@ func delete_world(world_id: String) -> bool:
 			set_active_world(String(remaining[0].get("id", DEFAULT_WORLD_ID)))
 	return true
 
-func save_world_data(world_id: String, world_name: String, world_seed: int, player_position: Vector3, terrain_deltas: Array, inventory: Dictionary, harvested_objects: Array, paint_deltas: Array = [], placed_objects: Array = [], map_markers: Array = [], explored_cells: Array = [], discovered_resources: Array = [], discovered_landmarks: Array = [], weather: String = "clear", day_clock: float = 0.25, storage: Dictionary = {}, playstyle: String = "Explorer", voxel_chunk_edits: Array = [], terrain_mode: String = "legacy") -> bool:
+func save_world_data(world_id: String, world_name: String, world_seed: int, player_position: Vector3, terrain_deltas: Array, inventory: Dictionary, harvested_objects: Array, paint_deltas: Array = [], placed_objects: Array = [], map_markers: Array = [], explored_cells: Array = [], discovered_resources: Array = [], discovered_landmarks: Array = [], weather: String = "clear", day_clock: float = 0.25, storage: Dictionary = {}, playstyle: String = "Explorer", voxel_chunk_edits: Array = [], terrain_mode: String = "legacy", economy: Dictionary = {}) -> bool:
 	var payload := {
 		"schema_version": SCHEMA_VERSION,
 		"world_id": _safe_id(world_id),
@@ -252,6 +252,7 @@ func save_world_data(world_id: String, world_name: String, world_seed: int, play
 		"discovered_landmarks": discovered_landmarks.duplicate(true),
 		"weather": weather if weather in ["clear", "overcast", "rain"] else "clear",
 		"day_clock": clampf(day_clock, 0.0, 0.999999),
+		"economy": economy.duplicate(true),
 		"saved_at_unix": int(Time.get_unix_time_from_system())
 	}
 	return _write_payload(world_id, payload)
