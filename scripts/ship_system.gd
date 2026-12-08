@@ -700,6 +700,9 @@ func _physics_process(delta: float) -> void:
 	var total_mass := maxf(dry_mass_kg + fuel_kg, 1.0)
 	var acceleration_m_s2 := thrust_newtons / total_mass
 	var game_acceleration := acceleration_m_s2 / METRES_PER_UNIT
+	if environment_mode == "air":
+		var atmospheric_density_ratio := exp(-altitude * METRES_PER_UNIT / AIR_SCALE_HEIGHT_METRES)
+		_update_thermal_load(delta, velocity.length() * METRES_PER_UNIT, atmospheric_density_ratio)
 	if not engine_online:
 		# Engine shutdown removes thrust, not inertia or gravity.
 		if environment_mode == "space":
@@ -788,7 +791,6 @@ func _physics_process(delta: float) -> void:
 				velocity.y += ((desired_vertical + forward_thrust_vertical) * game_acceleration - gravity) * delta
 			if environment_mode == "air":
 				var density_ratio := exp(-altitude * METRES_PER_UNIT / AIR_SCALE_HEIGHT_METRES)
-				_update_thermal_load(delta, velocity.length() * METRES_PER_UNIT, density_ratio)
 				# Banked aerodynamic lift gives atmospheric flight real attitude response:
 				# the ship's lift axis tilts with roll, producing coordinated climb/turn forces.
 				var airspeed_m_s := velocity.length() * METRES_PER_UNIT
