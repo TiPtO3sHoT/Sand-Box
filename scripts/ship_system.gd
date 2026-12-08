@@ -679,6 +679,33 @@ func can_access_cargo_terminal() -> bool:
 		return false
 	return String(get_nearby_station().get("id", "")) == "cargo"
 
+func can_access_engineering_terminal() -> bool:
+	if not is_player_inside_ship():
+		return false
+	return String(get_nearby_station().get("id", "")) == "engineering"
+
+func apply_fuel_service(amount_kg: float) -> float:
+	if not can_access_engineering_terminal() or amount_kg <= 0.0:
+		return 0.0
+	var accepted := minf(amount_kg, maxf(750000.0 - fuel_kg, 0.0))
+	if accepted <= 0.0:
+		return 0.0
+	fuel_kg += accepted
+	_save_ship_config()
+	ship_status_changed.emit("Engineering refuel complete: +%.0f kg." % accepted)
+	return accepted
+
+func apply_hull_repair(amount_percent: float) -> float:
+	if not can_access_engineering_terminal() or amount_percent <= 0.0:
+		return 0.0
+	var repaired := minf(amount_percent, maxf(100.0 - hull_integrity, 0.0))
+	if repaired <= 0.0:
+		return 0.0
+	hull_integrity += repaired
+	_save_ship_config()
+	ship_status_changed.emit("Hull repair complete: +%.1f%% integrity." % repaired)
+	return repaired
+
 func get_cargo_mass_kg() -> float:
 	var total := 0.0
 	for item_id in ship_cargo:

@@ -625,6 +625,52 @@ func sell_cargo(item_id: String, amount: int) -> int:
 		return 0
 	return payout
 
+func purchase_ship_fuel(amount_kg: float) -> bool:
+	if not is_instance_valid(ship_system) or not bool(ship_system.call("can_access_engineering_terminal")):
+		return false
+	var requested := minf(maxf(amount_kg, 0.0), maxf(750000.0 - float(ship_system.get("fuel_kg")), 0.0))
+	var cost := ceili(requested / 1000.0)
+	if requested <= 0.0 or credits < cost:
+		return false
+	var accepted := float(ship_system.call("apply_fuel_service", requested))
+	if accepted <= 0.0:
+		return false
+	var actual_cost := ceili(accepted / 1000.0)
+	if credits < actual_cost:
+		ship_system.set("fuel_kg", float(ship_system.get("fuel_kg")) - accepted)
+		ship_system.call("save_ship")
+		return false
+	credits -= actual_cost
+	if not save_world():
+		credits += actual_cost
+		ship_system.set("fuel_kg", float(ship_system.get("fuel_kg")) - accepted)
+		ship_system.call("save_ship")
+		return false
+	return true
+
+func purchase_hull_repair(amount_percent: float) -> bool:
+	if not is_instance_valid(ship_system) or not bool(ship_system.call("can_access_engineering_terminal")):
+		return false
+	var requested := minf(maxf(amount_percent, 0.0), maxf(100.0 - float(ship_system.get("hull_integrity")), 0.0))
+	var cost := ceili(requested * 5.0)
+	if requested <= 0.0 or credits < cost:
+		return false
+	var repaired := float(ship_system.call("apply_hull_repair", requested))
+	if repaired <= 0.0:
+		return false
+	var actual_cost := ceili(repaired * 5.0)
+	if credits < actual_cost:
+		ship_system.set("hull_integrity", float(ship_system.get("hull_integrity")) - repaired)
+		ship_system.call("save_ship")
+		return false
+	credits -= actual_cost
+	if not save_world():
+		credits += actual_cost
+		ship_system.set("hull_integrity", float(ship_system.get("hull_integrity")) - repaired)
+		ship_system.call("save_ship")
+		return false
+	return true
+
 func scan_planetary_surface(radius: float = 180.0) -> String:
 	if not is_instance_valid(player) or not is_instance_valid(world):
 		return "PLANETARY SURVEY\nScanner unavailable: planetary systems are offline."

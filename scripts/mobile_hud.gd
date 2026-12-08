@@ -1718,6 +1718,26 @@ func _open_ship_command_menu() -> void:
 		report.text = String(ship.call("get_status_report"))
 	)
 	station_grid.add_child(engine_button)
+	var refuel_button := Button.new()
+	refuel_button.text = "ENGINEERING: REFUEL +50,000 KG  •  50 CR"
+	refuel_button.pressed.connect(func():
+		var success := bool(main_node.call("purchase_ship_fuel", 50000.0)) if is_instance_valid(main_node) else false
+		var result := "Refueling completed." if success else "Refuel blocked: visit engineering, check fuel capacity and credits."
+		report.text = result + "\n\n" + String(ship.call("get_status_report"))
+		if is_instance_valid(status_label):
+			status_label.text = result
+	)
+	station_grid.add_child(refuel_button)
+	var repair_button := Button.new()
+	repair_button.text = "ENGINEERING: REPAIR +10% HULL  •  50 CR"
+	repair_button.pressed.connect(func():
+		var success := bool(main_node.call("purchase_hull_repair", 10.0)) if is_instance_valid(main_node) else false
+		var result := "Hull repair completed." if success else "Repair blocked: visit engineering, check hull condition and credits."
+		report.text = result + "\n\n" + String(ship.call("get_status_report"))
+		if is_instance_valid(status_label):
+			status_label.text = result
+	)
+	station_grid.add_child(repair_button)
 	var life_button := Button.new()
 	life_button.text = "LIFE SUPPORT: TOGGLE"
 	life_button.pressed.connect(func():
