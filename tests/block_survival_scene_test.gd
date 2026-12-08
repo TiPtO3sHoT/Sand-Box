@@ -114,6 +114,24 @@ func _run_test() -> void:
 	if int(inventory.get(16, 0)) != 1 or float(game.get("hunger")) < 17.0:
 		_fail("Eating gathered meat did not restore hunger.")
 		return
+
+	inventory[3] = 8
+	game.call("_craft_recipe", 5)
+	if int(inventory.get(17, 0)) != 1 or int(inventory.get(3, 0)) != 0:
+		_fail("The furnace recipe did not consume eight stone and produce a furnace.")
+		return
+	inventory[7] = 1
+	if not bool(game.call("_smelt_item", 16, 19)):
+		_fail("The furnace could not smelt raw meat using coal.")
+		return
+	if int(inventory.get(16, 0)) != 0 or int(inventory.get(19, 0)) != 1 or int(inventory.get(7, 0)) != 0:
+		_fail("Smelting did not consume one raw meat and one coal to produce cooked meat.")
+		return
+	game.set("hunger", 5.0)
+	game.call("_eat_food")
+	if int(inventory.get(19, 0)) != 0 or float(game.get("hunger")) < 15.0:
+		_fail("Cooked meat did not restore the expected hunger.")
+		return
 	if game.find_child("Hotbar",true,false) == null:
 		_fail("The visible hotbar is missing.")
 		return
@@ -130,6 +148,9 @@ func _run_test() -> void:
 	if not saved_data is Dictionary or not saved_data.has("seed") or not saved_data.has("inventory") or not saved_data.has("player") or not saved_data.has("health") or not saved_data.has("hunger") or not saved_data.has("defeated_animals"):
 		_fail("The save file is missing required world, player, survival, or wildlife state.")
 		return
+	if not saved_data.inventory.has("17") or not saved_data.inventory.has("18") or not saved_data.inventory.has("19") or not saved_data.inventory.has("20"):
+		_fail("The save file did not preserve the furnace and smelting inventory slots.")
+		return
 	if not saved_data.defeated_animals.has("grazer_0"):
 		_fail("The save file did not preserve defeated wildlife.")
 		return
@@ -137,7 +158,7 @@ func _run_test() -> void:
 		if not InputMap.has_action(action):
 			_fail("Missing player input mapping: " + action)
 			return
-	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, mobs, passive wildlife, hunting, meat, crafting, food, hotbar, ocean, and persistent saves.")
+	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, mobs, passive wildlife, hunting, meat, furnace smelting, cooked food, crafting, hotbar, ocean, and persistent saves.")
 	quit(0)
 
 func _fail(message: String) -> void:
