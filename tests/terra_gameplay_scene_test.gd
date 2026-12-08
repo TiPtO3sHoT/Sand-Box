@@ -519,6 +519,13 @@ func _run_test() -> void:
 	if float(ship_system.get("velocity").x) < 11.0:
 		_fail("Atmospheric coasting discarded too much horizontal momentum without a braking input")
 		return
+	# Retro-thrusters must slow the ship without requiring a turn-around maneuver.
+	ship_system.set("manual_brake", 1.0)
+	ship_system.call("_physics_process", 1.0)
+	if float(ship_system.get("velocity").x) >= 11.0:
+		_fail("Atmospheric retro-thrusters did not reduce forward momentum while braking")
+		return
+	ship_system.set("manual_brake", 0.0)
 	ship_root.global_position = saved_ship_position_for_flight
 	ship_root.rotation = saved_ship_rotation_for_flight
 	ship_system.set("velocity", saved_ship_velocity_for_flight)

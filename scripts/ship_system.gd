@@ -18,6 +18,7 @@ var ship_root: Node3D
 var velocity := Vector3.ZERO
 var manual_forward := 0.0
 var manual_vertical := 0.0
+var manual_brake := 0.0
 var manual_yaw := 0.0
 var manual_pitch := 0.0
 var manual_roll := 0.0
@@ -468,6 +469,7 @@ func request_orbital_docking() -> bool:
 	velocity = get_orbital_station_velocity()
 	manual_forward = 0.0
 	manual_vertical = 0.0
+	manual_brake = 0.0
 	manual_yaw = 0.0
 	manual_pitch = 0.0
 	manual_roll = 0.0
@@ -527,6 +529,8 @@ func set_manual_input(axis: String, value: float) -> void:
 			manual_forward = clampf(value, -1.0, 1.0)
 		"vertical":
 			manual_vertical = clampf(value, -1.0, 1.0)
+		"brake":
+			manual_brake = clampf(value, 0.0, 1.0)
 		"yaw":
 			manual_yaw = clampf(value, -1.0, 1.0)
 		"pitch":
@@ -589,6 +593,7 @@ func cancel_autopilot() -> void:
 	control_mode = "manual"
 	manual_forward = 0.0
 	manual_vertical = 0.0
+	manual_brake = 0.0
 	manual_yaw = 0.0
 	manual_pitch = 0.0
 	manual_roll = 0.0
@@ -766,6 +771,11 @@ func _physics_process(delta: float) -> void:
 			if environment_mode == "air":
 				var density_ratio := exp(-altitude * METRES_PER_UNIT / AIR_SCALE_HEIGHT_METRES)
 				velocity *= 1.0 - clampf(0.035 * density_ratio * delta, 0.0, 0.2)
+		if manual_brake > 0.01 and not autopilot_enabled and not orbit_insertion_active:
+			# Retro-thrusters oppose current motion regardless of ship heading.
+			# Stronger atmospheric braking gives mobile pilots landing-speed control.
+			var brake_multiplier := 3.0 if environment_mode == "air" else 2.0
+			velocity = velocity.move_toward(Vector3.ZERO, game_acceleration * brake_multiplier * manual_brake * delta)
 		if autopilot_enabled and absf(autopilot_target.y - ship_root.global_position.y) < 3.0:
 			velocity.y = move_toward(velocity.y, 0.0, game_acceleration * delta)
 	if orbit_insertion_active and engine_online:
@@ -785,7 +795,7 @@ func _physics_process(delta: float) -> void:
 			orbit_hold_enabled = true
 			control_mode = "autopilot"
 			ship_status_changed.emit("Stable circular orbit achieved. Main engines can now coast; gravity maintains the trajectory.")
-	if engine_online and fuel_kg > 0.0 and (absf(manual_forward) > 0.01 or absf(manual_vertical) > 0.01 or autopilot_enabled or orbit_insertion_active):
+	if engine_online and fuel_kg > 0.0 and (absf(manual_forward) > 0.01 or absf(manual_vertical) > 0.01 or manual_brake > 0.01 or autopilot_enabled or orbit_insertion_active):
 		fuel_kg = maxf(fuel_kg - total_mass * acceleration_m_s2 * delta / 2800000.0, 0.0)
 	elif engine_online and fuel_kg <= 0.0:
 		engine_online = false

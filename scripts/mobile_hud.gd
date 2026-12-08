@@ -1734,6 +1734,7 @@ func _open_ship_command_menu() -> void:
 	_add_ship_hold_button(control_grid, ship, "FORWARD", "forward", 1.0)
 	_add_ship_hold_button(control_grid, ship, "YAW RIGHT", "yaw", 1.0)
 	_add_ship_hold_button(control_grid, ship, "REVERSE", "forward", -1.0)
+	_add_ship_hold_button(control_grid, ship, "BRAKE", "brake", 1.0)
 	_add_ship_hold_button(control_grid, ship, "ASCEND", "vertical", 1.0)
 	_add_ship_hold_button(control_grid, ship, "DESCEND", "vertical", -1.0)
 	_add_ship_hold_button(control_grid, ship, "PITCH UP", "pitch", -1.0)
@@ -1821,13 +1822,13 @@ func _open_ship_command_menu() -> void:
 	var close_button := Button.new()
 	close_button.text = "CLOSE COMMAND CENTER"
 	close_button.pressed.connect(func():
-		for axis in ["forward", "vertical", "yaw", "pitch", "roll"]:
+		for axis in ["forward", "vertical", "brake", "yaw", "pitch", "roll"]:
 			ship.call("set_manual_input", axis, 0.0)
 		window.queue_free()
 	)
 	layout.add_child(close_button)
 	window.close_requested.connect(func():
-		for axis in ["forward", "vertical", "yaw", "pitch", "roll"]:
+		for axis in ["forward", "vertical", "brake", "yaw", "pitch", "roll"]:
 			ship.call("set_manual_input", axis, 0.0)
 		window.queue_free()
 	)
