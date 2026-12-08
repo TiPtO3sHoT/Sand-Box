@@ -21,6 +21,7 @@ var manual_vertical := 0.0
 var manual_yaw := 0.0
 var manual_pitch := 0.0
 var manual_roll := 0.0
+var landing_gear_deployed := true
 var autopilot_enabled := false
 var autopilot_target := Vector3.ZERO
 var engine_online := true
@@ -88,6 +89,13 @@ func _build_hull() -> void:
 	_add_box(ship_root, "PortEnginePod", Vector3(4.5, 3.0, 10.0), Vector3(-9.0, -0.3, 31.0), Color(0.18, 0.25, 0.31), true)
 	_add_box(ship_root, "StarboardEnginePod", Vector3(4.5, 3.0, 10.0), Vector3(9.0, -0.3, 31.0), Color(0.18, 0.25, 0.31), true)
 	_add_box(ship_root, "BridgeCanopy", Vector3(17.0, 0.45, 9.0), Vector3(0.0, 5.4, -26.0), Color(0.10, 0.30, 0.39, 0.72), false)
+	# Three reinforced landing struts and foot pads; retracted gear is hidden.
+	for gear in [{"id": "Port", "x": -9.0, "z": -25.0}, {"id": "Starboard", "x": 9.0, "z": -25.0}, {"id": "Aft", "x": 0.0, "z": 29.0}]:
+		var gear_x := float(gear["x"])
+		var gear_z := float(gear["z"])
+		var gear_id := String(gear["id"])
+		_add_box(ship_root, "LandingGear%sStrut" % gear_id, Vector3(0.8, 3.2, 0.8), Vector3(gear_x, -2.0, gear_z), Color(0.32, 0.40, 0.46), false)
+		_add_box(ship_root, "LandingGear%sFoot" % gear_id, Vector3(2.4, 0.35, 1.8), Vector3(gear_x, -3.7, gear_z), Color(0.12, 0.15, 0.18), false)
 
 func _build_interior() -> void:
 	# The open-roof cutaway keeps the full walkable deck visible on mobile.
@@ -271,6 +279,24 @@ func toggle_life_support() -> void:
 func medical_diagnostics() -> String:
 	return "MEDICAL BAY DIAGNOSTICS\\nCabin oxygen: %.1f%%\\nLife support: %s\\nHull pressure boundary: %s\\nCrew systems: nominal simulation status." % [cabin_oxygen_percent, "ONLINE" if life_support_online else "OFFLINE", "SEALED" if hull_integrity > 0.0 else "BREACHED"]
 
+func set_landing_gear(deployed: bool) -> bool:
+	if deployed and not landing_gear_deployed:
+		if _current_altitude() * METRES_PER_UNIT > 2500.0 or velocity.length() * METRES_PER_UNIT > 120.0:
+			ship_status_changed.emit("Landing gear deployment inhibited: reduce altitude and speed.")
+			return false
+	landing_gear_deployed = deployed
+	for gear_id in ["Port", "Starboard", "Aft"]:
+		for part in ["Strut", "Foot"]:
+			var gear_part := ship_root.get_node_or_null("LandingGear%s%s" % [gear_id, part])
+			if is_instance_valid(gear_part):
+				gear_part.visible = landing_gear_deployed
+	_save_ship_config()
+	ship_status_changed.emit("Landing gear " + ("DEPLOYED" if landing_gear_deployed else "RETRACTED"))
+	return true
+
+func toggle_landing_gear() -> bool:
+	return set_landing_gear(not landing_gear_deployed)
+
 func toggle_engine() -> void:
 	engine_online = not engine_online
 	if not engine_online:
@@ -440,7 +466,7 @@ func get_status_report() -> String:
 	var gravity := PLANET_MU_UNITS / pow(PLANET_RADIUS_UNITS + altitude, 2.0)
 	var orbital_speed := sqrt(PLANET_MU_UNITS / (PLANET_RADIUS_UNITS + altitude))
 	var density := 1.225 * exp(-(altitude * METRES_PER_UNIT) / AIR_SCALE_HEIGHT_METRES)
-	return "SHIP: %s\nMODE: %s  •  CONTROL: %s\nALTITUDE: %.1f m\nVELOCITY: %.1f m/s\nMASS: %.0f kg  •  FUEL: %.0f kg\nTHRUST: %.2f MN  •  a = F/m = %.2f m/s²\nLOCAL g: %.3f m/s²\nORBITAL SPEED ESTIMATE: %.0f m/s\nAIR DENSITY ESTIMATE: %.3f kg/m³\nHULL: %.0f%%  •  ENGINE: %s  •  LIFE SUPPORT: %s  •  ORBIT STATE: %s" % [ship_name, environment_mode.to_upper(), control_mode.to_upper(), altitude * METRES_PER_UNIT, velocity.length() * METRES_PER_UNIT, mass, fuel_kg, thrust_newtons / 1000000.0, acceleration, gravity * METRES_PER_UNIT, orbital_speed * METRES_PER_UNIT, density, hull_integrity, "ONLINE" if engine_online else "OFFLINE", "ONLINE" if life_support_online else "OFFLINE", ("HOLD" if orbit_hold_enabled else ("INSERTION BURN" if orbit_insertion_active else "OFF"))]
+	return "SHIP: %s\nMODE: %s  •  CONTROL: %s\nALTITUDE: %.1f m\nVELOCITY: %.1f m/s\nMASS: %.0f kg  •  FUEL: %.0f kg\nTHRUST: %.2f MN  •  a = F/m = %.2f m/s²\nLOCAL g: %.3f m/s²\nORBITAL SPEED ESTIMATE: %.0f m/s\nAIR DENSITY ESTIMATE: %.3f kg/m³\nHULL: %.0f%%  •  ENGINE: %s  •  GEAR: %s  •  LIFE SUPPORT: %s  •  ORBIT STATE: %s" % [ship_name, environment_mode.to_upper(), control_mode.to_upper(), altitude * METRES_PER_UNIT, velocity.length() * METRES_PER_UNIT, mass, fuel_kg, thrust_newtons / 1000000.0, acceleration, gravity * METRES_PER_UNIT, orbital_speed * METRES_PER_UNIT, density, hull_integrity, "ONLINE" if engine_online else "OFFLINE", "DOWN" if landing_gear_deployed else "UP", "ONLINE" if life_support_online else "OFFLINE", ("HOLD" if orbit_hold_enabled else ("INSERTION BURN" if orbit_insertion_active else "OFF"))]
 
 func scan_environment() -> String:
 	var altitude := _current_altitude() * METRES_PER_UNIT
@@ -557,6 +583,7 @@ func _load_ship_config() -> void:
 	life_support_online = bool(ship_config.get_value("ship", "life_support_online", life_support_online))
 	cabin_oxygen_percent = float(ship_config.get_value("ship", "cabin_oxygen_percent", cabin_oxygen_percent))
 	engine_online = bool(ship_config.get_value("ship", "engine_online", engine_online))
+	landing_gear_deployed = bool(ship_config.get_value("ship", "landing_gear_deployed", landing_gear_deployed))
 	orbit_hold_enabled = bool(ship_config.get_value("ship", "orbit_hold_enabled", orbit_hold_enabled))
 	orbit_insertion_active = bool(ship_config.get_value("ship", "orbit_insertion_active", orbit_insertion_active))
 	var saved_velocity: Variant = ship_config.get_value("ship", "velocity", [])
@@ -580,6 +607,7 @@ func _save_ship_config() -> void:
 	ship_config.set_value("ship", "life_support_online", life_support_online)
 	ship_config.set_value("ship", "cabin_oxygen_percent", cabin_oxygen_percent)
 	ship_config.set_value("ship", "engine_online", engine_online)
+	ship_config.set_value("ship", "landing_gear_deployed", landing_gear_deployed)
 	ship_config.set_value("ship", "orbit_hold_enabled", orbit_hold_enabled)
 	ship_config.set_value("ship", "orbit_insertion_active", orbit_insertion_active)
 	ship_config.set_value("ship", "velocity", [velocity.x, velocity.y, velocity.z])
