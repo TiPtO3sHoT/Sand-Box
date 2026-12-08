@@ -54,3 +54,8 @@ Craft a furnace from eight stone, place it like any other block, then aim at the
 ## Farming and bread
 
 Break grass blocks for a chance to gather seeds. Aim at a grass or dirt block and tap FARM to till it into farmland. Aim at prepared farmland and tap FARM again to plant a seed. Wheat takes 60 seconds of active world time to mature. Growth timers are saved and remain active while the crop's chunk is streamed out. Mining a mature crop yields two wheat and one seed; an immature crop returns one seed. Craft three wheat into bread, which restores hunger and health. This first pass does not yet model irrigation, crop stages beyond planted/mature, or farm animals.
+
+
+## Storage chests
+
+Craft a chest from eight planks, select it in the block cycle, and place it in the world. Aim at the chest and tap CHEST to open its storage panel. STORE ALL transfers backpack items into that chest; TAKE ALL retrieves them. Chest contents are saved by chest coordinate. Mining a chest returns its stored contents to the backpack before dropping the chest item, so breaking a chest does not destroy stored resources.
