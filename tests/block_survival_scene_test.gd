@@ -168,6 +168,21 @@ func _run_test() -> void:
 	if mobs.has(brute_target) or int(inventory.get(28, 0)) != 1 or not game.get("defeated_mobs").has("hostile_2"):
 		_fail("Defeating a spore brute did not award a spore core and persist its ID.")
 		return
+	inventory[28] = 2
+	inventory[10] = 1
+	inventory[14] = 1
+	game.call("_craft_recipe", 12)
+	if int(inventory.get(29, 0)) != 1 or int(inventory.get(28, 0)) != 0 or int(inventory.get(10, 0)) != 0 or int(inventory.get(14, 0)) != 0:
+		_fail("Two spore cores, one crystal, and one torch did not craft a spore lantern.")
+		return
+	var lantern_position := Vector3i(48, 31, 0)
+	if not bool(game.call("_place_block_at", lantern_position, 29)):
+		_fail("The crafted spore lantern could not be placed in the streamed world.")
+		return
+	var lantern_chunk: Node = game.get("chunks").get(Vector2i(3, 0))
+	if lantern_chunk == null or lantern_chunk.find_child("SporeLanternGlow", true, false) == null:
+		_fail("A placed spore lantern did not create its local green glow light.")
+		return
 	game.set("health", 20.0)
 	game.call("_apply_incoming_damage", 2.0)
 	if float(game.get("health")) != 18.0:
@@ -346,6 +361,9 @@ func _run_test() -> void:
 	if not saved_data.has("iron_armor_equipped") or bool(saved_data.iron_armor_equipped):
 		_fail("The save file did not preserve the armor equipment state.")
 		return
+	if int(saved_data.edits.get("48,31,0", 0)) != 29:
+		_fail("The placed spore lantern was not retained in the world edit save.")
+		return
 	if not saved_data.has("chest_storage") or not saved_data.chest_storage.has(chest_key):
 		_fail("The save file did not preserve placed chest contents.")
 		return
@@ -362,7 +380,7 @@ func _run_test() -> void:
 		if not InputMap.has_action(action):
 			_fail("Missing player input mapping: " + action)
 			return
-	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, hostile variants, spore brute drops, passive grazers, field hares, hunting, meat, furnace smelting, cooked food, crop growth, harvesting, bread crafting, chest storage, iron tools, weapon combat, armor mitigation, equipment durability, hotbar, ocean, and persistent saves.")
+	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, hostile variants, spore brute drops, craftable glowing spore lanterns, passive grazers, field hares, hunting, meat, furnace smelting, cooked food, crop growth, harvesting, bread crafting, chest storage, iron tools, weapon combat, armor mitigation, equipment durability, hotbar, ocean, and persistent saves.")
 	quit(0)
 
 func _fail(message: String) -> void:
