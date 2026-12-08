@@ -23,16 +23,16 @@ const BLOCK_COLORS := {
 	5: Color(0.17,0.48,0.18), 6: Color(0.48,0.31,0.18),
 	7: Color(0.12,0.12,0.13), 8: Color(0.72,0.43,0.25),
 	9: Color(0.83,0.69,0.28), 10: Color(0.25,0.85,0.95),
-	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25), 17: Color(0.27,0.29,0.31), 21: Color(0.31,0.24,0.14), 22: Color(0.32,0.72,0.24), 23: Color(0.88,0.72,0.25)
+	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25), 17: Color(0.27,0.29,0.31), 21: Color(0.31,0.24,0.14), 22: Color(0.32,0.72,0.24), 23: Color(0.88,0.72,0.25), 24: Color(0.48,0.30,0.16)
 }
-const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch",17:"Furnace",21:"Farmland",22:"Wheat Crop",23:"Mature Wheat"}
-const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit",16:"Raw Meat",17:"Furnace",18:"Iron Ingot",19:"Cooked Meat",20:"Gold Ingot",21:"Seeds",22:"Wheat",23:"Bread"}
+const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch",17:"Furnace",21:"Farmland",22:"Wheat Crop",23:"Mature Wheat",24:"Chest"}
+const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit",16:"Raw Meat",17:"Furnace",18:"Iron Ingot",19:"Cooked Meat",20:"Gold Ingot",21:"Seeds",22:"Wheat",23:"Bread",24:"Chest"}
 
 var world_seed := 0
 var blocks: Dictionary = {}
 var chunks: Dictionary = {}
 var edits: Dictionary = {}
-var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 21: 0, 22: 0, 23: 0}
+var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 21: 0, 22: 0, 23: 0, 24: 0}
 var selected_block := 1
 var saved_player_position := Vector3.ZERO
 var last_saved_player_position := Vector3.ZERO
@@ -49,6 +49,8 @@ var crafting_panel: PanelContainer
 var inventory_panel: PanelContainer
 var inventory_label: Label
 var crafting_status: Label
+var chest_panel: PanelContainer
+var chest_status: Label
 var health := 20.0
 var hunger := 20.0
 var survival_timer := 0.0
@@ -57,6 +59,8 @@ var mobs: Array[CharacterBody3D] = []
 var animals: Array[CharacterBody3D] = []
 var defeated_animals: Dictionary = {}
 var crop_growth: Dictionary = {}
+var chest_storage: Dictionary = {}
+var active_chest_key := ""
 var touch_move := Vector2.ZERO
 var move_origin := Vector2.ZERO
 var look_finger := -1
@@ -582,7 +586,10 @@ func _build_hud() -> void:
 	smelt.pressed.connect(_smelt_in_furnace)
 	var farm := _make_button(layer,"FARM",Vector2(-112,-286),Vector2(96,58))
 	farm.pressed.connect(_farm_action)
+	var chest := _make_button(layer,"CHEST",Vector2(-220,-286),Vector2(96,58))
+	chest.pressed.connect(_interact_chest)
 	_build_crafting_panel(layer)
+	_build_chest_panel(layer)
 	var place := _make_button(layer,"PLACE",Vector2(-220,-82),Vector2(96,58))
 	place.pressed.connect(_place_block)
 	var select := _make_button(layer,"BLOCK",Vector2(18,-82),Vector2(96,58))
@@ -679,7 +686,7 @@ func _select_block(id: int) -> void:
 	_update_hud()
 
 func _cycle_block() -> void:
-	var ids := [1,2,3,4,5,6,7,8,9,10,11,14,17]
+	var ids := [1,2,3,4,5,6,7,8,9,10,11,14,17,24]
 	var start := ids.find(selected_block)
 	selected_block = ids[(start+1)%ids.size()]
 	_update_hud()
@@ -699,7 +706,7 @@ func _mark_save() -> void:
 	save_elapsed = 0.0
 
 func _save_world() -> void:
-	var data := {"seed":world_seed,"edits":edits,"inventory":inventory,"day":day_clock,"health":health,"hunger":hunger,"player":[player.position.x,player.position.y,player.position.z] if is_instance_valid(player) else [0,12,0],"defeated_animals":defeated_animals.keys(),"crop_growth":crop_growth}
+	var data := {"seed":world_seed,"edits":edits,"inventory":inventory,"day":day_clock,"health":health,"hunger":hunger,"player":[player.position.x,player.position.y,player.position.z] if is_instance_valid(player) else [0,12,0],"defeated_animals":defeated_animals.keys(),"crop_growth":crop_growth,"chest_storage":chest_storage}
 	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -725,6 +732,16 @@ func _load_world() -> void:
 	var saved_inventory: Variant = parsed.get("inventory",{})
 	if saved_inventory is Dictionary:
 		for key in saved_inventory.keys(): inventory[int(key)] = int(saved_inventory[key])
+	var saved_chests: Variant = parsed.get("chest_storage", {})
+	if saved_chests is Dictionary:
+		for chest_key_variant in saved_chests.keys():
+			var raw_contents: Variant = saved_chests[chest_key_variant]
+			if not raw_contents is Dictionary:
+				continue
+			var contents: Dictionary = {}
+			for item_key in raw_contents.keys():
+				contents[int(item_key)] = int(raw_contents[item_key])
+			chest_storage[String(chest_key_variant)] = contents
 	var saved_crops: Variant = parsed.get("crop_growth", {})
 	if saved_crops is Dictionary:
 		crop_growth = saved_crops.duplicate(true)
@@ -772,7 +789,7 @@ func _toggle_inventory() -> void:
 func _update_inventory_panel() -> void:
 	if not is_instance_valid(inventory_label): return
 	var lines := []
-	for id in range(1,24):
+	for id in range(1,25):
 		var label := String(ITEM_NAMES.get(id,"Unknown"))
 		lines.append("%s: %d" % [label,int(inventory.get(id,0))])
 	inventory_label.text = "\n".join(lines)
@@ -805,7 +822,8 @@ func _build_crafting_panel(parent: Node) -> void:
 		["STONE PICKAXE  |  3 STONE + 2 STICKS", 3],
 		["4 TORCHES  |  1 COAL + 1 STICK", 4],
 		["FURNACE  |  8 STONE", 5],
-		["BREAD  |  3 WHEAT", 6]
+		["BREAD  |  3 WHEAT", 6],
+		["CHEST  |  8 PLANKS", 7]
 	]
 	for recipe in recipes:
 		var button := Button.new()
@@ -855,6 +873,10 @@ func _craft_recipe(recipe: int) -> void:
 			if int(inventory.get(22, 0)) < 3: crafting_status.text = "Need 3 wheat to bake bread."; return
 			inventory[22] = int(inventory[22]) - 3
 			inventory[23] = int(inventory.get(23, 0)) + 1
+		7:
+			if int(inventory.get(11, 0)) < 8: crafting_status.text = "Need 8 planks to craft a chest."; return
+			inventory[11] = int(inventory[11]) - 8
+			inventory[24] = int(inventory.get(24, 0)) + 1
 	_update_crafting_status()
 	_mark_save()
 	_update_hud()
