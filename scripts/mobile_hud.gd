@@ -1727,8 +1727,10 @@ func _open_ship_command_menu() -> void:
 	)
 	station_grid.add_child(medical_button)
 	var science_button := Button.new()
-	science_button.text = "SCIENCE: LIVE SENSOR SCAN"
+	science_button.text = "SCIENCE: PLANETARY SURVEY SCAN"
 	science_button.pressed.connect(func():
+		var survey_report := String(main_node.call("scan_planetary_surface", 180.0)) if is_instance_valid(main_node) else "Planetary scanner unavailable."
+		science_readout.text = survey_report
 		report.text = String(ship.call("scan_environment")) + "\n\n" + String(ship.call("get_status_report"))
 	)
 	station_grid.add_child(science_button)
