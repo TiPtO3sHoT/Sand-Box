@@ -23,16 +23,16 @@ const BLOCK_COLORS := {
 	5: Color(0.17,0.48,0.18), 6: Color(0.48,0.31,0.18),
 	7: Color(0.12,0.12,0.13), 8: Color(0.72,0.43,0.25),
 	9: Color(0.83,0.69,0.28), 10: Color(0.25,0.85,0.95),
-	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25)
+	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25), 17: Color(0.27,0.29,0.31)
 }
-const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch"}
-const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit",16:"Raw Meat"}
+const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch",17:"Furnace"}
+const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit",16:"Raw Meat",17:"Furnace",18:"Iron Ingot",19:"Cooked Meat",20:"Gold Ingot"}
 
 var world_seed := 0
 var blocks: Dictionary = {}
 var chunks: Dictionary = {}
 var edits: Dictionary = {}
-var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0}
+var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0}
 var selected_block := 1
 var saved_player_position := Vector3.ZERO
 var last_saved_player_position := Vector3.ZERO
@@ -576,6 +576,8 @@ func _build_hud() -> void:
 	craft.pressed.connect(_toggle_crafting)
 	var eat := _make_button(layer,"EAT",Vector2(-328,-150),Vector2(96,58))
 	eat.pressed.connect(_eat_food)
+	var smelt := _make_button(layer,"SMELT",Vector2(-328,-218),Vector2(96,58))
+	smelt.pressed.connect(_smelt_in_furnace)
 	_build_crafting_panel(layer)
 	var place := _make_button(layer,"PLACE",Vector2(-220,-82),Vector2(96,58))
 	place.pressed.connect(_place_block)
@@ -668,7 +670,7 @@ func _select_block(id: int) -> void:
 	_update_hud()
 
 func _cycle_block() -> void:
-	var ids := [1,2,3,4,5,6,7,8,9,10,11,14]
+	var ids := [1,2,3,4,5,6,7,8,9,10,11,14,17]
 	var start := ids.find(selected_block)
 	selected_block = ids[(start+1)%ids.size()]
 	_update_hud()
@@ -758,7 +760,7 @@ func _toggle_inventory() -> void:
 func _update_inventory_panel() -> void:
 	if not is_instance_valid(inventory_label): return
 	var lines := []
-	for id in range(1,17):
+	for id in range(1,21):
 		var label := String(ITEM_NAMES.get(id,"Unknown"))
 		lines.append("%s: %d" % [label,int(inventory.get(id,0))])
 	inventory_label.text = "\n".join(lines)
@@ -789,7 +791,8 @@ func _build_crafting_panel(parent: Node) -> void:
 		["4 PLANKS  |  1 WOOD", 1],
 		["4 STICKS  |  2 PLANKS", 2],
 		["STONE PICKAXE  |  3 STONE + 2 STICKS", 3],
-		["4 TORCHES  |  1 COAL + 1 STICK", 4]
+		["4 TORCHES  |  1 COAL + 1 STICK", 4],
+		["FURNACE  |  8 STONE", 5]
 	]
 	for recipe in recipes:
 		var button := Button.new()
@@ -831,24 +834,63 @@ func _craft_recipe(recipe: int) -> void:
 			inventory[7] = int(inventory[7])-1
 			inventory[12] = int(inventory[12])-1
 			inventory[14] = int(inventory.get(14,0))+4
+		5:
+			if int(inventory.get(3, 0)) < 8: crafting_status.text = "Need 8 stone to build a furnace."; return
+			inventory[3] = int(inventory[3]) - 8
+			inventory[17] = int(inventory.get(17, 0)) + 1
 	_update_crafting_status()
 	_mark_save()
 	_update_hud()
 
 func _eat_food() -> void:
-	if int(inventory.get(15, 0)) > 0:
-		inventory[15] = int(inventory[15]) - 1
-		hunger = minf(20.0, hunger + 5.0)
-		health = minf(20.0, health + 1.0)
+	if int(inventory.get(19, 0)) > 0:
+		inventory[19] = int(inventory[19]) - 1
+		hunger = minf(20.0, hunger + 10.0)
+		health = minf(20.0, health + 4.0)
 	elif int(inventory.get(16, 0)) > 0:
 		inventory[16] = int(inventory[16]) - 1
 		hunger = minf(20.0, hunger + 7.0)
 		health = minf(20.0, health + 2.0)
+	elif int(inventory.get(15, 0)) > 0:
+		inventory[15] = int(inventory[15]) - 1
+		hunger = minf(20.0, hunger + 5.0)
+		health = minf(20.0, health + 1.0)
 	else:
-		info_label.text = "No food. Gather fruit or hunt meadow grazers for raw meat."
+		info_label.text = "No food. Gather fruit or hunt meadow grazers for meat."
 		return
 	_mark_save()
 	_update_hud()
+
+
+func _smelt_in_furnace() -> void:
+	var hit := _raycast_block()
+	if hit.is_empty() or int(blocks.get(hit.position, 0)) != 17:
+		info_label.text = "Aim at a placed furnace to smelt items."
+		return
+	if int(inventory.get(16, 0)) > 0:
+		_smelt_item(16, 19)
+	elif int(inventory.get(8, 0)) > 0:
+		_smelt_item(8, 18)
+	elif int(inventory.get(9, 0)) > 0:
+		_smelt_item(9, 20)
+	else:
+		info_label.text = "Furnace needs raw meat, iron ore, or gold ore."
+
+func _smelt_item(input_id: int, output_id: int) -> bool:
+	if int(inventory.get(input_id, 0)) <= 0:
+		info_label.text = "Not enough material to smelt."
+		return false
+	if int(inventory.get(7, 0)) <= 0:
+		info_label.text = "The furnace needs coal for fuel."
+		return false
+	inventory[input_id] = int(inventory[input_id]) - 1
+	inventory[7] = int(inventory[7]) - 1
+	inventory[output_id] = int(inventory.get(output_id, 0)) + 1
+	var output_name := String(ITEM_NAMES.get(output_id, "item")).to_lower()
+	info_label.text = "Furnace produced 1 %s." % output_name
+	_mark_save()
+	_update_hud()
+	return true
 
 func _spawn_mobs() -> void:
 	for i in range(4):
