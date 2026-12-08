@@ -103,7 +103,23 @@ func _run_test() -> void:
 	if denied_docking:
 		_fail("Orbital station allowed docking without a stable orbital approach")
 		return
+	var station_before_motion: Vector3 = orbital_station.global_position
+	var station_orbit_radius_before := (station_before_motion - Vector3(0.0, -637100.0, 0.0)).length()
+	ship_system.call("_advance_orbital_station", 1.0)
 	var station_position: Vector3 = orbital_station.global_position
+	if station_position.distance_to(station_before_motion) < 100.0:
+		_fail("Frontier 01 did not advance along its orbital path")
+		return
+	if absf((station_position - Vector3(0.0, -637100.0, 0.0)).length() - station_orbit_radius_before) > 1.0:
+		_fail("Frontier 01 orbital motion did not preserve its circular orbit radius")
+		return
+	if orbital_station.get_node_or_null("DockingDeck") == null or orbital_station.get_node_or_null("HabitatFloor") == null:
+		_fail("Frontier 01 walkable docking deck and habitat floor were not constructed")
+		return
+	var station_services: Dictionary = ship_system.get("orbital_station_services")
+	if not station_services.has("market") or not station_services.has("engineering") or not station_services.has("missions"):
+		_fail("Frontier 01 did not construct its trade, engineering, and mission terminals")
+		return
 	var station_radial := station_position - Vector3(0.0, -637100.0, 0.0)
 	var station_tangent := Vector3.FORWARD.cross(station_radial.normalized()).normalized()
 	var station_speed := sqrt(3.986004418e11 / station_radial.length())
@@ -113,6 +129,8 @@ func _run_test() -> void:
 	var saved_orbit_hold := bool(ship_system.get("orbit_hold_enabled"))
 	var saved_environment_mode := String(ship_system.get("environment_mode"))
 	docking_ship_root.global_position = station_position + Vector3(0.0, 0.0, 40.0)
+	var saved_player_transform: Transform3D = player.global_transform
+	player.global_position = docking_ship_root.to_global(Vector3(10.5, 1.15, 0.0))
 	ship_system.set("velocity", station_tangent * station_speed)
 	ship_system.set("orbit_hold_enabled", true)
 	ship_system.set("environment_mode", "space")
@@ -126,10 +144,36 @@ func _run_test() -> void:
 	if not bool(ship_system.call("can_access_cargo_terminal")) or not bool(ship_system.call("can_access_engineering_terminal")):
 		_fail("Orbital station did not unlock cargo and engineering services while docked")
 		return
+	if String(ship_system.call("get_airlock_prompt")) != "OPEN AIRLOCK" or not bool(ship_system.call("use_airlock")):
+		_fail("Docked ship airlock could not open to the station access deck")
+		return
+	if String(ship_system.call("get_airlock_prompt")) != "EXIT SHIP" or not bool(ship_system.call("use_airlock")):
+		_fail("Crew could not exit the docked ship onto Frontier 01")
+		return
+	var crew_station_local: Vector3 = orbital_station.to_local(player.global_position)
+	if crew_station_local.x < -190.0 or crew_station_local.x > -40.0 or absf(crew_station_local.z + 55.0) > 10.0:
+		_fail("Docked ship airlock did not place crew on the station access deck")
+		return
+	if bool(ship_system.call("can_access_cargo_terminal")):
+		_fail("Station cargo services were accessible away from the trade terminal")
+		return
+	player.global_position = (station_services["market"] as Node3D).global_position
+	if not bool(ship_system.call("can_access_cargo_terminal")):
+		_fail("Frontier 01 trade terminal did not grant cargo service access")
+		return
+	player.global_position = (station_services["engineering"] as Node3D).global_position
+	if not bool(ship_system.call("can_access_engineering_terminal")):
+		_fail("Frontier 01 engineering terminal did not grant repair and refuel access")
+		return
+	player.global_position = docking_ship_root.to_global(Vector3(18.5, 1.15, 0.0))
+	if String(ship_system.call("get_airlock_prompt")) != "BOARD SHIP" or not bool(ship_system.call("use_airlock")):
+		_fail("Crew could not return from the station and reseal the ship airlock")
+		return
 	if not bool(ship_system.call("undock_from_orbital_station")) or bool(ship_system.get("orbital_station_docked")):
 		_fail("Frontier 01 failed to release docking clamps")
 		return
 	docking_ship_root.global_position = saved_ship_position
+	player.global_transform = saved_player_transform
 	ship_system.set("velocity", saved_ship_velocity)
 	ship_system.set("orbit_hold_enabled", saved_orbit_hold)
 	ship_system.set("environment_mode", saved_environment_mode)
