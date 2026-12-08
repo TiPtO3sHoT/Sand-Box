@@ -1719,6 +1719,18 @@ func _open_ship_command_menu() -> void:
 			status_label.text = "Gear deployment requires low altitude and speed."
 	)
 	gear_row.add_child(gear_button)
+	var shield_button := Button.new()
+	shield_button.text = "HEAT SHIELD: " + ("DEPLOYED" if bool(ship.get("thermal_shield_deployed")) else "RETRACTED")
+	shield_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shield_button.pressed.connect(func():
+		var desired := not bool(ship.get("thermal_shield_deployed"))
+		var accepted := bool(ship.call("set_thermal_shield_deployed", desired))
+		shield_button.text = "HEAT SHIELD: " + ("DEPLOYED" if bool(ship.get("thermal_shield_deployed")) else "RETRACTED")
+		if not accepted and is_instance_valid(status_label):
+			status_label.text = "Heat shield can only deploy during atmospheric flight."
+		report.text = String(ship.call("get_status_report"))
+	)
+	gear_row.add_child(shield_button)
 	var cargo_button := Button.new()
 	cargo_button.text = "CARGO HOLD"
 	cargo_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
