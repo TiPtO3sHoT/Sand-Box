@@ -239,6 +239,16 @@ func _run_test() -> void:
 	if int(ship_system.call("get_cargo_manifest").get("stone", 0)) != 0:
 		_fail("Cargo market sale did not remove sold items from the ship manifest")
 		return
+	var credits_before_purchase := int(game.get("credits"))
+	var purchase_cost := int(game.call("buy_cargo", "iron_ore", 2))
+	if purchase_cost != 36 or int(game.get("credits")) != credits_before_purchase - 36 or int(ship_system.call("get_cargo_manifest").get("iron_ore", 0)) != 2:
+		_fail("Cargo market purchase did not charge credits and add the requested shipment")
+		return
+	ship_system.set("cargo_capacity_tonnes", 0.0001)
+	if int(game.call("buy_cargo", "iron_ore", 100)) != 0:
+		_fail("Cargo market accepted a purchase beyond remaining hold capacity")
+		return
+	ship_system.set("cargo_capacity_tonnes", 250.0)
 	var sale_save: Dictionary = game.get("save_manager").call("load_world_data", String(game.get("world_id")))
 	if int(sale_save.get("economy", {}).get("credits", 0)) != int(game.get("credits")):
 		_fail("Cargo market credits were not saved to the world economy")
