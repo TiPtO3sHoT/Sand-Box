@@ -175,6 +175,7 @@ func _run_test() -> void:
 	ship_system.call("toggle_life_support")
 	var survival_controller: Node = player.get_node("SurvivalController")
 	var inventory: Dictionary = survival_controller.get("inventory")
+	ship_system.set("ship_cargo", {})
 	inventory["stone"] = 12
 	ship_system.set("cargo_capacity_tonnes", 0.01)
 	if not bool(ship_system.call("transfer_cargo_to_ship", "stone", 4)):
