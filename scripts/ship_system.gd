@@ -38,6 +38,9 @@ var fuel_kg := 750000.0
 var dry_mass_kg := 2500000.0
 var thrust_newtons := 50000000.0
 var hull_integrity := 100.0
+var thermal_load := 0.0
+var peak_thermal_load := 0.0
+const THERMAL_DAMAGE_THRESHOLD := 100.0
 var sensor_range_km := 120.0
 var cargo_capacity_tonnes := 250.0
 var ship_cargo: Dictionary = {}
@@ -624,6 +627,18 @@ func set_landing_gear(deployed: bool) -> bool:
 func toggle_landing_gear() -> bool:
 	return set_landing_gear(not landing_gear_deployed)
 
+func _update_thermal_load(delta: float, airspeed_m_s: float, density_ratio: float) -> void:
+	var safe_delta := maxf(delta, 0.0)
+	var density := clampf(density_ratio, 0.0, 1.0)
+	var heating_speed := maxf(airspeed_m_s - 180.0, 0.0) / 320.0
+	var heating_rate := heating_speed * heating_speed * density * 2.2
+	var cooling_rate := 4.0 + maxf(180.0 - airspeed_m_s, 0.0) * 0.012
+	thermal_load = clampf(thermal_load + (heating_rate - cooling_rate) * safe_delta, 0.0, 150.0)
+	peak_thermal_load = maxf(peak_thermal_load, thermal_load)
+	if thermal_load > THERMAL_DAMAGE_THRESHOLD:
+		var thermal_excess := thermal_load - THERMAL_DAMAGE_THRESHOLD
+		hull_integrity = maxf(hull_integrity - thermal_excess * 0.04 * safe_delta, 0.0)
+
 func _resolve_touchdown(vertical_impact_m_s: float, lateral_impact_m_s: float = 0.0) -> String:
 	if landing_state != "AIRBORNE":
 		return landing_state
@@ -773,6 +788,7 @@ func _physics_process(delta: float) -> void:
 				velocity.y += ((desired_vertical + forward_thrust_vertical) * game_acceleration - gravity) * delta
 			if environment_mode == "air":
 				var density_ratio := exp(-altitude * METRES_PER_UNIT / AIR_SCALE_HEIGHT_METRES)
+				_update_thermal_load(delta, velocity.length() * METRES_PER_UNIT, density_ratio)
 				# Banked aerodynamic lift gives atmospheric flight real attitude response:
 				# the ship's lift axis tilts with roll, producing coordinated climb/turn forces.
 				var airspeed_m_s := velocity.length() * METRES_PER_UNIT
@@ -866,7 +882,7 @@ func get_status_report() -> String:
 	var gravity := PLANET_MU_UNITS / pow(PLANET_RADIUS_UNITS + altitude, 2.0)
 	var orbital_speed := sqrt(PLANET_MU_UNITS / (PLANET_RADIUS_UNITS + altitude))
 	var density := 1.225 * exp(-(altitude * METRES_PER_UNIT) / AIR_SCALE_HEIGHT_METRES)
-	return "SHIP: %s\nMODE: %s  •  CONTROL: %s\nALTITUDE: %.1f m\nVELOCITY: %.1f m/s\nMASS: %.0f kg  •  FUEL: %.0f kg\nTHRUST: %.2f MN  •  a = F/m = %.2f m/s²\nLOCAL g: %.3f m/s²\nORBITAL SPEED ESTIMATE: %.0f m/s\nAIR DENSITY ESTIMATE: %.3f kg/m³\nHULL: %.0f%%  •  ENGINE: %s  •  GEAR: %s  •  LANDING: %s  •  EVA O₂: %.0f%%  •  LIFE SUPPORT: %s  •  ORBIT STATE: %s" % [ship_name, environment_mode.to_upper(), control_mode.to_upper(), altitude * METRES_PER_UNIT, velocity.length() * METRES_PER_UNIT, mass, fuel_kg, thrust_newtons / 1000000.0, acceleration, gravity * METRES_PER_UNIT, orbital_speed * METRES_PER_UNIT, density, hull_integrity, "ONLINE" if engine_online else "OFFLINE", "DOWN" if landing_gear_deployed else "UP", landing_state, eva_oxygen_percent, "ONLINE" if life_support_online else "OFFLINE", ("HOLD" if orbit_hold_enabled else ("INSERTION BURN" if orbit_insertion_active else "OFF"))]
+	return "SHIP: %s\nMODE: %s  •  CONTROL: %s\nALTITUDE: %.1f m\nVELOCITY: %.1f m/s\nMASS: %.0f kg  •  FUEL: %.0f kg\nTHRUST: %.2f MN  •  a = F/m = %.2f m/s²\nLOCAL g: %.3f m/s²\nORBITAL SPEED ESTIMATE: %.0f m/s\nAIR DENSITY ESTIMATE: %.3f kg/m³\nTHERMAL LOAD: %.0f%% (PEAK %.0f%%)  •  HULL: %.0f%%  •  ENGINE: %s  •  GEAR: %s  •  LANDING: %s  •  EVA O₂: %.0f%%  •  LIFE SUPPORT: %s  •  ORBIT STATE: %s" % [ship_name, environment_mode.to_upper(), control_mode.to_upper(), altitude * METRES_PER_UNIT, velocity.length() * METRES_PER_UNIT, mass, fuel_kg, thrust_newtons / 1000000.0, acceleration, gravity * METRES_PER_UNIT, orbital_speed * METRES_PER_UNIT, density, thermal_load, peak_thermal_load, hull_integrity, "ONLINE" if engine_online else "OFFLINE", "DOWN" if landing_gear_deployed else "UP", landing_state, eva_oxygen_percent, "ONLINE" if life_support_online else "OFFLINE", ("HOLD" if orbit_hold_enabled else ("INSERTION BURN" if orbit_insertion_active else "OFF"))]
 
 func scan_environment() -> String:
 	var altitude := _current_altitude() * METRES_PER_UNIT
