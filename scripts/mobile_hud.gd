@@ -1821,16 +1821,14 @@ func _open_ship_command_menu() -> void:
 	var close_button := Button.new()
 	close_button.text = "CLOSE COMMAND CENTER"
 	close_button.pressed.connect(func():
-		ship.call("set_manual_input", "forward", 0.0)
-		ship.call("set_manual_input", "vertical", 0.0)
-		ship.call("set_manual_input", "yaw", 0.0)
+		for axis in ["forward", "vertical", "yaw", "pitch", "roll"]:
+			ship.call("set_manual_input", axis, 0.0)
 		window.queue_free()
 	)
 	layout.add_child(close_button)
 	window.close_requested.connect(func():
-		ship.call("set_manual_input", "forward", 0.0)
-		ship.call("set_manual_input", "vertical", 0.0)
-		ship.call("set_manual_input", "yaw", 0.0)
+		for axis in ["forward", "vertical", "yaw", "pitch", "roll"]:
+			ship.call("set_manual_input", axis, 0.0)
 		window.queue_free()
 	)
 	add_child(window)
