@@ -42,6 +42,7 @@ var controller_look_sensitivity := 7.0
 var controller_vibration_enabled := true
 var selected_inventory_item := ""
 var action_button: Button
+var camera_button: Button
 var nearby_ship_station_id := ""
 const BASE_MAX_OXYGEN_SECONDS := 30.0
 const BASE_OXYGEN_RECOVERY_PER_SECOND := 6.0
@@ -306,13 +307,13 @@ func _ready() -> void:
 	descend_button.button_down.connect(_set_dive_vertical_input.bind(-1.0))
 	descend_button.button_up.connect(_set_dive_vertical_input.bind(0.0))
 	root.add_child(descend_button)
-	var cam := Button.new()
-	cam.text = "CAM"
-	cam.custom_minimum_size = Vector2(76, 48)
-	cam.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	cam.position = Vector2(-116, -174)
-	cam.pressed.connect(_toggle_camera)
-	root.add_child(cam)
+	camera_button = Button.new()
+	camera_button.text = "3RD"
+	camera_button.custom_minimum_size = Vector2(76, 48)
+	camera_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	camera_button.position = Vector2(-116, -174)
+	camera_button.pressed.connect(_toggle_camera)
+	root.add_child(camera_button)
 	if survival != null:
 		survival.connect("inventory_changed", _on_inventory_changed)
 		_on_inventory_changed(survival.get("inventory"), "Ready. Explore, gather, and shape your world.")
@@ -1766,6 +1767,10 @@ func _process(delta: float) -> void:
 	if is_instance_valid(ship_for_prompt):
 		var nearby_station: Dictionary = ship_for_prompt.call("get_nearby_station")
 		nearby_ship_station_id = String(nearby_station.get("id", ""))
+	if is_instance_valid(camera_button) and is_instance_valid(main_node):
+		var camera_mode := String(main_node.call("get_camera_mode"))
+		camera_button.text = "1ST" if camera_mode == "FIRST PERSON" else ("SHIP" if camera_mode == "SHIP EXTERIOR" else "3RD")
+		camera_button.tooltip_text = camera_mode
 	if is_instance_valid(action_button):
 		if not nearby_ship_station_id.is_empty():
 			action_button.text = "USE CONSOLE"
