@@ -130,6 +130,13 @@ func _run_test() -> void:
 	ship_system.set("velocity", saved_ship_velocity)
 	ship_system.set("orbit_hold_enabled", saved_orbit_hold)
 	ship_system.set("environment_mode", saved_environment_mode)
+	if not bool(ship_system.call("engage_orbital_station_autopilot")):
+		_fail("Frontier 01 autopilot could not plot a station intercept")
+		return
+	if not bool(ship_system.get("orbit_transfer_requested")) or (ship_system.get("autopilot_target") as Vector3).distance_to(orbital_station.global_position) > 0.1:
+		_fail("Frontier 01 autopilot did not target the orbital station")
+		return
+	ship_system.call("cancel_autopilot")
 
 	var helm_station: Node3D = ship_system.get("station_nodes").get("helm") as Node3D
 	if helm_station == null:
