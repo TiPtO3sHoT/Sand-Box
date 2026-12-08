@@ -53,7 +53,7 @@ func _run_test() -> void:
 		_fail("The survival world did not spawn hostile creatures.")
 		return
 
- 	var animals: Array = game.get("animals")
+	var animals: Array = game.get("animals")
 	if animals.size() != 6:
 		_fail("The survival world did not spawn the six seeded passive grazers.")
 		return
