@@ -926,13 +926,17 @@ func _build_inventory_panel(parent: Node) -> void:
 	heading.text = "BACKPACK"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(heading)
-	inventory_label = Label.new()
-	inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(inventory_label)
 	gear_button = Button.new()
 	gear_button.text = "EQUIP IRON ARMOR"
 	gear_button.pressed.connect(_toggle_iron_armor)
 	column.add_child(gear_button)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 220)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(scroll)
+	inventory_label = Label.new()
+	inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	scroll.add_child(inventory_label)
 	var close := Button.new()
 	close.text = "CLOSE"
 	close.pressed.connect(func(): inventory_panel.hide())
@@ -1327,9 +1331,6 @@ func _update_gear_status() -> void:
 	if not is_instance_valid(gear_button):
 		return
 	gear_button.text = "UNEQUIP IRON ARMOR" if iron_armor_equipped else "EQUIP IRON ARMOR"
-	var pickaxe_id := _best_pickaxe()
-	var pickaxe_text := "Iron Pickaxe" if pickaxe_id == 25 else "Stone Pickaxe" if pickaxe_id == 13 else "No Pickaxe"
-	var durability := int(tool_durability.get(pickaxe_id, 0)) if pickaxe_id > 0 else 0
 
 
 func _spawn_animals() -> void:
