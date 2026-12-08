@@ -45,6 +45,8 @@ var action_button: Button
 var camera_button: Button
 var nearby_ship_station_id := ""
 var nearby_airlock_prompt := ""
+var eva_oxygen_label: Label
+var eva_oxygen_meter: ProgressBar
 const BASE_MAX_OXYGEN_SECONDS := 30.0
 const BASE_OXYGEN_RECOVERY_PER_SECOND := 6.0
 const WATER_SURFACE_LEVEL := -2.0
@@ -110,6 +112,24 @@ func _ready() -> void:
 	oxygen_fill.corner_radius_bottom_right = 5
 	oxygen_meter.add_theme_stylebox_override("fill", oxygen_fill)
 	root.add_child(oxygen_meter)
+	eva_oxygen_label = Label.new()
+	eva_oxygen_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	eva_oxygen_label.position = Vector2(-112, 218)
+	eva_oxygen_label.add_theme_font_size_override("font_size", 16)
+	eva_oxygen_label.add_theme_color_override("font_color", Color(0.55, 0.92, 1.0))
+	eva_oxygen_label.visible = false
+	eva_oxygen_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(eva_oxygen_label)
+	eva_oxygen_meter = ProgressBar.new()
+	eva_oxygen_meter.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	eva_oxygen_meter.position = Vector2(-110, 242)
+	eva_oxygen_meter.custom_minimum_size = Vector2(180, 10)
+	eva_oxygen_meter.min_value = 0.0
+	eva_oxygen_meter.max_value = 100.0
+	eva_oxygen_meter.show_percentage = false
+	eva_oxygen_meter.visible = false
+	eva_oxygen_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(eva_oxygen_meter)
 	oxygen_warning_label = Label.new()
 	oxygen_warning_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	oxygen_warning_label.position = Vector2(-125, 194)
@@ -1817,6 +1837,14 @@ func _process(delta: float) -> void:
 	else:
 		oxygen_remaining = minf(oxygen_remaining + _get_oxygen_recovery_rate() * delta, _get_max_oxygen_seconds())
 		oxygen_depleted_announced = false
+	if is_instance_valid(eva_oxygen_label) and is_instance_valid(ship_for_prompt):
+		var inside_ship := bool(ship_for_prompt.call("is_player_inside_ship"))
+		var eva_oxygen := float(ship_for_prompt.call("get_eva_oxygen_percent"))
+		eva_oxygen_label.visible = not inside_ship
+		eva_oxygen_meter.visible = not inside_ship
+		eva_oxygen_label.text = "EVA SUIT O₂  •  %.0f%%" % eva_oxygen
+		eva_oxygen_meter.value = eva_oxygen
+		eva_oxygen_label.add_theme_color_override("font_color", Color(1.0, 0.38, 0.28) if eva_oxygen <= 20.0 else Color(0.55, 0.92, 1.0))
 	if is_instance_valid(underwater_overlay):
 		underwater_overlay.visible = is_underwater
 		underwater_label.visible = is_underwater
