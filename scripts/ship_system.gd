@@ -706,8 +706,20 @@ func _physics_process(delta: float) -> void:
 			horizontal_accel *= 0.22
 		var max_speed := 22.0 if environment_mode == "surface" else (14.0 if environment_mode == "water" else (180.0 if environment_mode == "air" else 820.0))
 		var desired_horizontal := desired_direction * max_speed
-		velocity.x = move_toward(velocity.x, desired_horizontal.x, horizontal_accel * delta)
-		velocity.z = move_toward(velocity.z, desired_horizontal.z, horizontal_accel * delta)
+		if environment_mode == "air" or environment_mode == "space":
+			# Atmospheric and orbital flight preserve momentum: thrust changes velocity,
+			# while drag (in atmosphere only) gradually bleeds speed when coasting.
+			velocity.x += desired_direction.x * game_acceleration * delta
+			velocity.z += desired_direction.z * game_acceleration * delta
+			var horizontal_velocity := Vector2(velocity.x, velocity.z)
+			if horizontal_velocity.length() > max_speed:
+				horizontal_velocity = horizontal_velocity.normalized() * max_speed
+				velocity.x = horizontal_velocity.x
+				velocity.z = horizontal_velocity.y
+		else:
+			# Ground and water handling remain deliberately assisted for touch play.
+			velocity.x = move_toward(velocity.x, desired_horizontal.x, horizontal_accel * delta)
+			velocity.z = move_toward(velocity.z, desired_horizontal.z, horizontal_accel * delta)
 		if environment_mode == "surface":
 			if desired_vertical > 0.0:
 				velocity.y = move_toward(velocity.y, 0.0, 0.6 * delta)
