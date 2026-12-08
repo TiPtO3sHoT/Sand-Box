@@ -1598,11 +1598,17 @@ func _open_ship_command_menu() -> void:
 	science_readout.custom_minimum_size = Vector2(620, 82)
 	science_readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	layout.add_child(science_readout)
+	var landing_assist := Label.new()
+	landing_assist.text = "LANDING ASSIST  •  Deploy gear, descend slowly, keep touchdown speed below 8 m/s."
+	landing_assist.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(landing_assist)
 	var telemetry_timer := Timer.new()
 	telemetry_timer.wait_time = 0.5
 	telemetry_timer.timeout.connect(func():
 		if is_instance_valid(ship) and is_instance_valid(report):
 			report.text = String(ship.call("get_status_report"))
+			if is_instance_valid(landing_assist):
+				landing_assist.text = "LANDING ASSIST  •  " + String(ship.get("landing_state")) + "  •  Gear " + ("DOWN" if bool(ship.get("landing_gear_deployed")) else "UP") + "  •  Target touchdown ≤ 8 m/s"
 	)
 	window.add_child(telemetry_timer)
 	telemetry_timer.start()
