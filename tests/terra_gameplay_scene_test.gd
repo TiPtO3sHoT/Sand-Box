@@ -555,6 +555,18 @@ func _run_test() -> void:
 	var dense_heat := float(ship_system.get("thermal_load"))
 	ship_system.set("thermal_load", 0.0)
 	ship_system.call("_update_thermal_load", 1.0, 650.0, 0.1)
+	var saved_shield_state := bool(ship_system.get("thermal_shield_deployed"))
+	ship_system.set("thermal_shield_deployed", true)
+	ship_system.set("thermal_load", 0.0)
+	ship_system.call("_update_thermal_load", 1.0, 650.0, 1.0)
+	var shielded_heat := float(ship_system.get("thermal_load"))
+	ship_system.set("thermal_shield_deployed", false)
+	if shielded_heat >= dense_heat:
+		_fail("Deployed thermal shield did not reduce re-entry heating")
+		return
+	ship_system.set("thermal_shield_deployed", saved_shield_state)
+	ship_system.set("thermal_load", 0.0)
+	ship_system.call("_update_thermal_load", 1.0, 650.0, 0.1)
 	if float(ship_system.get("thermal_load")) >= dense_heat:
 		_fail("Atmospheric re-entry heating did not respond to air density")
 		return

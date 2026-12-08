@@ -40,6 +40,7 @@ var thrust_newtons := 50000000.0
 var hull_integrity := 100.0
 var thermal_load := 0.0
 var peak_thermal_load := 0.0
+var thermal_shield_deployed := false
 const THERMAL_DAMAGE_THRESHOLD := 100.0
 var sensor_range_km := 120.0
 var cargo_capacity_tonnes := 250.0
@@ -627,11 +628,20 @@ func set_landing_gear(deployed: bool) -> bool:
 func toggle_landing_gear() -> bool:
 	return set_landing_gear(not landing_gear_deployed)
 
+func set_thermal_shield_deployed(deployed: bool) -> bool:
+	if deployed and environment_mode != "air":
+		ship_status_changed.emit("Thermal shield deployment requires atmospheric flight.")
+		return false
+	thermal_shield_deployed = deployed
+	ship_status_changed.emit("Thermal shield " + ("DEPLOYED" if deployed else "RETRACTED"))
+	return true
+
 func _update_thermal_load(delta: float, airspeed_m_s: float, density_ratio: float) -> void:
 	var safe_delta := maxf(delta, 0.0)
 	var density := clampf(density_ratio, 0.0, 1.0)
 	var heating_speed := maxf(airspeed_m_s - 180.0, 0.0) / 320.0
-	var heating_rate := heating_speed * heating_speed * density * 2.2
+	var shield_factor := 0.32 if thermal_shield_deployed else 1.0
+	var heating_rate := heating_speed * heating_speed * density * 2.2 * shield_factor
 	var cooling_rate := 4.0 + maxf(180.0 - airspeed_m_s, 0.0) * 0.012
 	thermal_load = clampf(thermal_load + (heating_rate - cooling_rate) * safe_delta, 0.0, 150.0)
 	peak_thermal_load = maxf(peak_thermal_load, thermal_load)
@@ -713,7 +723,8 @@ func _physics_process(delta: float) -> void:
 			var coast_gravity := PLANET_MU_UNITS / pow(PLANET_RADIUS_UNITS + maxf(altitude, 0.0), 2.0)
 			velocity.y -= coast_gravity * delta
 			var coast_density := exp(-altitude * METRES_PER_UNIT / AIR_SCALE_HEIGHT_METRES)
-			velocity *= 1.0 - clampf(0.035 * coast_density * delta, 0.0, 0.2)
+			var shield_drag := 1.8 if thermal_shield_deployed else 1.0
+			velocity *= 1.0 - clampf(0.035 * coast_density * shield_drag * delta, 0.0, 0.2)
 		elif environment_mode == "surface":
 			velocity.x = move_toward(velocity.x, 0.0, 0.45 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 0.45 * delta)
@@ -801,7 +812,8 @@ func _physics_process(delta: float) -> void:
 					if lift_direction.length_squared() > 0.0001:
 						var lift_acceleration_m_s2 := minf(0.00008 * airspeed_m_s * airspeed_m_s * density_ratio, 25.0)
 						velocity += lift_direction.normalized() * (lift_acceleration_m_s2 / METRES_PER_UNIT) * delta
-				velocity *= 1.0 - clampf(0.035 * density_ratio * delta, 0.0, 0.2)
+				var shield_drag := 1.8 if thermal_shield_deployed else 1.0
+				velocity *= 1.0 - clampf(0.035 * density_ratio * shield_drag * delta, 0.0, 0.2)
 		if manual_brake > 0.01 and not autopilot_enabled and not orbit_insertion_active:
 			# Retro-thrusters oppose current motion regardless of ship heading.
 			# Stronger atmospheric braking gives mobile pilots landing-speed control.
@@ -884,7 +896,7 @@ func get_status_report() -> String:
 	var gravity := PLANET_MU_UNITS / pow(PLANET_RADIUS_UNITS + altitude, 2.0)
 	var orbital_speed := sqrt(PLANET_MU_UNITS / (PLANET_RADIUS_UNITS + altitude))
 	var density := 1.225 * exp(-(altitude * METRES_PER_UNIT) / AIR_SCALE_HEIGHT_METRES)
-	return "SHIP: %s\nMODE: %s  •  CONTROL: %s\nALTITUDE: %.1f m\nVELOCITY: %.1f m/s\nMASS: %.0f kg  •  FUEL: %.0f kg\nTHRUST: %.2f MN  •  a = F/m = %.2f m/s²\nLOCAL g: %.3f m/s²\nORBITAL SPEED ESTIMATE: %.0f m/s\nAIR DENSITY ESTIMATE: %.3f kg/m³\nTHERMAL LOAD: %.0f%% (PEAK %.0f%%)  •  HULL: %.0f%%  •  ENGINE: %s  •  GEAR: %s  •  LANDING: %s  •  EVA O₂: %.0f%%  •  LIFE SUPPORT: %s  •  ORBIT STATE: %s" % [ship_name, environment_mode.to_upper(), control_mode.to_upper(), altitude * METRES_PER_UNIT, velocity.length() * METRES_PER_UNIT, mass, fuel_kg, thrust_newtons / 1000000.0, acceleration, gravity * METRES_PER_UNIT, orbital_speed * METRES_PER_UNIT, density, thermal_load, peak_thermal_load, hull_integrity, "ONLINE" if engine_online else "OFFLINE", "DOWN" if landing_gear_deployed else "UP", landing_state, eva_oxygen_percent, "ONLINE" if life_support_online else "OFFLINE", ("HOLD" if orbit_hold_enabled else ("INSERTION BURN" if orbit_insertion_active else "OFF"))]
+	return "SHIP: %s\nMODE: %s  •  CONTROL: %s\nALTITUDE: %.1f m\nVELOCITY: %.1f m/s\nMASS: %.0f kg  •  FUEL: %.0f kg\nTHRUST: %.2f MN  •  a = F/m = %.2f m/s²\nLOCAL g: %.3f m/s²\nORBITAL SPEED ESTIMATE: %.0f m/s\nAIR DENSITY ESTIMATE: %.3f kg/m³\nTHERMAL LOAD: %.0f%% (PEAK %.0f%%)  •  SHIELD: %s  •  HULL: %.0f%%  •  ENGINE: %s  •  GEAR: %s  •  LANDING: %s  •  EVA O₂: %.0f%%  •  LIFE SUPPORT: %s  •  ORBIT STATE: %s" % [ship_name, environment_mode.to_upper(), control_mode.to_upper(), altitude * METRES_PER_UNIT, velocity.length() * METRES_PER_UNIT, mass, fuel_kg, thrust_newtons / 1000000.0, acceleration, gravity * METRES_PER_UNIT, orbital_speed * METRES_PER_UNIT, density, thermal_load, peak_thermal_load, "DEPLOYED" if thermal_shield_deployed else "RETRACTED", hull_integrity, "ONLINE" if engine_online else "OFFLINE", "DOWN" if landing_gear_deployed else "UP", landing_state, eva_oxygen_percent, "ONLINE" if life_support_online else "OFFLINE", ("HOLD" if orbit_hold_enabled else ("INSERTION BURN" if orbit_insertion_active else "OFF"))]
 
 func scan_environment() -> String:
 	var altitude := _current_altitude() * METRES_PER_UNIT
