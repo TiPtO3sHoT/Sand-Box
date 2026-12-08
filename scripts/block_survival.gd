@@ -480,13 +480,13 @@ func _get_block_material(block_id: int) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_texture = ImageTexture.create_from_image(image)
 	material.vertex_color_use_as_albedo = true
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	material.roughness = 0.96
 	if block_id == 30:
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		material.albedo_color = Color(0.66, 0.91, 1.0, 0.42)
 		material.roughness = 0.12
 		material.metallic = 0.08
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	material.roughness = 0.96
 	block_materials[block_id] = material
 	return material
 
@@ -743,6 +743,8 @@ func _toggle_structure_at_aim() -> bool:
 func _place_block_at(position: Vector3i, block_id: int) -> bool:
 	if blocks.has(position) or int(inventory.get(block_id, 0)) <= 0:
 		return false
+	if block_id == 31 and (blocks.has(position + Vector3i.UP) or position.y + 1 >= WORLD_HEIGHT + 6):
+		return false
 	blocks[position] = block_id
 	inventory[block_id] = int(inventory[block_id]) - 1
 	var key := _coord_key(position)
@@ -750,8 +752,6 @@ func _place_block_at(position: Vector3i, block_id: int) -> bool:
 	if block_id == 24:
 		chest_storage[key] = {}
 	if block_id == 31:
-		if blocks.has(position + Vector3i.UP):
-			return false
 		blocks[position + Vector3i.UP] = 31
 		edits[_coord_key(position + Vector3i.UP)] = 31
 		structure_open_states[key] = false
