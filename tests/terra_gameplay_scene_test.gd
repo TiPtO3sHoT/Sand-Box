@@ -138,6 +138,24 @@ func _run_test() -> void:
 	ship_system.call("set_landing_gear", true)
 	ship_system.set("landing_state", "LANDED")
 
+	var ship_root := ship_system.get("ship_root") as Node3D
+	player.global_position = ship_root.to_global(Vector3(10.0, 1.15, 0.0))
+	if String(ship_system.call("get_airlock_prompt")) != "OPEN AIRLOCK":
+		_fail("The interior airlock interaction prompt did not appear")
+		return
+	if not bool(ship_system.call("use_airlock")) or not bool(ship_system.get("airlock_open")):
+		_fail("The airlock could not open from inside the landed ship")
+		return
+	if String(ship_system.call("get_airlock_prompt")) != "EXIT SHIP":
+		_fail("The open airlock did not offer an EVA exit")
+		return
+	if not bool(ship_system.call("use_airlock")) or String(ship_system.call("get_airlock_prompt")) != "BOARD SHIP":
+		_fail("The astronaut could not transition outside through the airlock")
+		return
+	if not bool(ship_system.call("use_airlock")) or bool(ship_system.get("airlock_open")):
+		_fail("The astronaut could not re-board and reseal the airlock")
+		return
+
 	game.call("_toggle_camera")
 	if String(game.call("get_camera_mode")) != "FIRST PERSON" or camera.position.z >= 0.0:
 		_fail("First-person camera mode did not activate")
