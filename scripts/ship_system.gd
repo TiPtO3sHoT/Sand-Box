@@ -372,7 +372,7 @@ func _build_orbital_service_console(service_id: String, title: String, at: Vecto
 	label.position = Vector3(0.0, 3.0, 0.0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	console.add_child(label)
- 	orbital_station_services[service_id] = console
+	orbital_station_services[service_id] = console
 
 func _build_orbital_crew_member(role_id: String, role_title: String, at: Vector3) -> void:
 	var astronaut_script := load("res://scripts/terra_astronaut_visual.gd") as Script
