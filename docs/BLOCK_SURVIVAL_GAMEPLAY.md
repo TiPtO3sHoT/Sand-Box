@@ -87,3 +87,8 @@ Defeat spore brutes to collect spore cores. Craft one Spore Lantern from two spo
 ## Glass windows and transparent building blocks
 
 Smelt one sand block with one coal in a furnace to produce one Glass block. Select Glass in the block cycle and place it like other building blocks. Glass uses a translucent blue-tinted material so players can build windows, skylights, greenhouses, and viewing panels. Glass is saved as an ordinary world edit and remains in place after reload.
+
+
+## Wooden doors and gates
+
+Craft a Wooden Door from six planks. Place it in an empty cell with one free cell above; it automatically creates a paired two-block-tall door and consumes one door item. Craft a Wooden Gate from four planks and two sticks; gates occupy one block cell. Aim at either half of a door or at a gate and press OPEN / CLOSE to swing it open or closed. Open states are stored by structure coordinate and persist with the world. Door panels use thin geometry, while gates use a lower, narrower panel so they can serve as fences and yard entrances. Mining either half of a door removes both halves and returns one door item.
