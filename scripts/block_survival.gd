@@ -23,16 +23,16 @@ const BLOCK_COLORS := {
 	5: Color(0.17,0.48,0.18), 6: Color(0.48,0.31,0.18),
 	7: Color(0.12,0.12,0.13), 8: Color(0.72,0.43,0.25),
 	9: Color(0.83,0.69,0.28), 10: Color(0.25,0.85,0.95),
-	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25), 17: Color(0.27,0.29,0.31)
+	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25), 17: Color(0.27,0.29,0.31), 21: Color(0.31,0.24,0.14), 22: Color(0.32,0.72,0.24), 23: Color(0.88,0.72,0.25)
 }
-const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch",17:"Furnace"}
-const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit",16:"Raw Meat",17:"Furnace",18:"Iron Ingot",19:"Cooked Meat",20:"Gold Ingot"}
+const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch",17:"Furnace",21:"Farmland",22:"Wheat Crop",23:"Mature Wheat"}
+const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit",16:"Raw Meat",17:"Furnace",18:"Iron Ingot",19:"Cooked Meat",20:"Gold Ingot",21:"Seeds",22:"Wheat",23:"Bread"}
 
 var world_seed := 0
 var blocks: Dictionary = {}
 var chunks: Dictionary = {}
 var edits: Dictionary = {}
-var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0}
+var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 21: 0, 22: 0, 23: 0}
 var selected_block := 1
 var saved_player_position := Vector3.ZERO
 var last_saved_player_position := Vector3.ZERO
@@ -56,6 +56,7 @@ var mob_attack_cooldown := 0.0
 var mobs: Array[CharacterBody3D] = []
 var animals: Array[CharacterBody3D] = []
 var defeated_animals: Dictionary = {}
+var crop_growth: Dictionary = {}
 var touch_move := Vector2.ZERO
 var move_origin := Vector2.ZERO
 var look_finger := -1
@@ -109,6 +110,7 @@ func _process(delta: float) -> void:
 	if mob_attack_cooldown > 0.0:
 		mob_attack_cooldown -= delta
 	_process_chunk_streaming()
+	_advance_crop_growth(delta)
 	if save_dirty:
 		save_elapsed += delta
 		if save_elapsed > 1.5:
@@ -578,6 +580,8 @@ func _build_hud() -> void:
 	eat.pressed.connect(_eat_food)
 	var smelt := _make_button(layer,"SMELT",Vector2(-328,-218),Vector2(96,58))
 	smelt.pressed.connect(_smelt_in_furnace)
+	var farm := _make_button(layer,"FARM",Vector2(-112,-286),Vector2(96,58))
+	farm.pressed.connect(_farm_action)
 	_build_crafting_panel(layer)
 	var place := _make_button(layer,"PLACE",Vector2(-220,-82),Vector2(96,58))
 	place.pressed.connect(_place_block)
@@ -615,7 +619,15 @@ func _mine_block() -> void:
 	blocks.erase(p)
 	var drop_id := id
 	if id == 5 and randf() < 0.12: drop_id = 15
-	inventory[drop_id] = int(inventory.get(drop_id,0)) + 1
+	if id == 1 and randf() < 0.25:
+		inventory[21] = int(inventory.get(21, 0)) + 1
+	if id == 22:
+		inventory[21] = int(inventory.get(21, 0)) + 1
+	elif id == 23:
+		inventory[22] = int(inventory.get(22, 0)) + 2
+		inventory[21] = int(inventory.get(21, 0)) + 1
+	else:
+		inventory[drop_id] = int(inventory.get(drop_id,0)) + 1
 	edits[_coord_key(p)] = 0
 	_rebuild_chunk_at(p)
 	_mark_save()
@@ -690,7 +702,7 @@ func _mark_save() -> void:
 	save_elapsed = 0.0
 
 func _save_world() -> void:
-	var data := {"seed":world_seed,"edits":edits,"inventory":inventory,"day":day_clock,"health":health,"hunger":hunger,"player":[player.position.x,player.position.y,player.position.z] if is_instance_valid(player) else [0,12,0],"defeated_animals":defeated_animals.keys()}
+	var data := {"seed":world_seed,"edits":edits,"inventory":inventory,"day":day_clock,"health":health,"hunger":hunger,"player":[player.position.x,player.position.y,player.position.z] if is_instance_valid(player) else [0,12,0],"defeated_animals":defeated_animals.keys(),"crop_growth":crop_growth}
 	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -716,6 +728,9 @@ func _load_world() -> void:
 	var saved_inventory: Variant = parsed.get("inventory",{})
 	if saved_inventory is Dictionary:
 		for key in saved_inventory.keys(): inventory[int(key)] = int(saved_inventory[key])
+	var saved_crops: Variant = parsed.get("crop_growth", {})
+	if saved_crops is Dictionary:
+		crop_growth = saved_crops.duplicate(true)
 	var saved_defeated: Variant = parsed.get("defeated_animals", [])
 	if saved_defeated is Array:
 		for animal_id in saved_defeated:
@@ -760,7 +775,7 @@ func _toggle_inventory() -> void:
 func _update_inventory_panel() -> void:
 	if not is_instance_valid(inventory_label): return
 	var lines := []
-	for id in range(1,21):
+	for id in range(1,24):
 		var label := String(ITEM_NAMES.get(id,"Unknown"))
 		lines.append("%s: %d" % [label,int(inventory.get(id,0))])
 	inventory_label.text = "\n".join(lines)
@@ -792,7 +807,8 @@ func _build_crafting_panel(parent: Node) -> void:
 		["4 STICKS  |  2 PLANKS", 2],
 		["STONE PICKAXE  |  3 STONE + 2 STICKS", 3],
 		["4 TORCHES  |  1 COAL + 1 STICK", 4],
-		["FURNACE  |  8 STONE", 5]
+		["FURNACE  |  8 STONE", 5],
+		["BREAD  |  3 WHEAT", 6]
 	]
 	for recipe in recipes:
 		var button := Button.new()
@@ -838,6 +854,10 @@ func _craft_recipe(recipe: int) -> void:
 			if int(inventory.get(3, 0)) < 8: crafting_status.text = "Need 8 stone to build a furnace."; return
 			inventory[3] = int(inventory[3]) - 8
 			inventory[17] = int(inventory.get(17, 0)) + 1
+		6:
+			if int(inventory.get(22, 0)) < 3: crafting_status.text = "Need 3 wheat to bake bread."; return
+			inventory[22] = int(inventory[22]) - 3
+			inventory[23] = int(inventory.get(23, 0)) + 1
 	_update_crafting_status()
 	_mark_save()
 	_update_hud()
@@ -847,6 +867,10 @@ func _eat_food() -> void:
 		inventory[19] = int(inventory[19]) - 1
 		hunger = minf(20.0, hunger + 10.0)
 		health = minf(20.0, health + 4.0)
+	elif int(inventory.get(23, 0)) > 0:
+		inventory[23] = int(inventory[23]) - 1
+		hunger = minf(20.0, hunger + 8.0)
+		health = minf(20.0, health + 2.0)
 	elif int(inventory.get(16, 0)) > 0:
 		inventory[16] = int(inventory[16]) - 1
 		hunger = minf(20.0, hunger + 7.0)
@@ -860,6 +884,75 @@ func _eat_food() -> void:
 		return
 	_mark_save()
 	_update_hud()
+
+
+
+func _farm_action() -> void:
+	var hit := _raycast_block()
+	if hit.is_empty():
+		info_label.text = "Aim at grass or dirt to till soil, or at farmland to plant seeds."
+		return
+	var position: Vector3i = hit.position
+	var block_id := int(blocks.get(position, 0))
+	if block_id == 1 or block_id == 2:
+		_till_block(position)
+	elif block_id == 21:
+		_plant_seed(position)
+	else:
+		info_label.text = "Farming works on grass, dirt, and prepared farmland."
+
+func _till_block(position: Vector3i) -> bool:
+	var block_id := int(blocks.get(position, 0))
+	if block_id != 1 and block_id != 2:
+		return false
+	blocks[position] = 21
+	edits[_coord_key(position)] = 21
+	_rebuild_chunk_at(position)
+	_mark_save()
+	_update_hud()
+	info_label.text = "Soil prepared. Plant a seed in the farmland."
+	return true
+
+func _plant_seed(farmland_position: Vector3i) -> bool:
+	if int(blocks.get(farmland_position, 0)) != 21:
+		return false
+	if int(inventory.get(21, 0)) <= 0:
+		info_label.text = "You need seeds. Break grass blocks to find them."
+		return false
+	var crop_position := farmland_position + Vector3i.UP
+	if blocks.has(crop_position):
+		info_label.text = "There is no room to plant above this farmland."
+		return false
+	blocks[crop_position] = 22
+	edits[_coord_key(crop_position)] = 22
+	inventory[21] = int(inventory[21]) - 1
+	crop_growth[_coord_key(crop_position)] = 0.0
+	_rebuild_chunk_at(crop_position)
+	_mark_save()
+	_update_hud()
+	info_label.text = "Wheat planted. Give it time to grow."
+	return true
+
+func _advance_crop_growth(delta: float) -> void:
+	if crop_growth.is_empty():
+		return
+	var ready_to_harvest: Array[Vector3i] = []
+	for key_variant in crop_growth.keys():
+		var key := String(key_variant)
+		var position := _parse_coord(key)
+		if int(blocks.get(position, 0)) != 22:
+			crop_growth.erase(key)
+			continue
+		crop_growth[key] = float(crop_growth[key]) + delta
+		if float(crop_growth[key]) >= 60.0:
+			ready_to_harvest.append(position)
+	for position in ready_to_harvest:
+		var key := _coord_key(position)
+		blocks[position] = 23
+		edits[key] = 23
+		crop_growth.erase(key)
+		_rebuild_chunk_at(position)
+		_mark_save()
 
 
 func _smelt_in_furnace() -> void:
