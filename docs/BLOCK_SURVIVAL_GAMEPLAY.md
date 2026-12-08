@@ -16,8 +16,11 @@ The Android-first entry scene is `scenes/block_survival.tscn`, configured as the
 - Ore mining requires a crafted pickaxe; iron pickaxes last 120 ore strikes, while stone pickaxes last 40.
 - Craft iron pickaxes, iron swords, and iron armor from smelted iron ingots. Iron swords deal double melee damage and have 80 durability; equipped iron armor halves incoming hostile damage.
 - Tool durability and equipped armor state persist in the world save; broken tools are removed from inventory.
-- Hostile cube creatures pursue and damage the player; defeating them drops fruit.
-- Seeded passive meadow grazers wander through nearby terrain, flee from the player, and can be hunted for raw meat.
+- Cave crawlers pursue quickly and deal light melee damage; defeating them drops fruit.
+- Tougher spore brutes have more health, move more slowly, hit harder, and drop collectible spore cores.
+- Four meadow grazers and two field hares roam seeded habitats; hares are smaller, faster, more skittish, and yield one raw meat while grazers yield two.
+- Defeated hostile IDs persist per world, preventing cleared enemies from respawning after reload.
+- Seeded meadow grazers and field hares wander through nearby terrain and flee from the player; each species has distinct movement, health, appearance, and meat yield.
 - Defeated grazer IDs persist in each world save so hunted wildlife does not respawn after reload.
 - Fruit and raw meat restore hunger and health by different amounts.
 - Health, hunger, fruit consumption, respawn, day/night lighting, ocean surface, and basic swimming.
@@ -66,3 +69,10 @@ Craft a chest from eight planks, select it in the block cycle, and place it in t
 ## Iron equipment and durability
 
 Smelt iron ore into ingots using a furnace and coal. Craft an iron pickaxe from three iron ingots and two sticks, an iron sword from two ingots and one stick, or iron armor from eight ingots. The iron pickaxe is preferred automatically for ore mining and has 120 durability; a stone pickaxe has 40. The iron sword is used automatically in melee, deals two damage per hit, and has 80 durability. Equip or unequip iron armor from the backpack panel; equipped armor reduces hostile damage by 50%. Tool durability and armor state are saved with the world. Tools break at zero durability and are removed from inventory.
+
+
+## Creature variety
+
+The hostile roster contains four cave crawlers and two spore brutes at seeded starting locations. Crawlers have three health, pursue at higher speed, and deal one damage per hit; they drop fruit. Spore brutes have five health, move more slowly, deal two damage per hit, and drop one spore core. Hostile IDs are saved after defeat so cleared starting enemies do not respawn on reload.
+
+Passive wildlife includes four meadow grazers and two field hares. Hares are smaller, faster to flee, and have two health; they yield one raw meat. Meadow grazers retain three health and yield two raw meat. Older saves that recorded the last two animals as grazer IDs are migrated without respawning those defeated animals.
