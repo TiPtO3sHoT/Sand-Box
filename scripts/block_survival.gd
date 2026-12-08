@@ -1010,9 +1010,12 @@ func _build_crafting_panel(parent: Node) -> void:
 		["IRON PICKAXE  |  3 INGOTS + 2 STICKS", 8],
 		["IRON SWORD  |  2 INGOTS + 1 STICK", 9],
 		["IRON ARMOR  |  8 INGOTS", 10],
-		["SPORE LANTERN  |  2 CORES + CRYSTAL + TORCH", 12],
-		["GLASS  |  SMELT 1 SAND + 1 COAL", 13]
+		["SPORE LANTERN  |  2 CORES + CRYSTAL + TORCH", 12]
 	]
+	var glass_hint := Label.new()
+	glass_hint.text = "WINDOW GLASS: SMELT 1 SAND + 1 COAL IN A FURNACE"
+	glass_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(glass_hint)
 	for recipe in recipes:
 		var button := Button.new()
 		button.text = recipe[0]
@@ -1088,8 +1091,6 @@ func _craft_recipe(recipe: int) -> void:
 			inventory[10] = int(inventory[10]) - 1
 			inventory[14] = int(inventory[14]) - 1
 			inventory[29] = int(inventory.get(29, 0)) + 1
-		13:
-			crafting_status.text = "Use a furnace: 1 sand + 1 coal makes 1 glass."; return
 	_update_crafting_status()
 	_mark_save()
 	_update_hud()
