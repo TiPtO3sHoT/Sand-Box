@@ -119,7 +119,7 @@ func _run_test() -> void:
 		_fail("The iron sword did not deal two damage and consume one durability.")
 		return
 	game.call("_damage_creature", test_mob)
-	if is_instance_valid(test_mob) or int(inventory.get(15, 0)) < 1:
+	if mobs.has(test_mob) or int(inventory.get(15, 0)) < 1:
 		_fail("The iron sword could not defeat a three-health hostile creature in two hits.")
 		return
 	game.set("health", 20.0)
