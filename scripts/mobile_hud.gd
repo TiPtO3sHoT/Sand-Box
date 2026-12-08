@@ -44,6 +44,7 @@ var selected_inventory_item := ""
 var action_button: Button
 var camera_button: Button
 var nearby_ship_station_id := ""
+var nearby_airlock_prompt := ""
 const BASE_MAX_OXYGEN_SECONDS := 30.0
 const BASE_OXYGEN_RECOVERY_PER_SECOND := 6.0
 const WATER_SURFACE_LEVEL := -2.0
@@ -1285,6 +1286,10 @@ func _select_tool(tool_name: String) -> void:
 
 func _interact() -> void:
 	var ship: Node = main_node.get("ship_system") if is_instance_valid(main_node) else null
+	if is_instance_valid(ship) and not nearby_airlock_prompt.is_empty():
+		if bool(ship.call("use_airlock")):
+			nearby_airlock_prompt = String(ship.call("get_airlock_prompt"))
+			return
 	if is_instance_valid(ship) and not nearby_ship_station_id.is_empty():
 		if bool(ship.call("activate_station", nearby_ship_station_id)):
 			_open_ship_command_menu()
@@ -1787,7 +1792,9 @@ func _process(delta: float) -> void:
 		return
 	var ship_for_prompt: Node = main_node.get("ship_system") if is_instance_valid(main_node) else null
 	nearby_ship_station_id = ""
+	nearby_airlock_prompt = ""
 	if is_instance_valid(ship_for_prompt):
+		nearby_airlock_prompt = String(ship_for_prompt.call("get_airlock_prompt"))
 		var nearby_station: Dictionary = ship_for_prompt.call("get_nearby_station")
 		nearby_ship_station_id = String(nearby_station.get("id", ""))
 	if is_instance_valid(camera_button) and is_instance_valid(main_node):
@@ -1795,7 +1802,10 @@ func _process(delta: float) -> void:
 		camera_button.text = "1ST" if camera_mode == "FIRST PERSON" else ("SHIP" if camera_mode == "SHIP EXTERIOR" else "3RD")
 		camera_button.tooltip_text = camera_mode
 	if is_instance_valid(action_button):
-		if not nearby_ship_station_id.is_empty():
+		if not nearby_airlock_prompt.is_empty():
+			action_button.text = nearby_airlock_prompt
+			action_button.tooltip_text = "Operate the sealed EVA airlock"
+		elif not nearby_ship_station_id.is_empty():
 			action_button.text = "USE CONSOLE"
 			action_button.tooltip_text = String((ship_for_prompt.call("get_nearby_station")).get("title", "Ship station"))
 		else:
