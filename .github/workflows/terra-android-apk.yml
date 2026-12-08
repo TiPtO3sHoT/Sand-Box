@@ -24,8 +24,7 @@ permissions:
 
 jobs:
   android-debug-apk:
-    # Keep APK exports manual until the first-play build is ready for device testing.
-    if: github.event_name == 'workflow_dispatch'
+    # Build a fresh debug APK for every game change so mobile behavior can be tested on-device.
     name: Export Terra Android debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 40
