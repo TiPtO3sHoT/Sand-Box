@@ -149,6 +149,32 @@ func _add_station(station_id: String, station_title: String, station_position: V
 	console.add_child(label)
 	station_nodes[station_id] = console
 
+func get_nearby_station(max_distance: float = 5.5) -> Dictionary:
+	if not is_instance_valid(player):
+		return {}
+	var nearest: Dictionary = {}
+	var nearest_distance := max_distance
+	for station_id in station_nodes:
+		var station := station_nodes[station_id] as Node3D
+		if not is_instance_valid(station):
+			continue
+		var distance := player.global_position.distance_to(station.global_position)
+		if distance <= nearest_distance:
+			nearest_distance = distance
+			var label := station.get_node_or_null("Label3D") as Label3D
+			nearest = {"id": String(station_id), "title": label.text if label != null else String(station_id).to_upper(), "distance": distance}
+	return nearest
+
+func activate_station(station_id: String) -> bool:
+	if not station_nodes.has(station_id) or not is_instance_valid(station_nodes[station_id]):
+		return false
+	var nearby := get_nearby_station()
+	if String(nearby.get("id", "")) != station_id:
+		return false
+	var title := String(nearby.get("title", station_id.to_upper()))
+	ship_status_changed.emit("Crew station accessed: " + title)
+	return true
+
 func _add_room_label(text_value: String, at: Vector3) -> void:
 	var label := Label3D.new()
 	label.text = text_value
