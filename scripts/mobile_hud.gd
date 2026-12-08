@@ -1919,6 +1919,19 @@ func _open_ship_cargo_menu(ship: Node) -> void:
 		refresh_manifest.call()
 	)
 	actions.add_child(unload_button)
+	var sell_button := Button.new()
+	sell_button.text = "SELL CARGO"
+	sell_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sell_button.pressed.connect(func():
+		if not is_instance_valid(main_node):
+			return
+		var item_id := String(item_picker.get_item_metadata(item_picker.selected))
+		var payout := int(main_node.call("sell_cargo", item_id, int(amount.value)))
+		if is_instance_valid(status_label):
+			status_label.text = "Sold cargo for %d CR." % payout if payout > 0 else "Sale blocked. Stand at the cargo terminal and check the manifest."
+		refresh_manifest.call()
+	)
+	actions.add_child(sell_button)
 	var close_button := Button.new()
 	close_button.text = "CLOSE CARGO HOLD"
 	close_button.pressed.connect(func(): window.queue_free())
