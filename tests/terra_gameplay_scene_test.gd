@@ -158,12 +158,37 @@ func _run_test() -> void:
 		_fail("Station cargo services were accessible away from the trade terminal")
 		return
 	player.global_position = (station_services["market"] as Node3D).global_position
-	if not bool(ship_system.call("can_access_cargo_terminal")):
-		_fail("Frontier 01 trade terminal did not grant cargo service access")
+	var nearby_orbital_service: Dictionary = ship_system.call("get_nearby_orbital_service")
+	if String(nearby_orbital_service.get("id", "")) != "market" or not bool(ship_system.call("can_access_cargo_terminal")):
+		_fail("Frontier 01 trade terminal did not register as the active service interaction")
+		return
+	var station_market_manifest: Dictionary = ship_system.call("get_cargo_manifest")
+	var station_market_credits := int(game.get("credits"))
+	var station_market_cost := int(game.call("buy_cargo", "iron_ore", 2))
+	if station_market_cost != 36 or int(game.get("credits")) != station_market_credits - 36 or int(ship_system.call("get_cargo_manifest").get("iron_ore", 0)) != int(station_market_manifest.get("iron_ore", 0)) + 2:
+		_fail("Frontier 01 market could not purchase cargo into the ship manifest")
+		return
+	if int(game.call("sell_cargo", "iron_ore", 1)) != 18:
+		_fail("Frontier 01 market could not sell cargo from the ship manifest")
 		return
 	player.global_position = (station_services["engineering"] as Node3D).global_position
-	if not bool(ship_system.call("can_access_engineering_terminal")):
+	nearby_orbital_service = ship_system.call("get_nearby_orbital_service")
+	if String(nearby_orbital_service.get("id", "")) != "engineering" or not bool(ship_system.call("can_access_engineering_terminal")):
 		_fail("Frontier 01 engineering terminal did not grant repair and refuel access")
+		return
+	ship_system.set("fuel_kg", 700000.0)
+	ship_system.set("hull_integrity", 80.0)
+	ship_system.call("save_ship")
+	if not bool(game.call("purchase_ship_fuel", 50000.0)) or float(ship_system.get("fuel_kg")) != 750000.0:
+		_fail("Frontier 01 engineering console could not refuel the docked ship")
+		return
+	if not bool(game.call("purchase_hull_repair", 10.0)) or float(ship_system.get("hull_integrity")) != 90.0:
+		_fail("Frontier 01 engineering console could not repair the docked ship")
+		return
+	player.global_position = (station_services["missions"] as Node3D).global_position
+	nearby_orbital_service = ship_system.call("get_nearby_orbital_service")
+	if String(nearby_orbital_service.get("id", "")) != "missions":
+		_fail("Frontier 01 mission board did not register its physical interaction range")
 		return
 	player.global_position = docking_ship_root.to_global(Vector3(18.5, 1.15, 0.0))
 	if String(ship_system.call("get_airlock_prompt")) != "BOARD SHIP" or not bool(ship_system.call("use_airlock")):
