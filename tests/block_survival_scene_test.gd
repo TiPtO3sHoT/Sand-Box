@@ -135,6 +135,59 @@ func _run_test() -> void:
 	if int(inventory.get(19, 0)) != 0 or float(game.get("hunger")) < 15.0:
 		_fail("Cooked meat did not restore the expected hunger.")
 		return
+
+	# Find a clear grass block, till it, and grow two harvest cycles.
+	var farm_spot := Vector3i.ZERO
+	var found_farm_spot := false
+	for position_variant in blocks.keys():
+		var candidate: Vector3i = position_variant
+		if int(blocks.get(candidate, 0)) == 1 and not blocks.has(candidate + Vector3i.UP):
+			farm_spot = candidate
+			found_farm_spot = true
+			break
+	if not found_farm_spot or not bool(game.call("_till_block", farm_spot)):
+		_fail("Could not prepare a grass block as farmland.")
+		return
+	inventory[21] = 1
+	if not bool(game.call("_plant_seed", farm_spot)):
+		_fail("Could not plant a seed in prepared farmland.")
+		return
+	var crop_position := farm_spot + Vector3i.UP
+	var crop_key: String = String(game.call("_coord_key", crop_position))
+	game.call("_advance_crop_growth", 30.0)
+	if int(blocks.get(crop_position, 0)) != 22 or not game.get("crop_growth").has(crop_key):
+		_fail("A planted crop did not retain its growing stage and timer.")
+		return
+	game.call("_advance_crop_growth", 30.0)
+	if int(blocks.get(crop_position, 0)) != 23:
+		_fail("Wheat did not reach its mature stage after 60 seconds of growth.")
+		return
+	if not bool(game.call("_harvest_crop", crop_position)):
+		_fail("Mature wheat could not be harvested.")
+		return
+	if int(inventory.get(22, 0)) != 2 or int(inventory.get(21, 0)) != 1:
+		_fail("Mature wheat did not yield two wheat and one seed.")
+		return
+	if not bool(game.call("_plant_seed", farm_spot)):
+		_fail("Could not replant the harvested farmland.")
+		return
+	game.call("_advance_crop_growth", 60.0)
+	if not bool(game.call("_harvest_crop", crop_position)) or int(inventory.get(22, 0)) != 4:
+		_fail("A second crop cycle did not produce another wheat harvest.")
+		return
+	game.call("_craft_recipe", 6)
+	if int(inventory.get(23, 0)) != 1 or int(inventory.get(22, 0)) != 1:
+		_fail("Three wheat did not craft one bread.")
+		return
+	game.set("hunger", 5.0)
+	game.call("_eat_food")
+	if int(inventory.get(23, 0)) != 0 or float(game.get("hunger")) < 13.0:
+		_fail("Bread did not restore the expected hunger.")
+		return
+	if not bool(game.call("_plant_seed", farm_spot)):
+		_fail("Could not plant a final crop for save-persistence testing.")
+		return
+	game.call("_advance_crop_growth", 30.0)
 	if game.find_child("Hotbar",true,false) == null:
 		_fail("The visible hotbar is missing.")
 		return
@@ -148,8 +201,8 @@ func _run_test() -> void:
 	var save_file := FileAccess.open("user://block_world.json",FileAccess.READ)
 	var saved_data: Variant = JSON.parse_string(save_file.get_as_text()) if save_file != null else null
 	if save_file != null: save_file.close()
-	if not saved_data is Dictionary or not saved_data.has("seed") or not saved_data.has("inventory") or not saved_data.has("player") or not saved_data.has("health") or not saved_data.has("hunger") or not saved_data.has("defeated_animals"):
-		_fail("The save file is missing required world, player, survival, or wildlife state.")
+	if not saved_data is Dictionary or not saved_data.has("seed") or not saved_data.has("inventory") or not saved_data.has("player") or not saved_data.has("health") or not saved_data.has("hunger") or not saved_data.has("defeated_animals") or not saved_data.has("crop_growth"):
+		_fail("The save file is missing required world, player, survival, wildlife, or crop state.")
 		return
 	if not saved_data.inventory.has("17") or not saved_data.inventory.has("18") or not saved_data.inventory.has("19") or not saved_data.inventory.has("20"):
 		_fail("The save file did not preserve the furnace and smelting inventory slots.")
@@ -157,11 +210,14 @@ func _run_test() -> void:
 	if not saved_data.defeated_animals.has("grazer_0"):
 		_fail("The save file did not preserve defeated wildlife.")
 		return
+	if not saved_data.crop_growth.has(crop_key) or float(saved_data.crop_growth[crop_key]) < 30.0:
+		_fail("The save file did not preserve the crop growth timer.")
+		return
 	for action in ["move_forward","move_back","move_left","move_right","jump","sprint"]:
 		if not InputMap.has_action(action):
 			_fail("Missing player input mapping: " + action)
 			return
-	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, mobs, passive wildlife, hunting, meat, furnace smelting, cooked food, crafting, hotbar, ocean, and persistent saves.")
+	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, mobs, passive wildlife, hunting, meat, furnace smelting, cooked food, crop growth, harvesting, bread crafting, hotbar, ocean, and persistent saves.")
 	quit(0)
 
 func _fail(message: String) -> void:

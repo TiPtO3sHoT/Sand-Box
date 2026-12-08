@@ -11,6 +11,8 @@ The Android-first entry scene is `scenes/block_survival.tscn`, configured as the
 - Crafting: wood to planks, planks to sticks, stone and sticks to a stone pickaxe, coal and sticks to torches, and eight stone into a placeable furnace.
 - Place a furnace and aim at it to smelt raw meat into cooked meat, iron ore into iron ingots, or gold ore into gold ingots; each operation consumes one coal.
 - Cooked meat restores more hunger and health than raw meat or fruit.
+- Gather seeds from grass, prepare grass/dirt into farmland, plant wheat, and let crops grow through saved growth stages.
+- Harvest mature wheat for wheat and replacement seeds; craft three wheat into bread for a compact food source.
 - Ore mining requires a crafted stone pickaxe.
 - Hostile cube creatures pursue and damage the player; defeating them drops fruit.
 - Seeded passive meadow grazers wander through nearby terrain, flee from the player, and can be hunted for raw meat.
@@ -47,3 +49,8 @@ Passive meadow grazers use deterministic world-seed spawn points and simple low-
 ## Furnace and smelting
 
 Craft a furnace from eight stone, place it like any other block, then aim at the furnace and tap SMELT. Each smelting action consumes one coal and processes one item. Raw meat becomes cooked meat, iron ore becomes an iron ingot, and gold ore becomes a gold ingot. The EAT action prioritizes cooked meat, then raw meat, then fruit. Furnace inventory and placed-block edits are stored by the existing world save system.
+
+
+## Farming and bread
+
+Break grass blocks for a chance to gather seeds. Aim at a grass or dirt block and tap FARM to till it into farmland. Aim at prepared farmland and tap FARM again to plant a seed. Wheat takes 60 seconds of active world time to mature. Growth timers are saved and remain active while the crop's chunk is streamed out. Mining a mature crop yields two wheat and one seed; an immature crop returns one seed. Craft three wheat into bread, which restores hunger and health. This first pass does not yet model irrigation, crop stages beyond planted/mature, or farm animals.
