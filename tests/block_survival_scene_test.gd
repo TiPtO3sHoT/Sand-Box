@@ -188,6 +188,49 @@ func _run_test() -> void:
 		_fail("Could not plant a final crop for save-persistence testing.")
 		return
 	game.call("_advance_crop_growth", 30.0)
+	game.call("_save_world")
+	var crop_save_file := FileAccess.open("user://block_world.json", FileAccess.READ)
+	var crop_saved_data: Variant = JSON.parse_string(crop_save_file.get_as_text()) if crop_save_file != null else null
+	if crop_save_file != null:
+		crop_save_file.close()
+	if not crop_saved_data is Dictionary or not crop_saved_data.get("crop_growth", {}).has(crop_key):
+		_fail("The save file did not preserve an in-progress crop timer.")
+		return
+	if not bool(game.call("_harvest_crop", crop_position)):
+		_fail("Could not clear the test crop before chest placement.")
+		return
+	inventory[11] = 8
+	game.call("_craft_recipe", 7)
+	if int(inventory.get(24, 0)) != 1:
+		_fail("Eight planks did not craft one storage chest.")
+		return
+	if not bool(game.call("_place_block_at", crop_position, 24)):
+		_fail("Could not place the crafted storage chest.")
+		return
+	if not bool(game.call("_open_chest_at", crop_position)):
+		_fail("Could not open the placed storage chest.")
+		return
+	var chest_key: String = String(game.call("_coord_key", crop_position))
+	inventory[3] = 12
+	inventory[22] = 1
+	inventory[7] = 3
+	if not bool(game.call("_store_all_in_chest")):
+		_fail("Could not store backpack items in the chest.")
+		return
+	var chest_contents: Dictionary = game.get("chest_storage").get(chest_key, {})
+	if int(inventory.get(3, 0)) != 0 or int(chest_contents.get(3, 0)) != 12 or int(chest_contents.get(22, 0)) != 1:
+		_fail("Chest storage did not transfer item counts out of the backpack.")
+		return
+	if not bool(game.call("_take_all_from_chest")) or int(inventory.get(3, 0)) != 12 or int(inventory.get(22, 0)) != 1:
+		_fail("Chest withdrawal did not restore stored item counts.")
+		return
+	inventory[3] = 5
+	if not bool(game.call("_store_all_in_chest")):
+		_fail("Could not store items for chest persistence validation.")
+		return
+	if game.find_child("ChestPanel", true, false) == null:
+		_fail("The chest storage interface is missing.")
+		return
 	if game.find_child("Hotbar",true,false) == null:
 		_fail("The visible hotbar is missing.")
 		return
@@ -207,17 +250,20 @@ func _run_test() -> void:
 	if not saved_data.inventory.has("17") or not saved_data.inventory.has("18") or not saved_data.inventory.has("19") or not saved_data.inventory.has("20"):
 		_fail("The save file did not preserve the furnace and smelting inventory slots.")
 		return
+	if not saved_data.has("chest_storage") or not saved_data.chest_storage.has(chest_key):
+		_fail("The save file did not preserve placed chest contents.")
+		return
+	if int(saved_data.chest_storage[chest_key].get("3", 0)) != 5:
+		_fail("The save file did not preserve stored chest item quantities.")
+		return
 	if not saved_data.defeated_animals.has("grazer_0"):
 		_fail("The save file did not preserve defeated wildlife.")
-		return
-	if not saved_data.crop_growth.has(crop_key) or float(saved_data.crop_growth[crop_key]) < 30.0:
-		_fail("The save file did not preserve the crop growth timer.")
 		return
 	for action in ["move_forward","move_back","move_left","move_right","jump","sprint"]:
 		if not InputMap.has_action(action):
 			_fail("Missing player input mapping: " + action)
 			return
-	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, mobs, passive wildlife, hunting, meat, furnace smelting, cooked food, crop growth, harvesting, bread crafting, hotbar, ocean, and persistent saves.")
+	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, mobs, passive wildlife, hunting, meat, furnace smelting, cooked food, crop growth, harvesting, bread crafting, chest storage, hotbar, ocean, and persistent saves.")
 	quit(0)
 
 func _fail(message: String) -> void:

@@ -23,16 +23,16 @@ const BLOCK_COLORS := {
 	5: Color(0.17,0.48,0.18), 6: Color(0.48,0.31,0.18),
 	7: Color(0.12,0.12,0.13), 8: Color(0.72,0.43,0.25),
 	9: Color(0.83,0.69,0.28), 10: Color(0.25,0.85,0.95),
-	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25), 17: Color(0.27,0.29,0.31), 21: Color(0.31,0.24,0.14), 22: Color(0.32,0.72,0.24), 23: Color(0.88,0.72,0.25)
+	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25), 17: Color(0.27,0.29,0.31), 21: Color(0.31,0.24,0.14), 22: Color(0.32,0.72,0.24), 23: Color(0.88,0.72,0.25), 24: Color(0.48,0.30,0.16)
 }
-const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch",17:"Furnace",21:"Farmland",22:"Wheat Crop",23:"Mature Wheat"}
-const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit",16:"Raw Meat",17:"Furnace",18:"Iron Ingot",19:"Cooked Meat",20:"Gold Ingot",21:"Seeds",22:"Wheat",23:"Bread"}
+const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch",17:"Furnace",21:"Farmland",22:"Wheat Crop",23:"Mature Wheat",24:"Chest"}
+const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit",16:"Raw Meat",17:"Furnace",18:"Iron Ingot",19:"Cooked Meat",20:"Gold Ingot",21:"Seeds",22:"Wheat",23:"Bread",24:"Chest"}
 
 var world_seed := 0
 var blocks: Dictionary = {}
 var chunks: Dictionary = {}
 var edits: Dictionary = {}
-var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 21: 0, 22: 0, 23: 0}
+var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 21: 0, 22: 0, 23: 0, 24: 0}
 var selected_block := 1
 var saved_player_position := Vector3.ZERO
 var last_saved_player_position := Vector3.ZERO
@@ -49,6 +49,8 @@ var crafting_panel: PanelContainer
 var inventory_panel: PanelContainer
 var inventory_label: Label
 var crafting_status: Label
+var chest_panel: PanelContainer
+var chest_status: Label
 var health := 20.0
 var hunger := 20.0
 var survival_timer := 0.0
@@ -57,6 +59,8 @@ var mobs: Array[CharacterBody3D] = []
 var animals: Array[CharacterBody3D] = []
 var defeated_animals: Dictionary = {}
 var crop_growth: Dictionary = {}
+var chest_storage: Dictionary = {}
+var active_chest_key := ""
 var touch_move := Vector2.ZERO
 var move_origin := Vector2.ZERO
 var look_finger := -1
@@ -582,7 +586,10 @@ func _build_hud() -> void:
 	smelt.pressed.connect(_smelt_in_furnace)
 	var farm := _make_button(layer,"FARM",Vector2(-112,-286),Vector2(96,58))
 	farm.pressed.connect(_farm_action)
+	var chest := _make_button(layer,"CHEST",Vector2(-220,-286),Vector2(96,58))
+	chest.pressed.connect(_interact_chest)
 	_build_crafting_panel(layer)
+	_build_chest_panel(layer)
 	var place := _make_button(layer,"PLACE",Vector2(-220,-82),Vector2(96,58))
 	place.pressed.connect(_place_block)
 	var select := _make_button(layer,"BLOCK",Vector2(18,-82),Vector2(96,58))
@@ -616,6 +623,8 @@ func _mine_block() -> void:
 	if id == 22 or id == 23:
 		_harvest_crop(p)
 		return
+	if id == 24:
+		_recover_chest_contents(p)
 	if id >= 7 and id <= 10 and int(inventory.get(13,0)) <= 0:
 		info_label.text = "Craft a stone pickaxe before mining ore."
 		return
@@ -632,17 +641,148 @@ func _mine_block() -> void:
 
 func _place_block() -> void:
 	var hit := _raycast_block()
-	if hit.is_empty(): return
+	if hit.is_empty():
+		return
 	var normal: Vector3 = hit.normal
-	var p: Vector3i = Vector3i(roundi(hit.position.x + normal.x*0.51),roundi(hit.position.y + normal.y*0.51),roundi(hit.position.z + normal.z*0.51))
-	if blocks.has(p) or int(inventory.get(selected_block,0)) <= 0: return
-	if player.global_position.distance_to(Vector3(p)+Vector3.ONE*0.5) < 1.4: return
-	blocks[p] = selected_block
-	inventory[selected_block] = int(inventory[selected_block])-1
-	edits[_coord_key(p)] = selected_block
-	_rebuild_chunk_at(p)
+	var position := Vector3i(
+		roundi(hit.position.x + normal.x * 0.51),
+		roundi(hit.position.y + normal.y * 0.51),
+		roundi(hit.position.z + normal.z * 0.51)
+	)
+	if player.global_position.distance_to(Vector3(position) + Vector3.ONE * 0.5) < 1.4:
+		return
+	_place_block_at(position, selected_block)
+
+func _place_block_at(position: Vector3i, block_id: int) -> bool:
+	if blocks.has(position) or int(inventory.get(block_id, 0)) <= 0:
+		return false
+	blocks[position] = block_id
+	inventory[block_id] = int(inventory[block_id]) - 1
+	var key := _coord_key(position)
+	edits[key] = block_id
+	if block_id == 24:
+		chest_storage[key] = {}
+	_rebuild_chunk_at(position)
 	_mark_save()
 	_update_hud()
+	return true
+
+
+func _recover_chest_contents(position: Vector3i) -> void:
+	var key := _coord_key(position)
+	var contents: Variant = chest_storage.get(key, {})
+	if contents is Dictionary:
+		for item_key in contents.keys():
+			var item_id := int(item_key)
+			inventory[item_id] = int(inventory.get(item_id, 0)) + int(contents[item_key])
+	chest_storage.erase(key)
+	if active_chest_key == key:
+		active_chest_key = ""
+		if is_instance_valid(chest_panel):
+			chest_panel.hide()
+
+func _interact_chest() -> void:
+	var hit := _raycast_block()
+	if hit.is_empty() or not _open_chest_at(hit.position):
+		info_label.text = "Aim at a placed chest to open its storage."
+
+func _open_chest_at(position: Vector3i) -> bool:
+	if int(blocks.get(position, 0)) != 24:
+		return false
+	active_chest_key = _coord_key(position)
+	if not chest_storage.has(active_chest_key):
+		chest_storage[active_chest_key] = {}
+	if is_instance_valid(chest_panel):
+		chest_panel.show()
+	_update_chest_status()
+	return true
+
+func _store_all_in_chest() -> bool:
+	if active_chest_key.is_empty() or not chest_storage.has(active_chest_key):
+		return false
+	var contents: Dictionary = chest_storage[active_chest_key]
+	var moved := 0
+	for item_key in inventory.keys():
+		var item_id := int(item_key)
+		if item_id == 24:
+			continue
+		var amount := int(inventory.get(item_id, 0))
+		if amount <= 0:
+			continue
+		contents[item_id] = int(contents.get(item_id, 0)) + amount
+		inventory[item_id] = 0
+		moved += amount
+	chest_storage[active_chest_key] = contents
+	chest_status.text = "Stored %d items." % moved
+	_mark_save()
+	_update_hud()
+	return moved > 0
+
+func _take_all_from_chest() -> bool:
+	if active_chest_key.is_empty() or not chest_storage.has(active_chest_key):
+		return false
+	var contents: Dictionary = chest_storage[active_chest_key]
+	var moved := 0
+	for item_key in contents.keys():
+		var item_id := int(item_key)
+		var amount := int(contents[item_key])
+		inventory[item_id] = int(inventory.get(item_id, 0)) + amount
+		moved += amount
+	contents.clear()
+	chest_storage[active_chest_key] = contents
+	chest_status.text = "Retrieved %d items." % moved
+	_mark_save()
+	_update_hud()
+	return moved > 0
+
+func _update_chest_status() -> void:
+	if not is_instance_valid(chest_status):
+		return
+	if active_chest_key.is_empty():
+		chest_status.text = "Select a placed chest."
+		return
+	var contents: Dictionary = chest_storage.get(active_chest_key, {})
+	var total := 0
+	for amount in contents.values():
+		total += int(amount)
+	chest_status.text = "%d item units stored." % total
+
+func _build_chest_panel(parent: Node) -> void:
+	chest_panel = PanelContainer.new()
+	chest_panel.name = "ChestPanel"
+	chest_panel.anchor_left = 0.5
+	chest_panel.anchor_right = 0.5
+	chest_panel.anchor_top = 0.5
+	chest_panel.anchor_bottom = 0.5
+	chest_panel.offset_left = -190
+	chest_panel.offset_right = 190
+	chest_panel.offset_top = -130
+	chest_panel.offset_bottom = 130
+	parent.add_child(chest_panel)
+	var column := VBoxContainer.new()
+	chest_panel.add_child(column)
+	var heading := Label.new()
+	heading.text = "STORAGE CHEST"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(heading)
+	chest_status = Label.new()
+	chest_status.text = "Select a placed chest."
+	chest_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(chest_status)
+	var store_button := Button.new()
+	store_button.text = "STORE ALL ITEMS"
+	store_button.pressed.connect(_store_all_in_chest)
+	column.add_child(store_button)
+	var take_button := Button.new()
+	take_button.text = "TAKE ALL ITEMS"
+	take_button.pressed.connect(_take_all_from_chest)
+	column.add_child(take_button)
+	var close_button := Button.new()
+	close_button.text = "CLOSE"
+	close_button.pressed.connect(func(): chest_panel.hide())
+	column.add_child(close_button)
+	chest_panel.hide()
+
 
 func _raycast_block() -> Dictionary:
 	var origin := camera.global_position
@@ -679,7 +819,7 @@ func _select_block(id: int) -> void:
 	_update_hud()
 
 func _cycle_block() -> void:
-	var ids := [1,2,3,4,5,6,7,8,9,10,11,14,17]
+	var ids := [1,2,3,4,5,6,7,8,9,10,11,14,17,24]
 	var start := ids.find(selected_block)
 	selected_block = ids[(start+1)%ids.size()]
 	_update_hud()
@@ -693,13 +833,14 @@ func _update_hud() -> void:
 		slot.text = "%s\\n%d" % [BLOCK_NAMES[id], int(inventory.get(id, 0))]
 		slot.button_pressed = int(id) == selected_block
 	_update_inventory_panel()
+	_update_chest_status()
 
 func _mark_save() -> void:
 	save_dirty = true
 	save_elapsed = 0.0
 
 func _save_world() -> void:
-	var data := {"seed":world_seed,"edits":edits,"inventory":inventory,"day":day_clock,"health":health,"hunger":hunger,"player":[player.position.x,player.position.y,player.position.z] if is_instance_valid(player) else [0,12,0],"defeated_animals":defeated_animals.keys(),"crop_growth":crop_growth}
+	var data := {"seed":world_seed,"edits":edits,"inventory":inventory,"day":day_clock,"health":health,"hunger":hunger,"player":[player.position.x,player.position.y,player.position.z] if is_instance_valid(player) else [0,12,0],"defeated_animals":defeated_animals.keys(),"crop_growth":crop_growth,"chest_storage":chest_storage}
 	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -725,6 +866,16 @@ func _load_world() -> void:
 	var saved_inventory: Variant = parsed.get("inventory",{})
 	if saved_inventory is Dictionary:
 		for key in saved_inventory.keys(): inventory[int(key)] = int(saved_inventory[key])
+	var saved_chests: Variant = parsed.get("chest_storage", {})
+	if saved_chests is Dictionary:
+		for chest_key_variant in saved_chests.keys():
+			var raw_contents: Variant = saved_chests[chest_key_variant]
+			if not raw_contents is Dictionary:
+				continue
+			var contents: Dictionary = {}
+			for item_key in raw_contents.keys():
+				contents[int(item_key)] = int(raw_contents[item_key])
+			chest_storage[String(chest_key_variant)] = contents
 	var saved_crops: Variant = parsed.get("crop_growth", {})
 	if saved_crops is Dictionary:
 		crop_growth = saved_crops.duplicate(true)
@@ -772,7 +923,7 @@ func _toggle_inventory() -> void:
 func _update_inventory_panel() -> void:
 	if not is_instance_valid(inventory_label): return
 	var lines := []
-	for id in range(1,24):
+	for id in range(1,25):
 		var label := String(ITEM_NAMES.get(id,"Unknown"))
 		lines.append("%s: %d" % [label,int(inventory.get(id,0))])
 	inventory_label.text = "\n".join(lines)
@@ -805,7 +956,8 @@ func _build_crafting_panel(parent: Node) -> void:
 		["STONE PICKAXE  |  3 STONE + 2 STICKS", 3],
 		["4 TORCHES  |  1 COAL + 1 STICK", 4],
 		["FURNACE  |  8 STONE", 5],
-		["BREAD  |  3 WHEAT", 6]
+		["BREAD  |  3 WHEAT", 6],
+		["CHEST  |  8 PLANKS", 7]
 	]
 	for recipe in recipes:
 		var button := Button.new()
@@ -855,6 +1007,10 @@ func _craft_recipe(recipe: int) -> void:
 			if int(inventory.get(22, 0)) < 3: crafting_status.text = "Need 3 wheat to bake bread."; return
 			inventory[22] = int(inventory[22]) - 3
 			inventory[23] = int(inventory.get(23, 0)) + 1
+		7:
+			if int(inventory.get(11, 0)) < 8: crafting_status.text = "Need 8 planks to craft a chest."; return
+			inventory[11] = int(inventory[11]) - 8
+			inventory[24] = int(inventory.get(24, 0)) + 1
 	_update_crafting_status()
 	_mark_save()
 	_update_hud()
