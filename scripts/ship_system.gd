@@ -427,6 +427,23 @@ func engage_orbit_autopilot() -> void:
 	engine_online = true
 	ship_status_changed.emit("Autopilot: ascending to high-altitude survey orbit.")
 
+func engage_orbital_station_autopilot() -> bool:
+	if not is_instance_valid(orbital_station):
+		ship_status_changed.emit("Frontier 01 navigation beacon unavailable.")
+		return false
+	if orbital_station_docked:
+		ship_status_changed.emit("Undock from Frontier 01 before plotting an approach.")
+		return false
+	orbit_transfer_requested = true
+	orbit_insertion_active = false
+	orbit_hold_enabled = false
+	autopilot_target = orbital_station.global_position
+	set_control_mode("autopilot")
+	orbit_transfer_requested = true
+	engine_online = true
+	ship_status_changed.emit("Autopilot: plotting intercept with Frontier 01 orbital exchange.")
+	return true
+
 func cancel_autopilot() -> void:
 	autopilot_enabled = false
 	orbit_transfer_requested = false
