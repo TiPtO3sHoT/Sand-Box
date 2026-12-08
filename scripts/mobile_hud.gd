@@ -1647,6 +1647,10 @@ func _open_ship_command_menu() -> void:
 	_add_ship_hold_button(control_grid, ship, "REVERSE", "forward", -1.0)
 	_add_ship_hold_button(control_grid, ship, "ASCEND", "vertical", 1.0)
 	_add_ship_hold_button(control_grid, ship, "DESCEND", "vertical", -1.0)
+	_add_ship_hold_button(control_grid, ship, "PITCH UP", "pitch", -1.0)
+	_add_ship_hold_button(control_grid, ship, "PITCH DOWN", "pitch", 1.0)
+	_add_ship_hold_button(control_grid, ship, "ROLL LEFT", "roll", -1.0)
+	_add_ship_hold_button(control_grid, ship, "ROLL RIGHT", "roll", 1.0)
 	var systems_heading := Label.new()
 	systems_heading.text = "FUNCTIONAL COMMAND STATIONS"
 	layout.add_child(systems_heading)
