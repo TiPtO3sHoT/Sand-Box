@@ -267,6 +267,34 @@ func _run_test() -> void:
 		_fail("Planetary survey scanner did not return a structured surface report")
 		return
 
+	var engineering_station: Node3D = ship_system.get("station_nodes").get("engineering") as Node3D
+	player.global_position = ship_root.to_global(Vector3(0.0, 1.15, 0.0))
+	if bool(game.call("purchase_ship_fuel", 50000.0)):
+		_fail("Engineering refuel was allowed away from the engineering console")
+		return
+	player.global_position = engineering_station.global_position
+	var fuel_before_service := float(ship_system.get("fuel_kg"))
+	var credits_before_service := int(game.get("credits"))
+	if not bool(game.call("purchase_ship_fuel", 50000.0)):
+		_fail("Engineering console could not sell a valid fuel refill")
+		return
+	if float(ship_system.get("fuel_kg")) != fuel_before_service + 50000.0 or int(game.get("credits")) != credits_before_service - 50:
+		_fail("Fuel service did not apply the correct fuel quantity and credit charge")
+		return
+	ship_system.set("hull_integrity", 80.0)
+	ship_system.call("save_ship")
+	credits_before_service = int(game.get("credits"))
+	if not bool(game.call("purchase_hull_repair", 10.0)):
+		_fail("Engineering console could not repair damaged hull integrity")
+		return
+	if float(ship_system.get("hull_integrity")) != 90.0 or int(game.get("credits")) != credits_before_service - 50:
+		_fail("Hull repair did not apply the correct repair and credit charge")
+		return
+	var service_save: Dictionary = game.get("save_manager").call("load_world_data", String(game.get("world_id")))
+	if int(service_save.get("economy", {}).get("credits", -1)) != int(game.get("credits")):
+		_fail("Engineering service charges were not persisted with the world economy")
+		return
+
 	game.call("_toggle_camera")
 	if String(game.call("get_camera_mode")) != "FIRST PERSON" or camera.position.z >= 0.0:
 		_fail("First-person camera mode did not activate")
