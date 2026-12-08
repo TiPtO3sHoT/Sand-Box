@@ -52,10 +52,24 @@ func _run_test() -> void:
 	if mobs.size() < 4:
 		_fail("The survival world did not spawn hostile creatures.")
 		return
+	var brute_count := 0
+	for mob_variant in mobs:
+		if String((mob_variant as CharacterBody3D).get_meta("mob_type", "")) == "spore_brute":
+			brute_count += 1
+	if brute_count != 2:
+		_fail("The hostile roster did not include two spore brutes.")
+		return
 
 	var animals: Array = game.get("animals")
 	if animals.size() != 6:
-		_fail("The survival world did not spawn the six seeded passive grazers.")
+		_fail("The survival world did not spawn six seeded passive animals.")
+		return
+	var hare_count := 0
+	for animal_variant in animals:
+		if String((animal_variant as CharacterBody3D).get_meta("animal_type", "")) == "field_hare":
+			hare_count += 1
+	if hare_count != 2:
+		_fail("The passive wildlife roster did not include two field hares.")
 		return
 	var first_animal := animals[0] as CharacterBody3D
 	if first_animal == null or not first_animal.has_meta("animal_id"):
@@ -121,6 +135,38 @@ func _run_test() -> void:
 	game.call("_damage_creature", test_mob)
 	if mobs.has(test_mob) or int(inventory.get(15, 0)) < 1:
 		_fail("The iron sword could not defeat a three-health hostile creature in two hits.")
+		return
+	var hare_target: CharacterBody3D
+	for animal_variant in animals:
+		var candidate := animal_variant as CharacterBody3D
+		if String(candidate.get_meta("animal_type", "")) == "field_hare":
+			hare_target = candidate
+			break
+	if hare_target == null:
+		_fail("Could not find a field hare for the harvest-yield test.")
+		return
+	var meat_before_hare := int(inventory.get(16, 0))
+	game.call("_damage_creature", hare_target)
+	if animals.has(hare_target) or int(inventory.get(16, 0)) != meat_before_hare + 1 or not game.get("defeated_animals").has("hare_4"):
+		_fail("A field hare did not provide its distinct meat yield and persistent defeat ID.")
+		return
+	var brute_target: CharacterBody3D
+	for mob_variant in mobs:
+		var candidate := mob_variant as CharacterBody3D
+		if String(candidate.get_meta("mob_type", "")) == "spore_brute":
+			brute_target = candidate
+			break
+	if brute_target == null or int(brute_target.get_meta("health")) != 5:
+		_fail("Spore brute did not spawn with its tougher health pool.")
+		return
+	game.call("_damage_creature", brute_target)
+	game.call("_damage_creature", brute_target)
+	if int(brute_target.get_meta("health")) != 1:
+		_fail("Iron sword damage was not applied correctly to the spore brute.")
+		return
+	game.call("_damage_creature", brute_target)
+	if mobs.has(brute_target) or int(inventory.get(28, 0)) != 1 or not game.get("defeated_mobs").has("hostile_2"):
+		_fail("Defeating a spore brute did not award a spore core and persist its ID.")
 		return
 	game.set("health", 20.0)
 	game.call("_apply_incoming_damage", 2.0)
@@ -294,7 +340,7 @@ func _run_test() -> void:
 	if not saved_data.inventory.has("17") or not saved_data.inventory.has("18") or not saved_data.inventory.has("19") or not saved_data.inventory.has("20"):
 		_fail("The save file did not preserve the furnace and smelting inventory slots.")
 		return
-	if not saved_data.has("tool_durability") or int(saved_data.tool_durability.get("25", 0)) != 119 or int(saved_data.tool_durability.get("26", 0)) != 78:
+	if not saved_data.has("tool_durability") or int(saved_data.tool_durability.get("25", 0)) != 119 or int(saved_data.tool_durability.get("26", 0)) != 74:
 		_fail("The save file did not preserve iron tool durability.")
 		return
 	if not saved_data.has("iron_armor_equipped") or bool(saved_data.iron_armor_equipped):
@@ -306,14 +352,17 @@ func _run_test() -> void:
 	if int(saved_data.chest_storage[chest_key].get("3", 0)) != 5:
 		_fail("The save file did not preserve stored chest item quantities.")
 		return
-	if not saved_data.defeated_animals.has("grazer_0"):
+	if not saved_data.has("defeated_mobs") or not saved_data.defeated_mobs.has("hostile_0") or not saved_data.defeated_mobs.has("hostile_2"):
+		_fail("The save file did not preserve defeated hostile creature IDs.")
+		return
+	if not saved_data.defeated_animals.has("grazer_0") or not saved_data.defeated_animals.has("hare_4"):
 		_fail("The save file did not preserve defeated wildlife.")
 		return
 	for action in ["move_forward","move_back","move_left","move_right","jump","sprint"]:
 		if not InputMap.has_action(action):
 			_fail("Missing player input mapping: " + action)
 			return
-	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, mobs, passive wildlife, hunting, meat, furnace smelting, cooked food, crop growth, harvesting, bread crafting, chest storage, iron tools, weapon combat, armor mitigation, equipment durability, hotbar, ocean, and persistent saves.")
+	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, hostile variants, spore brute drops, passive grazers, field hares, hunting, meat, furnace smelting, cooked food, crop growth, harvesting, bread crafting, chest storage, iron tools, weapon combat, armor mitigation, equipment durability, hotbar, ocean, and persistent saves.")
 	quit(0)
 
 func _fail(message: String) -> void:
