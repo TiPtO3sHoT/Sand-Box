@@ -243,6 +243,25 @@ func _run_test() -> void:
 	if int(sale_save.get("economy", {}).get("credits", 0)) != int(game.get("credits")):
 		_fail("Cargo market credits were not saved to the world economy")
 		return
+	var survey_credits := int(game.get("credits"))
+	if not bool(game.call("accept_contract", "planetary_survey_04")):
+		_fail("Mission board could not accept the planetary survey contract")
+		return
+	if bool(game.call("deliver_contract", "planetary_survey_04")):
+		_fail("Survey contract completed without a new landmark discovery")
+		return
+	var discoveries: Array = game.get("discovered_landmarks")
+	discoveries.append({"id": "smoke_test_landmark", "name": "Smoke Test Landmark", "type": "test", "x": 0.0, "z": 0.0})
+	if not bool(game.call("deliver_contract", "planetary_survey_04")):
+		_fail("Survey contract did not complete after discovering a new landmark")
+		return
+	if int(game.get("credits")) != survey_credits + 700:
+		_fail("Survey contract did not award its configured credit reward")
+		return
+	var survey_save: Dictionary = game.get("save_manager").call("load_world_data", String(game.get("world_id")))
+	if not survey_save.get("economy", {}).get("completed_contract_ids", []).has("planetary_survey_04"):
+		_fail("Survey contract completion was not persisted")
+		return
 	var survey_report := String(game.call("scan_planetary_surface", 180.0))
 	if not survey_report.contains("PLANETARY SURVEY") or not survey_report.contains("RESOURCE DEPOSITS"):
 		_fail("Planetary survey scanner did not return a structured surface report")

@@ -31,7 +31,8 @@ var completed_contract_ids: Array = []
 const CONTRACT_BOARD := [
 	{"id": "ore_survey_01", "title": "IRON FRONTIER", "description": "Deliver 5 Iron Ore to the ship cargo terminal.", "item": "iron_ore", "amount": 5, "reward": 450},
 	{"id": "crystal_sample_02", "title": "CRYSTAL RESEARCH", "description": "Deliver 3 Crystal samples to the ship cargo terminal.", "item": "crystal", "amount": 3, "reward": 600},
-	{"id": "copper_supply_03", "title": "COPPER SUPPLY RUN", "description": "Deliver 8 Copper Ore to the ship cargo terminal.", "item": "copper_ore", "amount": 8, "reward": 520}
+	{"id": "copper_supply_03", "title": "COPPER SUPPLY RUN", "description": "Deliver 8 Copper Ore to the ship cargo terminal.", "item": "copper_ore", "amount": 8, "reward": 520},
+	{"id": "planetary_survey_04", "title": "FRONTIER CARTOGRAPHY", "description": "Discover a new planetary landmark, then report to the ship cargo terminal.", "type": "survey", "amount": 1, "reward": 700}
 ]
 var resource_scan_elapsed := 0.0
 var landmark_scan_elapsed := 0.0
@@ -553,7 +554,10 @@ func accept_contract(contract_id: String) -> bool:
 	for contract in CONTRACT_BOARD:
 		if String(contract.get("id", "")) != contract_id:
 			continue
-		active_contracts.append(contract.duplicate(true))
+		var accepted_contract: Dictionary = contract.duplicate(true)
+		if String(accepted_contract.get("type", "delivery")) == "survey":
+			accepted_contract["starting_discoveries"] = discovered_landmarks.size()
+		active_contracts.append(accepted_contract)
 		if save_world():
 			return true
 		active_contracts.pop_back()
@@ -567,16 +571,22 @@ func deliver_contract(contract_id: String) -> bool:
 		var contract: Dictionary = active_contracts[index]
 		if String(contract.get("id", "")) != contract_id:
 			continue
+		var is_survey := String(contract.get("type", "delivery")) == "survey"
 		var item_id := String(contract.get("item", ""))
 		var amount := int(contract.get("amount", 0))
 		var manifest: Dictionary = ship_system.call("get_cargo_manifest")
-		if amount < 1 or int(manifest.get(item_id, 0)) < amount:
+		if is_survey:
+			if discovered_landmarks.size() <= int(contract.get("starting_discoveries", 0)):
+				return false
+		elif amount < 1 or int(manifest.get(item_id, 0)) < amount:
 			return false
+		var old_manifest := manifest.duplicate(true)
 		var old_credits := credits
-		manifest[item_id] = int(manifest[item_id]) - amount
-		if int(manifest[item_id]) <= 0:
-			manifest.erase(item_id)
-		ship_system.set("ship_cargo", manifest)
+		if not is_survey:
+			manifest[item_id] = int(manifest[item_id]) - amount
+			if int(manifest[item_id]) <= 0:
+				manifest.erase(item_id)
+			ship_system.set("ship_cargo", manifest)
 		credits += int(contract.get("reward", 0))
 		active_contracts.remove_at(index)
 		completed_contract_ids.append(contract_id)
@@ -586,8 +596,7 @@ func deliver_contract(contract_id: String) -> bool:
 		credits = old_credits
 		completed_contract_ids.erase(contract_id)
 		active_contracts.insert(index, contract)
-		manifest[item_id] = int(manifest.get(item_id, 0)) + amount
-		ship_system.set("ship_cargo", manifest)
+		ship_system.set("ship_cargo", old_manifest)
 		ship_system.call("save_ship")
 		return false
 	return false
