@@ -940,7 +940,9 @@ func _advance_crop_growth(delta: float) -> void:
 	for key_variant in crop_growth.keys():
 		var key := String(key_variant)
 		var position := _parse_coord(key)
-		if int(blocks.get(position, 0)) != 22:
+		# The loaded block dictionary is evicted with distant chunks. Sparse
+		# edit state is authoritative so crops keep their timers while unloaded.
+		if int(edits.get(key, -1)) != 22:
 			crop_growth.erase(key)
 			continue
 		crop_growth[key] = float(crop_growth[key]) + delta
