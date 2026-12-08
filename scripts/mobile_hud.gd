@@ -1896,9 +1896,9 @@ func _open_orbital_market(ship: Node) -> void:
 	buy_button.pressed.connect(func():
 		var item_id := String(item_picker.get_item_metadata(item_picker.selected))
 		var amount := int(amount_picker.value)
-		var purchased := int(main_node.call("buy_cargo", item_id, amount))
+		var cost_paid := int(main_node.call("buy_cargo", item_id, amount))
 		if is_instance_valid(status_label):
-			status_label.text = "Purchased %s ×%d for Frontier 01 delivery." % [item_id.replace("_", " "), purchased] if purchased > 0 else "Purchase denied: check credits, hold capacity, and terminal access."
+			status_label.text = "Purchased %s ×%d for %d CR." % [item_id.replace("_", " "), amount, cost_paid] if cost_paid > 0 else "Purchase denied: check credits, hold capacity, and terminal access."
 		refresh.call()
 	)
 	action_row.add_child(buy_button)
