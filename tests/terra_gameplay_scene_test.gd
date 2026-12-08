@@ -203,6 +203,33 @@ func _run_test() -> void:
 		_fail("Cargo hold accepted a transfer beyond its mass capacity")
 		return
 	ship_system.set("cargo_capacity_tonnes", 250.0)
+	var starting_credits := int(game.get("credits"))
+	if not bool(game.call("accept_contract", "ore_survey_01")):
+		_fail("Mission board could not accept an available resource delivery contract")
+		return
+	if bool(game.call("accept_contract", "ore_survey_01")):
+		_fail("Mission board allowed the same contract to be accepted twice")
+		return
+	var contract_cargo: Dictionary = ship_system.call("get_cargo_manifest")
+	contract_cargo["iron_ore"] = 5
+	ship_system.set("ship_cargo", contract_cargo)
+	if bool(game.call("deliver_contract", "ore_survey_01")):
+		_fail("A resource delivery contract was completed away from the cargo terminal")
+		return
+	player.global_position = ship_root.to_global(Vector3(4.0, 1.15, 12.0))
+	if not bool(game.call("deliver_contract", "ore_survey_01")):
+		_fail("A valid resource delivery contract could not be completed at the cargo terminal")
+		return
+	if int(game.get("credits")) != starting_credits + 450 or int(ship_system.call("get_cargo_manifest").get("iron_ore", 0)) != 0:
+		_fail("Contract delivery did not consume the shipment and award the correct credits")
+		return
+	if bool(game.call("accept_contract", "ore_survey_01")):
+		_fail("A completed contract could be accepted again for duplicate rewards")
+		return
+	var saved_economy: Dictionary = game.get("loaded_world_data").get("economy", {})
+	if int(saved_economy.get("credits", 0)) != int(game.get("credits")) or not saved_economy.get("completed_contract_ids", []).has("ore_survey_01"):
+		_fail("Credits and completed contract records were not persisted to the world save")
+		return
 	var survey_report := String(game.call("scan_planetary_surface", 180.0))
 	if not survey_report.contains("PLANETARY SURVEY") or not survey_report.contains("RESOURCE DEPOSITS"):
 		_fail("Planetary survey scanner did not return a structured surface report")
