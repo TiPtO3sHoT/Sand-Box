@@ -4,6 +4,31 @@ func _initialize() -> void:
 	call_deferred("_run_test")
 
 func _run_test() -> void:
+	var configured_scene := String(ProjectSettings.get_setting("application/run/main_scene", ""))
+	if configured_scene != "res://scenes/launcher.tscn":
+		_fail("Terra must boot through the world launcher, not directly into a legacy game mode")
+		return
+	var launcher_packed := load("res://scenes/launcher.tscn") as PackedScene
+	if launcher_packed == null:
+		_fail("The configured Terra launcher scene could not be loaded")
+		return
+	var launcher := launcher_packed.instantiate()
+	root.add_child(launcher)
+	var launcher_ready := false
+	for frame in range(600):
+		await process_frame
+		if bool(launcher.get("is_ready")):
+			launcher_ready = true
+			break
+		if launcher.call("current_error_visible"):
+			break
+	if not launcher_ready:
+		var failure := String(launcher.get("startup_failure"))
+		_fail("Terra launcher did not finish preparing the playable spacecraft world: " + failure)
+		return
+	launcher.queue_free()
+	await process_frame
+
 	var packed := load("res://scenes/main.tscn") as PackedScene
 	if packed == null:
 		_fail("Could not load scenes/main.tscn")
