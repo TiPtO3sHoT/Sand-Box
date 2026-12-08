@@ -32,7 +32,8 @@ const CONTRACT_BOARD := [
 	{"id": "ore_survey_01", "title": "IRON FRONTIER", "description": "Deliver 5 Iron Ore to the ship cargo terminal.", "item": "iron_ore", "amount": 5, "reward": 450},
 	{"id": "crystal_sample_02", "title": "CRYSTAL RESEARCH", "description": "Deliver 3 Crystal samples to the ship cargo terminal.", "item": "crystal", "amount": 3, "reward": 600},
 	{"id": "copper_supply_03", "title": "COPPER SUPPLY RUN", "description": "Deliver 8 Copper Ore to the ship cargo terminal.", "item": "copper_ore", "amount": 8, "reward": 520},
-	{"id": "planetary_survey_04", "title": "FRONTIER CARTOGRAPHY", "description": "Discover a new planetary landmark, then report to the ship cargo terminal.", "type": "survey", "amount": 1, "reward": 700}
+	{"id": "planetary_survey_04", "title": "FRONTIER CARTOGRAPHY", "description": "Discover a new planetary landmark, then report to the ship cargo terminal.", "type": "survey", "amount": 1, "reward": 700},
+	{"id": "orbital_relic_05", "title": "DEEP ORBIT RELIC", "description": "Recover 1 Ancient Artifact from planetary ruins and deliver it to the Frontier 01 exchange.", "item": "ancient_artifact", "amount": 1, "reward": 1200, "station_only": true}
 ]
 var resource_scan_elapsed := 0.0
 var landmark_scan_elapsed := 0.0
@@ -539,6 +540,7 @@ func get_contract_board() -> Array:
 		var entry: Dictionary = contract.duplicate(true)
 		entry["active"] = _is_contract_active(String(entry.get("id", "")))
 		entry["completed"] = completed_contract_ids.has(String(entry.get("id", "")))
+		entry["available"] = not bool(entry.get("station_only", false)) or (is_instance_valid(ship_system) and bool(ship_system.call("is_player_at_orbital_service", "missions")))
 		board.append(entry)
 	return board
 
@@ -554,6 +556,8 @@ func accept_contract(contract_id: String) -> bool:
 	for contract in CONTRACT_BOARD:
 		if String(contract.get("id", "")) != contract_id:
 			continue
+		if bool(contract.get("station_only", false)) and (not is_instance_valid(ship_system) or not bool(ship_system.call("is_player_at_orbital_service", "missions"))):
+			return false
 		var accepted_contract: Dictionary = contract.duplicate(true)
 		if String(accepted_contract.get("type", "delivery")) == "survey":
 			accepted_contract["starting_discoveries"] = discovered_landmarks.size()
