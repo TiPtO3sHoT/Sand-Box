@@ -153,7 +153,7 @@ func _run_test() -> void:
 		_fail("Could not plant a seed in prepared farmland.")
 		return
 	var crop_position := farm_spot + Vector3i.UP
-	var crop_key := game.call("_coord_key", crop_position)
+	var crop_key: String = String(game.call("_coord_key", crop_position))
 	game.call("_advance_crop_growth", 30.0)
 	if int(blocks.get(crop_position, 0)) != 22 or not game.get("crop_growth").has(crop_key):
 		_fail("A planted crop did not retain its growing stage and timer.")
