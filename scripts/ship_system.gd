@@ -237,7 +237,7 @@ func use_airlock() -> bool:
 	var prompt := get_airlock_prompt()
 	if prompt.is_empty():
 		return false
-	if _current_altitude() > 2.5 or velocity.length() > 1.5 or landing_state != "LANDED":
+	if not orbital_station_docked and (_current_altitude() > 2.5 or velocity.length() > 1.5 or landing_state != "LANDED"):
 		ship_status_changed.emit("Airlock interlock: land the ship and stop all movement first.")
 		return false
 	match prompt:
@@ -245,9 +245,13 @@ func use_airlock() -> bool:
 			_set_airlock_open(true)
 		"EXIT SHIP":
 			player.global_position = ship_root.to_global(Vector3(18.5, 1.15, 0.0))
+			docked_player_attached = false
 			ship_status_changed.emit("EVA initiated. You are outside the vessel.")
 		"BOARD SHIP":
 			player.global_position = ship_root.to_global(Vector3(10.5, 1.15, 0.0))
+			if orbital_station_docked:
+				docked_player_local_transform = ship_root.global_transform.affine_inverse() * player.global_transform
+				docked_player_attached = true
 			_set_airlock_open(false)
 	return true
 
@@ -282,6 +286,14 @@ const ORBITAL_STATION_DOCK_RANGE := 240.0
 const ORBITAL_STATION_RELATIVE_SPEED_LIMIT := 12.0
 var orbital_station: Node3D
 var orbital_station_docked := false
+var orbital_station_services: Dictionary = {}
+var orbital_station_orbit_angle := 0.0
+var orbital_station_orbit_radius := 0.0
+var orbital_station_angular_speed := 0.0
+var docked_ship_local_transform := Transform3D.IDENTITY
+var docked_player_local_transform := Transform3D.IDENTITY
+var docked_player_attached := false
+var docked_previous_landing_state := "AIRBORNE"
 
 func _build_orbital_station() -> void:
 	# A compact, high-contrast orbital hub on the planet's equatorial reference orbit.
@@ -290,7 +302,21 @@ func _build_orbital_station() -> void:
 	orbital_station.position = ORBITAL_STATION_POSITION
 	add_child(orbital_station)
 	_add_box(orbital_station, "StationSpine", Vector3(28.0, 12.0, 210.0), Vector3.ZERO, Color(0.12, 0.19, 0.27), false)
-	_add_box(orbital_station, "CentralHabitat", Vector3(105.0, 30.0, 74.0), Vector3(0.0, 18.0, 0.0), Color(0.18, 0.29, 0.38), false)
+	# Docking deck and enclosed habitat are walkable, collision-backed station spaces.
+	_add_box(orbital_station, "DockingDeck", Vector3(150.0, 2.0, 18.0), Vector3(-115.0, -1.0, -55.0), Color(0.12, 0.23, 0.29), true)
+	_add_box(orbital_station, "HabitatConnectorDeck", Vector3(18.0, 2.0, 70.0), Vector3(-50.0, -1.0, -20.0), Color(0.12, 0.23, 0.29), true)
+	_add_box(orbital_station, "HabitatFloor", Vector3(105.0, 2.0, 74.0), Vector3(0.0, -1.0, 0.0), Color(0.16, 0.24, 0.30), true)
+	_add_box(orbital_station, "HabitatRoof", Vector3(105.0, 2.0, 74.0), Vector3(0.0, 33.0, 0.0), Color(0.18, 0.29, 0.38), false)
+	_add_box(orbital_station, "HabitatNorthWall", Vector3(105.0, 30.0, 2.0), Vector3(0.0, 17.0, -36.0), Color(0.18, 0.29, 0.38), true)
+	_add_box(orbital_station, "HabitatSouthWall", Vector3(105.0, 30.0, 2.0), Vector3(0.0, 17.0, 36.0), Color(0.18, 0.29, 0.38), true)
+	_add_box(orbital_station, "HabitatEastWall", Vector3(2.0, 30.0, 74.0), Vector3(51.0, 17.0, 0.0), Color(0.18, 0.29, 0.38), true)
+	_add_box(orbital_station, "HabitatWestWallFore", Vector3(2.0, 30.0, 20.0), Vector3(-51.0, 17.0, -27.0), Color(0.18, 0.29, 0.38), true)
+	_add_box(orbital_station, "HabitatWestWallAft", Vector3(2.0, 30.0, 20.0), Vector3(-51.0, 17.0, 27.0), Color(0.18, 0.29, 0.38), true)
+	_add_box(orbital_station, "DockingDeckRailNorth", Vector3(150.0, 4.0, 1.0), Vector3(-115.0, 1.0, -64.0), Color(0.25, 0.43, 0.50), true)
+	_add_box(orbital_station, "DockingDeckRailSouth", Vector3(150.0, 4.0, 1.0), Vector3(-115.0, 1.0, -46.0), Color(0.25, 0.43, 0.50), true)
+	_build_orbital_service_console("market", "TRADE / CARGO EXCHANGE", Vector3(-25.0, 1.5, -20.0), Color(0.18, 0.68, 0.82))
+	_build_orbital_service_console("engineering", "FUEL / HULL ENGINEERING", Vector3(-25.0, 1.5, 0.0), Color(0.92, 0.62, 0.20))
+	_build_orbital_service_console("missions", "CONTRACTS / MISSION BOARD", Vector3(-25.0, 1.5, 20.0), Color(0.45, 0.78, 0.43))
 	_add_box(orbital_station, "PortDockArm", Vector3(150.0, 10.0, 24.0), Vector3(-105.0, 4.0, -55.0), Color(0.22, 0.32, 0.39), false)
 	_add_box(orbital_station, "StarboardDockArm", Vector3(150.0, 10.0, 24.0), Vector3(105.0, 4.0, 55.0), Color(0.22, 0.32, 0.39), false)
 	_add_box(orbital_station, "PortLandingPad", Vector3(92.0, 5.0, 92.0), Vector3(-190.0, -3.0, -55.0), Color(0.08, 0.22, 0.29), false)
@@ -315,16 +341,68 @@ func _build_orbital_station() -> void:
 	station_label.position = Vector3(0.0, 43.0, 0.0)
 	station_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	orbital_station.add_child(station_label)
+	var planet_center := Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0)
+	orbital_station_orbit_radius = (orbital_station.position - planet_center).length()
+	orbital_station_angular_speed = sqrt(PLANET_MU_UNITS / pow(orbital_station_orbit_radius, 3.0))
+
+func _build_orbital_service_console(service_id: String, title: String, at: Vector3, tint: Color) -> void:
+	var console := Node3D.new()
+	console.name = "Service_" + service_id
+	console.position = at
+	orbital_station.add_child(console)
+	_add_box(console, "ConsoleBody", Vector3(6.0, 3.0, 3.0), Vector3.ZERO, Color(0.07, 0.12, 0.17), true)
+	var screen := MeshInstance3D.new()
+	var screen_mesh := BoxMesh.new()
+	screen_mesh.size = Vector3(4.8, 1.4, 0.18)
+	screen.mesh = screen_mesh
+	screen.position = Vector3(0.0, 0.3, -1.6)
+	var screen_material := StandardMaterial3D.new()
+	screen_material.albedo_color = tint
+	screen_material.emission_enabled = true
+	screen_material.emission = tint * 0.45
+	screen.material_override = screen_material
+	console.add_child(screen)
+	var label := Label3D.new()
+	label.text = title
+	label.font_size = 24
+	label.modulate = Color(0.78, 0.91, 0.96)
+	label.position = Vector3(0.0, 3.0, 0.0)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	console.add_child(label)
+	orbital_station_services[service_id] = console
+
+func _advance_orbital_station(delta: float) -> Transform3D:
+	if not is_instance_valid(orbital_station) or delta <= 0.0:
+		return Transform3D.IDENTITY
+	var previous_transform := orbital_station.global_transform
+	orbital_station_orbit_angle -= orbital_station_angular_speed * delta
+	var radial := Vector3(0.0, orbital_station_orbit_radius, 0.0).rotated(Vector3.BACK, orbital_station_orbit_angle)
+	orbital_station.position = Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0) + radial
+	orbital_station.rotation = Vector3(0.0, 0.0, orbital_station_orbit_angle)
+	return orbital_station.global_transform * previous_transform.affine_inverse()
+
+func get_orbital_station_velocity() -> Vector3:
+	if not is_instance_valid(orbital_station):
+		return Vector3.ZERO
+	var radial := orbital_station.global_position - Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0)
+	var tangent := Vector3.FORWARD.cross(radial.normalized()).normalized()
+	return tangent * sqrt(PLANET_MU_UNITS / maxf(radial.length(), 1.0))
+
+func is_player_at_orbital_service(service_id: String, max_distance: float = 6.0) -> bool:
+	if not is_instance_valid(player) or not orbital_station_services.has(service_id):
+		return false
+	var console := orbital_station_services[service_id] as Node3D
+	return is_instance_valid(console) and player.global_position.distance_to(console.global_position) <= max_distance
 
 func get_orbital_station_status() -> Dictionary:
 	if not is_instance_valid(orbital_station) or not is_instance_valid(ship_root):
 		return {"available": false, "distance": -1.0, "relative_speed": -1.0, "can_dock": false, "docked": false}
 	var distance := ship_root.global_position.distance_to(orbital_station.global_position)
-	var radial := orbital_station.global_position - Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0)
-	var station_velocity := Vector3.FORWARD.cross(radial.normalized()) * sqrt(PLANET_MU_UNITS / maxf(radial.length(), 1.0))
-	var relative_speed := (velocity - station_velocity).length()
+	var station_velocity := get_orbital_station_velocity()
+	var relative_speed := 0.0 if orbital_station_docked else (velocity - station_velocity).length()
 	var stable_orbit := orbit_hold_enabled and environment_mode == "space"
-	return {"available": true, "distance": distance, "relative_speed": relative_speed, "can_dock": stable_orbit and distance <= ORBITAL_STATION_DOCK_RANGE and relative_speed <= ORBITAL_STATION_RELATIVE_SPEED_LIMIT and landing_state != "HARD LANDING", "docked": orbital_station_docked, "station": "FRONTIER 01"}
+	var crew_secured := is_player_inside_ship()
+	return {"available": true, "distance": distance, "relative_speed": relative_speed, "can_dock": stable_orbit and crew_secured and distance <= ORBITAL_STATION_DOCK_RANGE and relative_speed <= ORBITAL_STATION_RELATIVE_SPEED_LIMIT and landing_state != "HARD LANDING", "docked": orbital_station_docked, "station": "FRONTIER 01"}
 
 func request_orbital_docking() -> bool:
 	var status := get_orbital_station_status()
@@ -333,8 +411,17 @@ func request_orbital_docking() -> bool:
 	if not bool(status.get("can_dock", false)):
 		ship_status_changed.emit("Docking denied: enter stable orbit, close to the station, and match orbital velocity.")
 		return false
+	var crew_local_transform := ship_root.global_transform.affine_inverse() * player.global_transform
+	docked_previous_landing_state = landing_state
+	docked_ship_local_transform = Transform3D(Basis.IDENTITY, Vector3(-190.0, 0.0, -55.0))
+	docked_player_local_transform = crew_local_transform
+	docked_player_attached = true
 	orbital_station_docked = true
-	velocity = Vector3.ZERO
+	ship_root.global_transform = orbital_station.global_transform * docked_ship_local_transform
+	player.global_transform = ship_root.global_transform * docked_player_local_transform
+	landing_state = "LANDED"
+	orbit_hold_enabled = false
+	velocity = get_orbital_station_velocity()
 	manual_forward = 0.0
 	manual_vertical = 0.0
 	manual_yaw = 0.0
@@ -344,12 +431,15 @@ func request_orbital_docking() -> bool:
 	return true
 
 func undock_from_orbital_station() -> bool:
-	if not orbital_station_docked:
+	if not orbital_station_docked or not is_player_inside_ship():
+		ship_status_changed.emit("Undocking denied: crew must be aboard the vessel.")
 		return false
-	var radial := orbital_station.global_position - Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0)
-	var tangent := Vector3.FORWARD.cross(radial.normalized()).normalized()
-	velocity = tangent * sqrt(PLANET_MU_UNITS / maxf(radial.length(), 1.0))
+	velocity = get_orbital_station_velocity()
 	orbital_station_docked = false
+	docked_player_attached = false
+	orbit_hold_enabled = true
+	environment_mode = "space"
+	landing_state = docked_previous_landing_state if docked_previous_landing_state != "LANDED" else "AIRBORNE"
 	ship_status_changed.emit("Docking clamps released. Orbital flight controls restored.")
 	return true
 
@@ -507,6 +597,16 @@ func toggle_engine() -> void:
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(ship_root):
+		return
+	var station_delta := _advance_orbital_station(delta)
+	if orbital_station_docked and is_instance_valid(orbital_station):
+		ship_root.global_transform = orbital_station.global_transform * docked_ship_local_transform
+		if is_instance_valid(player):
+			if docked_player_attached:
+				player.global_transform = ship_root.global_transform * docked_player_local_transform
+			else:
+				player.global_transform = station_delta * player.global_transform
+		velocity = get_orbital_station_velocity()
 		return
 	var old_position := ship_root.global_position
 	if environment_mode == "surface" and manual_vertical > 0.1 and engine_online and fuel_kg > 0.0:
@@ -776,14 +876,14 @@ func _refresh_upgrade_visuals() -> void:
 		_add_box(modules, "CargoPod_%d" % index, Vector3(3.8, 2.8, 4.5), Vector3(side, 1.8, 19.0 + row * 5.5), Color(0.38, 0.31, 0.20), false)
 
 func can_access_cargo_terminal() -> bool:
-	if orbital_station_docked:
+	if orbital_station_docked and (is_player_inside_ship() or is_player_at_orbital_service("market")):
 		return true
 	if not is_player_inside_ship():
 		return false
 	return String(get_nearby_station().get("id", "")) == "cargo"
 
 func can_access_engineering_terminal() -> bool:
-	if orbital_station_docked:
+	if orbital_station_docked and (is_player_inside_ship() or is_player_at_orbital_service("engineering")):
 		return true
 	if not is_player_inside_ship():
 		return false
