@@ -1903,9 +1903,8 @@ func _open_ship_cargo_menu(ship: Node) -> void:
 	var inventory: Dictionary = survival_node.get("inventory")
 	var cargo_items := ["wood", "stone", "sand", "clay", "soil", "iron_ore", "coal", "gold_ore", "crystal", "copper_ore", "sea_glass", "pearl", "abyssal_crystal", "glow_kelp", "ancient_artifact", "wood_plank", "stone_brick"]
 	for item_id in cargo_items:
-		if inventory.has(item_id):
-			item_picker.add_item(String(item_id).replace("_", " ").to_upper())
-			item_picker.set_item_metadata(item_picker.item_count - 1, item_id)
+		item_picker.add_item(String(item_id).replace("_", " ").to_upper())
+		item_picker.set_item_metadata(item_picker.item_count - 1, item_id)
 	layout.add_child(item_picker)
 	var amount := SpinBox.new()
 	amount.min_value = 1
@@ -1952,6 +1951,19 @@ func _open_ship_cargo_menu(ship: Node) -> void:
 		refresh_manifest.call()
 	)
 	actions.add_child(sell_button)
+	var buy_button := Button.new()
+	buy_button.text = "BUY TO SHIP"
+	buy_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buy_button.pressed.connect(func():
+		if not is_instance_valid(main_node):
+			return
+		var item_id := String(item_picker.get_item_metadata(item_picker.selected))
+		var total_cost := int(main_node.call("buy_cargo", item_id, int(amount.value)))
+		if is_instance_valid(status_label):
+			status_label.text = "Purchased cargo for %d CR." % total_cost if total_cost > 0 else "Purchase blocked. Check credits, hold capacity, and terminal access."
+		refresh_manifest.call()
+	)
+	actions.add_child(buy_button)
 	var close_button := Button.new()
 	close_button.text = "CLOSE CARGO HOLD"
 	close_button.pressed.connect(func(): window.queue_free())
