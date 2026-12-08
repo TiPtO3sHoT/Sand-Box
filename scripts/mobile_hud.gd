@@ -44,6 +44,7 @@ var selected_inventory_item := ""
 var action_button: Button
 var camera_button: Button
 var nearby_ship_station_id := ""
+var nearby_orbital_service_id := ""
 var nearby_airlock_prompt := ""
 var eva_oxygen_label: Label
 var eva_oxygen_meter: ProgressBar
@@ -1314,6 +1315,9 @@ func _interact() -> void:
 		if bool(ship.call("activate_station", nearby_ship_station_id)):
 			_open_ship_command_menu()
 			return
+	if is_instance_valid(ship) and not nearby_orbital_service_id.is_empty():
+		_open_orbital_station_service(nearby_orbital_service_id, ship)
+		return
 	if survival:
 		survival.call("interact")
 
@@ -1834,6 +1838,137 @@ func _open_ship_command_menu() -> void:
 	call_deferred("_focus_first_window_control", window)
 
 
+func _open_orbital_station_service(service_id: String, ship: Node) -> void:
+	match service_id:
+		"market":
+			_open_orbital_market(ship)
+		"engineering":
+			_open_orbital_engineering(ship)
+		"missions":
+			_open_contract_board(ship)
+
+func _open_orbital_market(ship: Node) -> void:
+	if not is_instance_valid(main_node):
+		return
+	var window := Window.new()
+	window.title = "FRONTIER 01  •  TRADE EXCHANGE"
+	window.size = Vector2i(560, 500)
+	window.min_size = Vector2i(440, 400)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 10)
+	window.add_child(layout)
+	var heading := Label.new()
+	heading.text = "COMMODITIES MARKET"
+	heading.add_theme_font_size_override("font_size", 22)
+	layout.add_child(heading)
+	var wallet := Label.new()
+	layout.add_child(wallet)
+	var item_picker := OptionButton.new()
+	item_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var catalog := ["wood", "stone", "sand", "clay", "soil", "iron_ore", "coal", "gold_ore", "crystal", "copper_ore", "sea_glass", "pearl", "abyssal_crystal", "glow_kelp", "ancient_artifact", "wood_plank", "stone_brick"]
+	for item_id in catalog:
+		item_picker.add_item(item_id.replace("_", " ").to_upper())
+		item_picker.set_item_metadata(item_picker.item_count - 1, item_id)
+	layout.add_child(item_picker)
+	var amount_picker := SpinBox.new()
+	amount_picker.min_value = 1
+	amount_picker.max_value = 500
+	amount_picker.step = 1
+	amount_picker.value = 10
+	layout.add_child(amount_picker)
+	var quote := Label.new()
+	layout.add_child(quote)
+	var manifest := Label.new()
+	manifest.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	manifest.custom_minimum_size = Vector2(0, 100)
+	layout.add_child(manifest)
+	var refresh := func() -> void:
+		wallet.text = "AVAILABLE CREDITS: %d CR" % int(main_node.get("credits"))
+		manifest.text = String(ship.call("get_cargo_status_report"))
+		var item_id := String(item_picker.get_item_metadata(item_picker.selected))
+		var unit_price := int(main_node.call("get_cargo_market_price", item_id))
+		quote.text = "UNIT PRICE: %d CR   •   ORDER TOTAL: %d CR" % [unit_price, unit_price * int(amount_picker.value)]
+	var action_row := HBoxContainer.new()
+	layout.add_child(action_row)
+	var buy_button := Button.new()
+	buy_button.text = "BUY TO SHIP"
+	buy_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buy_button.pressed.connect(func():
+		var item_id := String(item_picker.get_item_metadata(item_picker.selected))
+		var amount := int(amount_picker.value)
+		var cost_paid := int(main_node.call("buy_cargo", item_id, amount))
+		if is_instance_valid(status_label):
+			status_label.text = "Purchased %s ×%d for %d CR." % [item_id.replace("_", " "), amount, cost_paid] if cost_paid > 0 else "Purchase denied: check credits, hold capacity, and terminal access."
+		refresh.call()
+	)
+	action_row.add_child(buy_button)
+	var sell_button := Button.new()
+	sell_button.text = "SELL FROM SHIP"
+	sell_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sell_button.pressed.connect(func():
+		var item_id := String(item_picker.get_item_metadata(item_picker.selected))
+		var amount := int(amount_picker.value)
+		var earned := int(main_node.call("sell_cargo", item_id, amount))
+		if is_instance_valid(status_label):
+			status_label.text = "Cargo sold for %d credits." % earned if earned > 0 else "Sale denied: selected cargo is not available in the hold."
+		refresh.call()
+	)
+	action_row.add_child(sell_button)
+	item_picker.item_selected.connect(func(_index: int): refresh.call())
+	amount_picker.value_changed.connect(func(_value: float): refresh.call())
+	var close_button := Button.new()
+	close_button.text = "CLOSE MARKET"
+	close_button.pressed.connect(func(): window.queue_free())
+	layout.add_child(close_button)
+	refresh.call()
+	add_child(window)
+	window.popup_centered()
+
+func _open_orbital_engineering(ship: Node) -> void:
+	if not is_instance_valid(main_node):
+		return
+	var window := Window.new()
+	window.title = "FRONTIER 01  •  ENGINEERING SERVICES"
+	window.size = Vector2i(480, 360)
+	window.min_size = Vector2i(400, 300)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 12)
+	window.add_child(layout)
+	var heading := Label.new()
+	heading.text = "FUEL & HULL SERVICE BAY"
+	heading.add_theme_font_size_override("font_size", 21)
+	layout.add_child(heading)
+	var readout := Label.new()
+	readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(readout)
+	var refresh := func() -> void:
+		readout.text = "FUEL: %.0f / 750,000 KG\nHULL INTEGRITY: %.0f%%\nCREDITS: %d CR" % [float(ship.get("fuel_kg")), float(ship.get("hull_integrity")), int(main_node.get("credits"))]
+	var fuel_button := Button.new()
+	fuel_button.text = "REFUEL +50,000 KG  •  50 CR"
+	fuel_button.pressed.connect(func():
+		var success := bool(main_node.call("purchase_ship_fuel", 50000.0))
+		if is_instance_valid(status_label):
+			status_label.text = "Fuel transfer complete." if success else "Refuel unavailable: check credits and tank capacity."
+		refresh.call()
+	)
+	layout.add_child(fuel_button)
+	var repair_button := Button.new()
+	repair_button.text = "REPAIR +10% HULL  •  50 CR"
+	repair_button.pressed.connect(func():
+		var success := bool(main_node.call("purchase_hull_repair", 10.0))
+		if is_instance_valid(status_label):
+			status_label.text = "Hull repair complete." if success else "Repair unavailable: check credits and hull integrity."
+		refresh.call()
+	)
+	layout.add_child(repair_button)
+	var close_button := Button.new()
+	close_button.text = "CLOSE ENGINEERING"
+	close_button.pressed.connect(func(): window.queue_free())
+	layout.add_child(close_button)
+	refresh.call()
+	add_child(window)
+	window.popup_centered()
+
 func _open_contract_board(ship: Node) -> void:
 	if not is_instance_valid(main_node):
 		return
@@ -2044,11 +2179,14 @@ func _process(delta: float) -> void:
 		return
 	var ship_for_prompt: Node = main_node.get("ship_system") if is_instance_valid(main_node) else null
 	nearby_ship_station_id = ""
+	nearby_orbital_service_id = ""
 	nearby_airlock_prompt = ""
 	if is_instance_valid(ship_for_prompt):
 		nearby_airlock_prompt = String(ship_for_prompt.call("get_airlock_prompt"))
 		var nearby_station: Dictionary = ship_for_prompt.call("get_nearby_station")
 		nearby_ship_station_id = String(nearby_station.get("id", ""))
+		var orbital_service: Dictionary = ship_for_prompt.call("get_nearby_orbital_service")
+		nearby_orbital_service_id = String(orbital_service.get("id", ""))
 	if is_instance_valid(camera_button) and is_instance_valid(main_node):
 		var camera_mode := String(main_node.call("get_camera_mode"))
 		camera_button.text = "1ST" if camera_mode == "FIRST PERSON" else ("SHIP" if camera_mode == "SHIP EXTERIOR" else "3RD")
@@ -2060,6 +2198,10 @@ func _process(delta: float) -> void:
 		elif not nearby_ship_station_id.is_empty():
 			action_button.text = "USE CONSOLE"
 			action_button.tooltip_text = String((ship_for_prompt.call("get_nearby_station")).get("title", "Ship station"))
+		elif not nearby_orbital_service_id.is_empty():
+			var orbital_service: Dictionary = ship_for_prompt.call("get_nearby_orbital_service")
+			action_button.text = "OPEN " + nearby_orbital_service_id.to_upper()
+			action_button.tooltip_text = String(orbital_service.get("title", "Frontier 01 service"))
 		else:
 			action_button.text = "USE TOOL"
 			action_button.tooltip_text = "Use equipped tool"

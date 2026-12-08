@@ -394,6 +394,24 @@ func is_player_at_orbital_service(service_id: String, max_distance: float = 6.0)
 	var console := orbital_station_services[service_id] as Node3D
 	return is_instance_valid(console) and player.global_position.distance_to(console.global_position) <= max_distance
 
+func get_nearby_orbital_service(max_distance: float = 6.0) -> Dictionary:
+	if not orbital_station_docked or not is_instance_valid(player):
+		return {}
+	var titles := {"market": "TRADE / CARGO EXCHANGE", "engineering": "FUEL / HULL ENGINEERING", "missions": "CONTRACTS / MISSION BOARD"}
+	var nearest_id := ""
+	var nearest_distance := max_distance
+	for service_id in orbital_station_services:
+		var console := orbital_station_services[service_id] as Node3D
+		if not is_instance_valid(console):
+			continue
+		var distance := player.global_position.distance_to(console.global_position)
+		if distance <= nearest_distance:
+			nearest_distance = distance
+			nearest_id = String(service_id)
+	if nearest_id.is_empty():
+		return {}
+	return {"id": nearest_id, "title": String(titles.get(nearest_id, nearest_id.to_upper())), "distance": nearest_distance}
+
 func get_orbital_station_status() -> Dictionary:
 	if not is_instance_valid(orbital_station) or not is_instance_valid(ship_root):
 		return {"available": false, "distance": -1.0, "relative_speed": -1.0, "can_dock": false, "docked": false}
