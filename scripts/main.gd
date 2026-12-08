@@ -5,6 +5,7 @@ var world: Node3D
 var ship_system: Node3D
 var ship_external_camera: Camera3D
 var ship_camera_active := false
+var player_first_person := false
 var ship_camera_yaw := 0.0
 var ship_camera_pitch := 0.28
 var ship_camera_distance := 112.0
@@ -671,19 +672,38 @@ func _unhandled_input(event: InputEvent) -> void:
 		ship_camera_pitch = clampf(ship_camera_pitch + event.relative.y * 0.003, -0.05, 1.05)
 
 func _toggle_camera() -> void:
-	ship_camera_active = not ship_camera_active
 	var player_camera := player.get_node_or_null("CameraPivot/Camera3D") as Camera3D
-	if ship_camera_active:
+	if not player_first_person and not ship_camera_active:
+		player_first_person = true
+		if is_instance_valid(player_camera):
+			player_camera.position = Vector3(0.0, 1.78, -0.43)
+			player_camera.rotation = Vector3.ZERO
+			player_camera.fov = 82.0
+			player_camera.current = true
+	elif player_first_person:
+		player_first_person = false
+		ship_camera_active = true
 		if is_instance_valid(player_camera):
 			player_camera.current = false
 		if is_instance_valid(ship_external_camera):
 			ship_external_camera.current = true
 			_update_ship_external_camera()
 	else:
+		ship_camera_active = false
 		if is_instance_valid(ship_external_camera):
 			ship_external_camera.current = false
 		if is_instance_valid(player_camera):
+			player_camera.position = Vector3(0.0, 0.15, 4.2)
+			player_camera.rotation_degrees = Vector3(-8.0, 0.0, 0.0)
+			player_camera.fov = 68.0
 			player_camera.current = true
+
+func get_camera_mode() -> String:
+	if player_first_person:
+		return "FIRST PERSON"
+	if ship_camera_active:
+		return "SHIP EXTERIOR"
+	return "THIRD PERSON"
 
 func _update_ship_external_camera() -> void:
 	if not ship_camera_active or not is_instance_valid(ship_external_camera) or not is_instance_valid(ship_system):
