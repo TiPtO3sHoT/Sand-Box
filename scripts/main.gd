@@ -516,6 +516,64 @@ func _update_resource_discoveries() -> void:
 	if changed:
 		save_world()
 
+func scan_planetary_surface(radius: float = 180.0) -> String:
+	if not is_instance_valid(player) or not is_instance_valid(world):
+		return "PLANETARY SURVEY\nScanner unavailable: planetary systems are offline."
+	var scan_radius := clampf(radius, 24.0, 5000.0)
+	var known_resources: Dictionary = {}
+	for entry in discovered_resources:
+		if entry is Dictionary:
+			known_resources[String(entry.get("id", ""))] = true
+	var resource_counts: Dictionary = {}
+	var resource_total := 0
+	var changed := false
+	for entry in world.call("get_resource_nodes_near", player.global_position, scan_radius):
+		if not entry is Dictionary:
+			continue
+		var object_id := String(entry.get("id", ""))
+		if object_id.is_empty() or bool(world.call("is_object_depleted", object_id)):
+			continue
+		var resource_type := String(entry.get("type", "unknown"))
+		resource_counts[resource_type] = int(resource_counts.get(resource_type, 0)) + 1
+		resource_total += 1
+		if not known_resources.has(object_id):
+			discovered_resources.append(entry.duplicate(true))
+			known_resources[object_id] = true
+			changed = true
+	var known_landmarks: Dictionary = {}
+	for entry in discovered_landmarks:
+		if entry is Dictionary:
+			known_landmarks[String(entry.get("id", ""))] = true
+	var landmark_total := 0
+	var new_landmarks := 0
+	for entry in world.call("get_landmarks_near", player.global_position, scan_radius):
+		if not entry is Dictionary:
+			continue
+		var landmark_id := String(entry.get("id", ""))
+		if landmark_id.is_empty():
+			continue
+		landmark_total += 1
+		if not known_landmarks.has(landmark_id):
+			discovered_landmarks.append(entry.duplicate(true))
+			known_landmarks[landmark_id] = true
+			new_landmarks += 1
+			changed = true
+	if changed:
+		save_world()
+	var lines: Array[String] = [
+		"PLANETARY SURVEY  •  RADIUS %.0f m" % scan_radius,
+		"RESOURCE DEPOSITS: %d  •  LANDMARKS: %d  •  NEW LANDMARKS: %d" % [resource_total, landmark_total, new_landmarks]
+	]
+	var resource_types: Array = resource_counts.keys()
+	resource_types.sort()
+	for resource_type in resource_types:
+		lines.append("%s  ×%d" % [String(resource_type).replace("_", " ").to_upper(), int(resource_counts[resource_type])])
+	if resource_total == 0:
+		lines.append("No active deposits detected in the loaded survey radius.")
+	if landmark_total == 0:
+		lines.append("No landmarks detected in the loaded survey radius.")
+	return "\n".join(lines)
+
 func add_map_marker(marker_name: String) -> bool:
 	var clean_name := marker_name.strip_edges()
 	if clean_name.is_empty() or map_markers.size() >= 20 or not is_instance_valid(player):
