@@ -426,21 +426,20 @@ func _build_chunk(coord: Vector2i) -> void:
 	visual.set_meta("generated_face_count",generated_face_count)
 	root.set_meta("generated_face_count",generated_face_count)
 	root.add_child(visual)
-	if rendering_available:
-		for x in range(CHUNK):
-			for z in range(CHUNK):
-				for y in range(WORLD_HEIGHT + 6):
-					var light_position := Vector3i(coord.x * CHUNK + x, y, coord.y * CHUNK + z)
-					if int(blocks.get(light_position, 0)) != 29:
-						continue
-					var glow := OmniLight3D.new()
-					glow.name = "SporeLanternGlow"
-					glow.position = Vector3(x + 0.5, y + 0.55, z + 0.5)
-					glow.light_color = Color(0.22, 1.0, 0.72)
-					glow.light_energy = 1.35
-					glow.omni_range = 7.0
-					glow.shadow_enabled = false
-					root.add_child(glow)
+	for x in range(CHUNK):
+		for z in range(CHUNK):
+			for y in range(WORLD_HEIGHT + 6):
+				var light_position := Vector3i(coord.x * CHUNK + x, y, coord.y * CHUNK + z)
+				if int(blocks.get(light_position, 0)) != 29:
+					continue
+				var glow := OmniLight3D.new()
+				glow.name = "SporeLanternGlow"
+				glow.position = Vector3(x + 0.5, y + 0.55, z + 0.5)
+				glow.light_color = Color(0.22, 1.0, 0.72)
+				glow.light_energy = 1.35
+				glow.omni_range = 7.0
+				glow.shadow_enabled = false
+				root.add_child(glow)
 	if not vertices_by_id.is_empty():
 		var collision_faces := PackedVector3Array()
 		for id in vertices_by_id.keys():
