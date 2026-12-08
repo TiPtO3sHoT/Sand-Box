@@ -26,7 +26,7 @@ const BLOCK_COLORS := {
 	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25)
 }
 const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch"}
-const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit"}
+const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit",16:"Raw Meat"}
 
 var world_seed := 0
 var blocks: Dictionary = {}
@@ -54,6 +54,8 @@ var hunger := 20.0
 var survival_timer := 0.0
 var mob_attack_cooldown := 0.0
 var mobs: Array[CharacterBody3D] = []
+var animals: Array[CharacterBody3D] = []
+var defeated_animals: Dictionary = {}
 var touch_move := Vector2.ZERO
 var move_origin := Vector2.ZERO
 var look_finger := -1
@@ -89,6 +91,7 @@ func _ready() -> void:
 	_build_player()
 	_build_hud()
 	_spawn_mobs()
+	_spawn_animals()
 	_update_hud()
 
 func _process(delta: float) -> void:
@@ -140,6 +143,7 @@ func _physics_process(delta: float) -> void:
 		player.velocity.y = 7.0
 	player.move_and_slide()
 	_update_mobs(delta)
+	_update_animals(delta)
 	if health <= 0.0:
 		player.global_position = Vector3(0,_terrain_height(0,0)+3.0,0)
 		player.velocity = Vector3.ZERO
@@ -684,7 +688,7 @@ func _mark_save() -> void:
 	save_elapsed = 0.0
 
 func _save_world() -> void:
-	var data := {"seed":world_seed,"edits":edits,"inventory":inventory,"day":day_clock,"health":health,"hunger":hunger,"player":[player.position.x,player.position.y,player.position.z] if is_instance_valid(player) else [0,12,0]}
+	var data := {"seed":world_seed,"edits":edits,"inventory":inventory,"day":day_clock,"health":health,"hunger":hunger,"player":[player.position.x,player.position.y,player.position.z] if is_instance_valid(player) else [0,12,0],"defeated_animals":defeated_animals.keys()}
 	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -710,6 +714,10 @@ func _load_world() -> void:
 	var saved_inventory: Variant = parsed.get("inventory",{})
 	if saved_inventory is Dictionary:
 		for key in saved_inventory.keys(): inventory[int(key)] = int(saved_inventory[key])
+	var saved_defeated: Variant = parsed.get("defeated_animals", [])
+	if saved_defeated is Array:
+		for animal_id in saved_defeated:
+			defeated_animals[String(animal_id)] = true
 	day_clock = float(parsed.get("day",0.25))
 	health = clampf(float(parsed.get("health",20.0)),0.0,20.0)
 	hunger = clampf(float(parsed.get("hunger",20.0)),0.0,20.0)
@@ -750,7 +758,7 @@ func _toggle_inventory() -> void:
 func _update_inventory_panel() -> void:
 	if not is_instance_valid(inventory_label): return
 	var lines := []
-	for id in range(1,16):
+	for id in range(1,17):
 		var label := String(ITEM_NAMES.get(id,"Unknown"))
 		lines.append("%s: %d" % [label,int(inventory.get(id,0))])
 	inventory_label.text = "\n".join(lines)
@@ -888,18 +896,124 @@ func _attack_target() -> void:
 	var origin := camera.global_position
 	var query := PhysicsRayQueryParameters3D.create(origin,origin-camera.global_basis.z*3.0)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty(): return
+	if hit.is_empty():
+		return
 	var target: Object = hit.get("collider")
-	if not is_instance_valid(target) or not target is CharacterBody3D or not target.has_meta("health"): return
-	var hp := int(target.get_meta("health"))-1
+	if not is_instance_valid(target) or not target is CharacterBody3D or not target.has_meta("health"):
+		return
+	_damage_creature(target)
+
+func _damage_creature(target: CharacterBody3D) -> void:
+	if not is_instance_valid(target) or not target.has_meta("health"):
+		return
+	var hp := int(target.get_meta("health")) - 1
 	if hp <= 0:
-		mobs.erase(target)
+		if target.has_meta("animal_id"):
+			var animal_id := String(target.get_meta("animal_id"))
+			defeated_animals[animal_id] = true
+			animals.erase(target)
+			inventory[16] = int(inventory.get(16, 0)) + 2
+		else:
+			mobs.erase(target)
+			inventory[15] = int(inventory.get(15, 0)) + 1
 		target.queue_free()
-		inventory[15] = int(inventory.get(15,0))+1
 	else:
-		target.set_meta("health",hp)
+		target.set_meta("health", hp)
 	_mark_save()
 	_update_hud()
+
+func _spawn_animals() -> void:
+	# Seeded, world-stable spawn points keep wildlife consistent between loads.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = world_seed + 918273
+	for i in range(6):
+		var animal_id := "grazer_%d" % i
+		if defeated_animals.has(animal_id):
+			continue
+		var x := 25 + i * 9
+		var z := -22 if i % 2 == 0 else 22
+		z += rng.randi_range(-4, 4)
+		var animal := CharacterBody3D.new()
+		animal.name = "MeadowGrazer_%d" % i
+		animal.position = Vector3(x, _terrain_height(x, z) + 1.0, z)
+		animal.set_meta("health", 3)
+		animal.set_meta("animal_id", animal_id)
+		animal.set_meta("wander_timer", rng.randf_range(0.5, 3.0))
+		animal.set_meta("wander_target", animal.position)
+		var shape := CollisionShape3D.new()
+		var capsule := CapsuleShape3D.new()
+		capsule.radius = 0.38
+		capsule.height = 1.0
+		shape.shape = capsule
+		animal.add_child(shape)
+		var body_material := StandardMaterial3D.new()
+		body_material.albedo_color = Color(0.48, 0.34, 0.20)
+		var head_material := StandardMaterial3D.new()
+		head_material.albedo_color = Color(0.58, 0.43, 0.27)
+		var body := MeshInstance3D.new()
+		var body_mesh := BoxMesh.new()
+		body_mesh.size = Vector3(1.0, 0.58, 0.58)
+		body.mesh = body_mesh
+		body.material_override = body_material
+		body.position.y = 0.42
+		animal.add_child(body)
+		var head := MeshInstance3D.new()
+		var head_mesh := BoxMesh.new()
+		head_mesh.size = Vector3(0.42, 0.42, 0.42)
+		head.mesh = head_mesh
+		head.material_override = head_material
+		head.position = Vector3(0.53, 0.62, 0.0)
+		animal.add_child(head)
+		for leg_index in range(4):
+			var leg := MeshInstance3D.new()
+			var leg_mesh := BoxMesh.new()
+			leg_mesh.size = Vector3(0.16, 0.42, 0.16)
+			leg.mesh = leg_mesh
+			leg.material_override = body_material
+			leg.position = Vector3(-0.28 if leg_index < 2 else 0.28, 0.18, -0.19 if leg_index % 2 == 0 else 0.19)
+			animal.add_child(leg)
+		add_child(animal)
+		animals.append(animal)
+
+func _update_animals(delta: float) -> void:
+	for animal in animals:
+		if not is_instance_valid(animal):
+			continue
+		var offset := animal.global_position - player.global_position
+		var distance := offset.length()
+		var direction := Vector3.ZERO
+		var speed := 0.0
+		if distance < 7.0 and distance > 0.1:
+			direction = offset.normalized()
+			speed = 3.0
+		else:
+			var timer := float(animal.get_meta("wander_timer", 0.0)) - delta
+			var target: Vector3 = animal.get_meta("wander_target", animal.global_position)
+			if timer <= 0.0 or animal.global_position.distance_to(target) < 1.2:
+				var angle := randf() * TAU
+				var radius := randf_range(3.0, 9.0)
+				var next_x := roundi(animal.global_position.x + cos(angle) * radius)
+				var next_z := roundi(animal.global_position.z + sin(angle) * radius)
+				target = Vector3(next_x, _terrain_height(next_x, next_z) + 1.0, next_z)
+				timer = randf_range(2.0, 5.0)
+			animal.set_meta("wander_target", target)
+			animal.set_meta("wander_timer", timer)
+			if distance < 32.0 and animal.global_position.distance_to(target) > 1.2:
+				direction = (target - animal.global_position).normalized()
+				direction.y = 0.0
+				speed = 1.15
+		if speed > 0.0:
+			animal.velocity.x = direction.x * speed
+			animal.velocity.z = direction.z * speed
+			var facing := Vector3(animal.velocity.x, 0.0, animal.velocity.z)
+			if facing.length_squared() > 0.01:
+				animal.look_at(animal.global_position + facing, Vector3.UP)
+		else:
+			animal.velocity.x = move_toward(animal.velocity.x, 0.0, 3.0 * delta)
+			animal.velocity.z = move_toward(animal.velocity.z, 0.0, 3.0 * delta)
+		if not animal.is_on_floor():
+			animal.velocity.y -= 18.0 * delta
+		animal.move_and_slide()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
