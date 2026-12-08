@@ -41,6 +41,8 @@ var controller_deadzone := 0.18
 var controller_look_sensitivity := 7.0
 var controller_vibration_enabled := true
 var selected_inventory_item := ""
+var action_button: Button
+var nearby_ship_station_id := ""
 const BASE_MAX_OXYGEN_SECONDS := 30.0
 const BASE_OXYGEN_RECOVERY_PER_SECOND := 6.0
 const WATER_SURFACE_LEVEL := -2.0
@@ -272,13 +274,13 @@ func _ready() -> void:
 	shovel.position = Vector2(-88, 14)
 	shovel.pressed.connect(_select_tool.bind("shovel"))
 	root.add_child(shovel)
-	var action := Button.new()
-	action.text = "USE TOOL"
-	action.custom_minimum_size = Vector2(112, 58)
-	action.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	action.position = Vector2(-134, -250)
-	action.pressed.connect(_interact)
-	root.add_child(action)
+	action_button = Button.new()
+	action_button.text = "USE TOOL"
+	action_button.custom_minimum_size = Vector2(112, 58)
+	action_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	action_button.position = Vector2(-134, -250)
+	action_button.pressed.connect(_interact)
+	root.add_child(action_button)
 	var jump := Button.new()
 	jump.text = "JUMP"
 	jump.custom_minimum_size = Vector2(92, 58)
@@ -1281,6 +1283,11 @@ func _select_tool(tool_name: String) -> void:
 		survival.call("set_tool", tool_name)
 
 func _interact() -> void:
+	var ship: Node = main_node.get("ship_system") if is_instance_valid(main_node) else null
+	if is_instance_valid(ship) and not nearby_ship_station_id.is_empty():
+		if bool(ship.call("activate_station", nearby_ship_station_id)):
+			_open_ship_command_menu()
+			return
 	if survival:
 		survival.call("interact")
 
@@ -1754,6 +1761,18 @@ func _process(delta: float) -> void:
 		_update_world_time_label()
 	if not player:
 		return
+	var ship_for_prompt: Node = main_node.get("ship_system") if is_instance_valid(main_node) else null
+	nearby_ship_station_id = ""
+	if is_instance_valid(ship_for_prompt):
+		var nearby_station: Dictionary = ship_for_prompt.call("get_nearby_station")
+		nearby_ship_station_id = String(nearby_station.get("id", ""))
+	if is_instance_valid(action_button):
+		if not nearby_ship_station_id.is_empty():
+			action_button.text = "USE CONSOLE"
+			action_button.tooltip_text = String((ship_for_prompt.call("get_nearby_station")).get("title", "Ship station"))
+		else:
+			action_button.text = "USE TOOL"
+			action_button.tooltip_text = "Use equipped tool"
 	is_underwater = player.global_position.y < WATER_SURFACE_LEVEL + 0.25
 	if is_underwater:
 		oxygen_remaining = maxf(oxygen_remaining - delta, 0.0)
