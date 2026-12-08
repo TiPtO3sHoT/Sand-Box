@@ -623,6 +623,8 @@ func _mine_block() -> void:
 	if id == 22 or id == 23:
 		_harvest_crop(p)
 		return
+	if id == 24:
+		_recover_chest_contents(p)
 	if id >= 7 and id <= 10 and int(inventory.get(13,0)) <= 0:
 		info_label.text = "Craft a stone pickaxe before mining ore."
 		return
@@ -639,17 +641,148 @@ func _mine_block() -> void:
 
 func _place_block() -> void:
 	var hit := _raycast_block()
-	if hit.is_empty(): return
+	if hit.is_empty():
+		return
 	var normal: Vector3 = hit.normal
-	var p: Vector3i = Vector3i(roundi(hit.position.x + normal.x*0.51),roundi(hit.position.y + normal.y*0.51),roundi(hit.position.z + normal.z*0.51))
-	if blocks.has(p) or int(inventory.get(selected_block,0)) <= 0: return
-	if player.global_position.distance_to(Vector3(p)+Vector3.ONE*0.5) < 1.4: return
-	blocks[p] = selected_block
-	inventory[selected_block] = int(inventory[selected_block])-1
-	edits[_coord_key(p)] = selected_block
-	_rebuild_chunk_at(p)
+	var position := Vector3i(
+		roundi(hit.position.x + normal.x * 0.51),
+		roundi(hit.position.y + normal.y * 0.51),
+		roundi(hit.position.z + normal.z * 0.51)
+	)
+	if player.global_position.distance_to(Vector3(position) + Vector3.ONE * 0.5) < 1.4:
+		return
+	_place_block_at(position, selected_block)
+
+func _place_block_at(position: Vector3i, block_id: int) -> bool:
+	if blocks.has(position) or int(inventory.get(block_id, 0)) <= 0:
+		return false
+	blocks[position] = block_id
+	inventory[block_id] = int(inventory[block_id]) - 1
+	var key := _coord_key(position)
+	edits[key] = block_id
+	if block_id == 24:
+		chest_storage[key] = {}
+	_rebuild_chunk_at(position)
 	_mark_save()
 	_update_hud()
+	return true
+
+
+func _recover_chest_contents(position: Vector3i) -> void:
+	var key := _coord_key(position)
+	var contents: Variant = chest_storage.get(key, {})
+	if contents is Dictionary:
+		for item_key in contents.keys():
+			var item_id := int(item_key)
+			inventory[item_id] = int(inventory.get(item_id, 0)) + int(contents[item_key])
+	chest_storage.erase(key)
+	if active_chest_key == key:
+		active_chest_key = ""
+		if is_instance_valid(chest_panel):
+			chest_panel.hide()
+
+func _interact_chest() -> void:
+	var hit := _raycast_block()
+	if hit.is_empty() or not _open_chest_at(hit.position):
+		info_label.text = "Aim at a placed chest to open its storage."
+
+func _open_chest_at(position: Vector3i) -> bool:
+	if int(blocks.get(position, 0)) != 24:
+		return false
+	active_chest_key = _coord_key(position)
+	if not chest_storage.has(active_chest_key):
+		chest_storage[active_chest_key] = {}
+	if is_instance_valid(chest_panel):
+		chest_panel.show()
+	_update_chest_status()
+	return true
+
+func _store_all_in_chest() -> bool:
+	if active_chest_key.is_empty() or not chest_storage.has(active_chest_key):
+		return false
+	var contents: Dictionary = chest_storage[active_chest_key]
+	var moved := 0
+	for item_key in inventory.keys():
+		var item_id := int(item_key)
+		if item_id == 24:
+			continue
+		var amount := int(inventory.get(item_id, 0))
+		if amount <= 0:
+			continue
+		contents[item_id] = int(contents.get(item_id, 0)) + amount
+		inventory[item_id] = 0
+		moved += amount
+	chest_storage[active_chest_key] = contents
+	chest_status.text = "Stored %d items." % moved
+	_mark_save()
+	_update_hud()
+	return moved > 0
+
+func _take_all_from_chest() -> bool:
+	if active_chest_key.is_empty() or not chest_storage.has(active_chest_key):
+		return false
+	var contents: Dictionary = chest_storage[active_chest_key]
+	var moved := 0
+	for item_key in contents.keys():
+		var item_id := int(item_key)
+		var amount := int(contents[item_key])
+		inventory[item_id] = int(inventory.get(item_id, 0)) + amount
+		moved += amount
+	contents.clear()
+	chest_storage[active_chest_key] = contents
+	chest_status.text = "Retrieved %d items." % moved
+	_mark_save()
+	_update_hud()
+	return moved > 0
+
+func _update_chest_status() -> void:
+	if not is_instance_valid(chest_status):
+		return
+	if active_chest_key.is_empty():
+		chest_status.text = "Select a placed chest."
+		return
+	var contents: Dictionary = chest_storage.get(active_chest_key, {})
+	var total := 0
+	for amount in contents.values():
+		total += int(amount)
+	chest_status.text = "%d item units stored." % total
+
+func _build_chest_panel(parent: Node) -> void:
+	chest_panel = PanelContainer.new()
+	chest_panel.name = "ChestPanel"
+	chest_panel.anchor_left = 0.5
+	chest_panel.anchor_right = 0.5
+	chest_panel.anchor_top = 0.5
+	chest_panel.anchor_bottom = 0.5
+	chest_panel.offset_left = -190
+	chest_panel.offset_right = 190
+	chest_panel.offset_top = -130
+	chest_panel.offset_bottom = 130
+	parent.add_child(chest_panel)
+	var column := VBoxContainer.new()
+	chest_panel.add_child(column)
+	var heading := Label.new()
+	heading.text = "STORAGE CHEST"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(heading)
+	chest_status = Label.new()
+	chest_status.text = "Select a placed chest."
+	chest_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(chest_status)
+	var store_button := Button.new()
+	store_button.text = "STORE ALL ITEMS"
+	store_button.pressed.connect(_store_all_in_chest)
+	column.add_child(store_button)
+	var take_button := Button.new()
+	take_button.text = "TAKE ALL ITEMS"
+	take_button.pressed.connect(_take_all_from_chest)
+	column.add_child(take_button)
+	var close_button := Button.new()
+	close_button.text = "CLOSE"
+	close_button.pressed.connect(func(): chest_panel.hide())
+	column.add_child(close_button)
+	chest_panel.hide()
+
 
 func _raycast_block() -> Dictionary:
 	var origin := camera.global_position
@@ -700,6 +833,7 @@ func _update_hud() -> void:
 		slot.text = "%s\\n%d" % [BLOCK_NAMES[id], int(inventory.get(id, 0))]
 		slot.button_pressed = int(id) == selected_block
 	_update_inventory_panel()
+	_update_chest_status()
 
 func _mark_save() -> void:
 	save_dirty = true
