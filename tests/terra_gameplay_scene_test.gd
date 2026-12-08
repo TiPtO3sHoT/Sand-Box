@@ -545,6 +545,13 @@ func _run_test() -> void:
 		return
 	ship_system.set("landing_state", saved_landing_state)
 	ship_system.set("hull_integrity", saved_hull_integrity)
+	# A banked ship moving through air should generate a lateral lift component.
+	ship_root.rotation = Vector3(0.0, 0.0, 0.5)
+	ship_system.set("velocity", Vector3(0.0, 0.0, -30.0))
+	ship_system.call("_physics_process", 1.0)
+	if absf(float(ship_system.get("velocity").x)) < 0.1:
+		_fail("Banked atmospheric flight did not generate a lateral aerodynamic lift component")
+		return
 	ship_root.global_position = saved_ship_position_for_flight
 	ship_root.rotation = saved_ship_rotation_for_flight
 	ship_system.set("velocity", saved_ship_velocity_for_flight)
