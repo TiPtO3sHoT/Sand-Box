@@ -1,15 +1,15 @@
-; Terra — Android-first realistic open-world sandbox
+; Terra — mobile-first spacecraft exploration and planetary survival
 config_version=5
 
 [application]
-config/name="Block Survival"
-run/main_scene="res://scenes/block_survival.tscn"
+config/name="Terra"
+run/main_scene="res://scenes/launcher.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-environment/defaults/default_clear_color=Color(0.48, 0.68, 0.82, 1)
+environment/defaults/default_clear_color=Color(0.025, 0.045, 0.075, 1.0)
 textures/vram_compression/import_etc2_astc=true
 
 [display]
@@ -19,4 +19,3 @@ window/stretch/mode="canvas_items"
 
 [physics]
 3d/default_gravity=9.8
-
