@@ -1657,7 +1657,7 @@ func _open_ship_command_menu() -> void:
 				var lateral_speed := Vector2(ship_velocity.x, ship_velocity.z).length() * 10.0
 				var vertical_guidance := "VERTICAL OK" if vertical_speed <= 8.0 else "REDUCE DESCENT"
 				var lateral_guidance := "DRIFT OK" if lateral_speed <= 5.0 else "BRAKE LATERAL DRIFT"
-				landing_assist.text = "LANDING  •  " + String(ship.get("landing_state")) + "  •  GEAR " + ("DOWN" if bool(ship.get("landing_gear_deployed")) else "UP") + "\nVERTICAL %.1f / 8 m/s  •  LATERAL %.1f / 5 m/s\n%s  •  %s" % [vertical_speed, lateral_speed, vertical_guidance, lateral_guidance]
+				landing_assist.text = "THERMAL %.0f%% (PEAK %.0f%%)  •  %s\\n" % [float(ship.get("thermal_load")), float(ship.get("peak_thermal_load")), "OVERHEAT" if float(ship.get("thermal_load")) >= 100.0 else ("HEATING" if float(ship.get("thermal_load")) > 10.0 else "NOMINAL")] + "LANDING  •  " + String(ship.get("landing_state")) + "  •  GEAR " + ("DOWN" if bool(ship.get("landing_gear_deployed")) else "UP") + "\nVERTICAL %.1f / 8 m/s  •  LATERAL %.1f / 5 m/s\n%s  •  %s" % [vertical_speed, lateral_speed, vertical_guidance, lateral_guidance]
 			if is_instance_valid(orbital_status_label):
 				var station_status: Dictionary = ship.call("get_orbital_station_status")
 				if bool(station_status.get("available", false)):
