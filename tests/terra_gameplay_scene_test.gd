@@ -58,6 +58,14 @@ func _run_test() -> void:
 		_fail("Gameplay scene completed without a Player CharacterBody3D")
 		return
 
+	var astronaut := player.get_node_or_null("AstronautVisual")
+	if astronaut == null or astronaut.get_node_or_null("Helmet") == null or astronaut.get_node_or_null("Visor") == null or astronaut.get_node_or_null("LifeSupportPack") == null:
+		_fail("Player is missing the procedural EVA suit, helmet visor, or life-support pack")
+		return
+	if _count_meshes(astronaut) < 20:
+		_fail("Astronaut visual does not contain the expected articulated suit geometry")
+		return
+
 	var camera := player.get_node_or_null("CameraPivot/Camera3D") as Camera3D
 	if camera == null or not camera.current:
 		_fail("Player camera is missing or is not the active camera")
