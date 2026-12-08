@@ -120,6 +120,11 @@ func _run_test() -> void:
 	if not station_services.has("market") or not station_services.has("engineering") or not station_services.has("missions"):
 		_fail("Frontier 01 did not construct its trade, engineering, and mission terminals")
 		return
+	for crew_id in ["Quartermaster", "Engineer", "Dispatcher"]:
+		var crew_member := orbital_station.get_node_or_null("StationCrew_" + crew_id)
+		if crew_member == null or _count_meshes(crew_member) < 8:
+			_fail("Frontier 01 station crew visual missing: " + crew_id)
+			return
 	var station_radial := station_position - Vector3(0.0, -637100.0, 0.0)
 	var station_tangent := Vector3.FORWARD.cross(station_radial.normalized()).normalized()
 	var station_speed := sqrt(3.986004418e11 / station_radial.length())
@@ -193,6 +198,19 @@ func _run_test() -> void:
 	nearby_orbital_service = ship_system.call("get_nearby_orbital_service")
 	if String(nearby_orbital_service.get("id", "")) != "missions":
 		_fail("Frontier 01 mission board did not register its physical interaction range")
+		return
+	player.global_position = (station_services["market"] as Node3D).global_position
+	if bool(game.call("accept_contract", "orbital_relic_05")):
+		_fail("Station-only orbital salvage contract was accepted away from the mission board")
+		return
+	player.global_position = (station_services["missions"] as Node3D).global_position
+	var station_contracts: Array = game.call("get_contract_board")
+	var relic_available := false
+	for contract in station_contracts:
+		if String(contract.get("id", "")) == "orbital_relic_05":
+			relic_available = bool(contract.get("available", false))
+	if not relic_available or not bool(game.call("accept_contract", "orbital_relic_05")):
+		_fail("Frontier 01 mission board could not offer its station-only salvage contract")
 		return
 	player.global_position = docking_ship_root.to_global(Vector3(18.5, 1.15, 0.0))
 	if String(ship_system.call("get_airlock_prompt")) != "BOARD SHIP" or not bool(ship_system.call("use_airlock")):
