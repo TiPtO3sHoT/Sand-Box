@@ -545,6 +545,28 @@ func _run_test() -> void:
 		return
 	ship_system.set("landing_state", saved_landing_state)
 	ship_system.set("hull_integrity", saved_hull_integrity)
+	# Re-entry heating must rise with speed and density, cool at low speed, and damage only above the structural limit.
+	var saved_thermal := float(ship_system.get("thermal_load"))
+	var saved_peak_thermal := float(ship_system.get("peak_thermal_load"))
+	var saved_thermal_hull := float(ship_system.get("hull_integrity"))
+	ship_system.set("thermal_load", 0.0)
+	ship_system.set("peak_thermal_load", 0.0)
+	ship_system.call("_update_thermal_load", 1.0, 650.0, 1.0)
+	var dense_heat := float(ship_system.get("thermal_load"))
+	ship_system.set("thermal_load", 0.0)
+	ship_system.call("_update_thermal_load", 1.0, 650.0, 0.1)
+	if float(ship_system.get("thermal_load")) >= dense_heat:
+		_fail("Atmospheric re-entry heating did not respond to air density")
+		return
+	ship_system.set("thermal_load", 120.0)
+	ship_system.set("hull_integrity", 100.0)
+	ship_system.call("_update_thermal_load", 1.0, 0.0, 0.0)
+	if float(ship_system.get("hull_integrity")) >= 100.0:
+		_fail("Overheated spacecraft did not suffer thermal hull damage")
+		return
+	ship_system.set("thermal_load", saved_thermal)
+	ship_system.set("peak_thermal_load", saved_peak_thermal)
+	ship_system.set("hull_integrity", saved_thermal_hull)
 	# A banked ship moving through air should generate a lateral lift component.
 	ship_root.rotation = Vector3(0.0, 0.0, 0.5)
 	ship_system.set("velocity", Vector3(0.0, 0.0, -30.0))
