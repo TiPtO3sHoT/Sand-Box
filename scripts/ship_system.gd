@@ -776,11 +776,15 @@ func _refresh_upgrade_visuals() -> void:
 		_add_box(modules, "CargoPod_%d" % index, Vector3(3.8, 2.8, 4.5), Vector3(side, 1.8, 19.0 + row * 5.5), Color(0.38, 0.31, 0.20), false)
 
 func can_access_cargo_terminal() -> bool:
+	if orbital_station_docked:
+		return true
 	if not is_player_inside_ship():
 		return false
 	return String(get_nearby_station().get("id", "")) == "cargo"
 
 func can_access_engineering_terminal() -> bool:
+	if orbital_station_docked:
+		return true
 	if not is_player_inside_ship():
 		return false
 	return String(get_nearby_station().get("id", "")) == "engineering"

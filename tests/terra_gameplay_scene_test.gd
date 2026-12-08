@@ -123,6 +123,9 @@ func _run_test() -> void:
 	if not bool(ship_system.call("request_orbital_docking")) or not bool(ship_system.get("orbital_station_docked")):
 		_fail("Frontier 01 failed to engage docking clamps")
 		return
+	if not bool(ship_system.call("can_access_cargo_terminal")) or not bool(ship_system.call("can_access_engineering_terminal")):
+		_fail("Orbital station did not unlock cargo and engineering services while docked")
+		return
 	if not bool(ship_system.call("undock_from_orbital_station")) or bool(ship_system.get("orbital_station_docked")):
 		_fail("Frontier 01 failed to release docking clamps")
 		return
