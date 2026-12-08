@@ -825,7 +825,7 @@ func _select_block(id: int) -> void:
 	_update_hud()
 
 func _cycle_block() -> void:
-	var ids := [1,2,3,4,5,6,7,8,9,10,11,14,17,24,25,26,27]
+	var ids := [1,2,3,4,5,6,7,8,9,10,11,14,17,24]
 	var start := ids.find(selected_block)
 	selected_block = ids[(start+1)%ids.size()]
 	_update_hud()
