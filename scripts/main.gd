@@ -573,7 +573,6 @@ func deliver_contract(contract_id: String) -> bool:
 		if amount < 1 or int(manifest.get(item_id, 0)) < amount:
 			return false
 		var old_credits := credits
-		ship_system.set("ship_cargo", manifest)
 		manifest[item_id] = int(manifest[item_id]) - amount
 		if int(manifest[item_id]) <= 0:
 			manifest.erase(item_id)
