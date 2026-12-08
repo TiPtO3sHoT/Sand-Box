@@ -103,12 +103,15 @@ func _run_test() -> void:
 	if int(inventory.get(14, 0)) != 4:
 		_fail("The torch recipe did not produce four torches.")
 		return
+	# Isolate the fruit check from the meat gathered in the hunting test.
+	inventory[16] = 0
 	inventory[15] = 1
 	game.set("hunger", 10.0)
 	game.call("_eat_food")
 	if int(inventory.get(15, 0)) != 0 or float(game.get("hunger")) <= 10.0:
 		_fail("Eating food did not restore hunger.")
 		return
+	inventory[16] = 2
 	game.set("hunger", 10.0)
 	game.call("_eat_food")
 	if int(inventory.get(16, 0)) != 1 or float(game.get("hunger")) < 17.0:
