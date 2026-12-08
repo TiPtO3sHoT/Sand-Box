@@ -25,14 +25,14 @@ const BLOCK_COLORS := {
 	9: Color(0.83,0.69,0.28), 10: Color(0.25,0.85,0.95),
 	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25), 17: Color(0.27,0.29,0.31), 21: Color(0.31,0.24,0.14), 22: Color(0.32,0.72,0.24), 23: Color(0.88,0.72,0.25), 24: Color(0.48,0.30,0.16), 25: Color(0.56,0.58,0.61), 26: Color(0.78,0.82,0.88), 27: Color(0.42,0.48,0.55)
 }
-const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch",17:"Furnace",21:"Farmland",22:"Wheat Crop",23:"Mature Wheat",24:"Chest",25:"Iron Pickaxe",26:"Iron Sword",27:"Iron Armor"}
+const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch",17:"Furnace",21:"Farmland",22:"Wheat Crop",23:"Mature Wheat",24:"Chest",25:"Iron Pickaxe",26:"Iron Sword",27:"Iron Armor",28:"Spore Core"}
 const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit",16:"Raw Meat",17:"Furnace",18:"Iron Ingot",19:"Cooked Meat",20:"Gold Ingot",21:"Seeds",22:"Wheat",23:"Bread",24:"Chest",25:"Iron Pickaxe",26:"Iron Sword",27:"Iron Armor"}
 
 var world_seed := 0
 var blocks: Dictionary = {}
 var chunks: Dictionary = {}
 var edits: Dictionary = {}
-var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 21: 0, 22: 0, 23: 0, 24: 0, 25: 0, 26: 0, 27: 0}
+var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 21: 0, 22: 0, 23: 0, 24: 0, 25: 0, 26: 0, 27: 0, 28: 0}
 var selected_block := 1
 var saved_player_position := Vector3.ZERO
 var last_saved_player_position := Vector3.ZERO
@@ -58,6 +58,7 @@ var mob_attack_cooldown := 0.0
 var mobs: Array[CharacterBody3D] = []
 var animals: Array[CharacterBody3D] = []
 var defeated_animals: Dictionary = {}
+var defeated_mobs: Dictionary = {}
 var crop_growth: Dictionary = {}
 var chest_storage: Dictionary = {}
 var active_chest_key := ""
@@ -850,7 +851,7 @@ func _mark_save() -> void:
 	save_elapsed = 0.0
 
 func _save_world() -> void:
-	var data := {"seed":world_seed,"edits":edits,"inventory":inventory,"day":day_clock,"health":health,"hunger":hunger,"player":[player.position.x,player.position.y,player.position.z] if is_instance_valid(player) else [0,12,0],"defeated_animals":defeated_animals.keys(),"crop_growth":crop_growth,"chest_storage":chest_storage,"tool_durability":tool_durability,"iron_armor_equipped":iron_armor_equipped}
+	var data := {"seed":world_seed,"edits":edits,"inventory":inventory,"day":day_clock,"health":health,"hunger":hunger,"player":[player.position.x,player.position.y,player.position.z] if is_instance_valid(player) else [0,12,0],"defeated_animals":defeated_animals.keys(),"defeated_mobs":defeated_mobs.keys(),"crop_growth":crop_growth,"chest_storage":chest_storage,"tool_durability":tool_durability,"iron_armor_equipped":iron_armor_equipped}
 	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -898,6 +899,10 @@ func _load_world() -> void:
 	var saved_crops: Variant = parsed.get("crop_growth", {})
 	if saved_crops is Dictionary:
 		crop_growth = saved_crops.duplicate(true)
+	var saved_hostiles: Variant = parsed.get("defeated_mobs", [])
+	if saved_hostiles is Array:
+		for mob_id in saved_hostiles:
+			defeated_mobs[String(mob_id)] = true
 	var saved_defeated: Variant = parsed.get("defeated_animals", [])
 	if saved_defeated is Array:
 		for animal_id in saved_defeated:
@@ -950,7 +955,7 @@ func _toggle_inventory() -> void:
 func _update_inventory_panel() -> void:
 	if not is_instance_valid(inventory_label): return
 	var lines := []
-	for id in range(1,28):
+	for id in range(1,29):
 		var label := String(ITEM_NAMES.get(id,"Unknown"))
 		lines.append("%s: %d" % [label,int(inventory.get(id,0))])
 	inventory_label.text = "\n".join(lines)
@@ -1210,50 +1215,64 @@ func _smelt_item(input_id: int, output_id: int) -> bool:
 	return true
 
 func _spawn_mobs() -> void:
-	for i in range(4):
-		var x := -22 + i * 14
+	for i in range(6):
+		var mob_id := "hostile_%d" % i
+		if defeated_mobs.has(mob_id):
+			continue
+		var is_brute := i % 3 == 2
+		var x := -22 + i * 11
 		var z := 12 if i % 2 == 0 else -12
 		var y := _terrain_height(x,z)+1.2
 		var mob := CharacterBody3D.new()
-		mob.name = "CaveCrawler_%d" % i
+		mob.name = "SporeBrute_%d" % i if is_brute else "CaveCrawler_%d" % i
 		mob.position = Vector3(x,y,z)
-		mob.set_meta("health",3)
+		mob.set_meta("health",5 if is_brute else 3)
+		mob.set_meta("mob_id", mob_id)
+		mob.set_meta("mob_type", "spore_brute" if is_brute else "cave_crawler")
+		mob.set_meta("attack_timer", 0.0)
 		var shape := CollisionShape3D.new()
 		var capsule := CapsuleShape3D.new()
-		capsule.radius = 0.48
-		capsule.height = 1.0
+		capsule.radius = 0.60 if is_brute else 0.42
+		capsule.height = 1.25 if is_brute else 0.9
 		shape.shape = capsule
 		mob.add_child(shape)
 		var visual := MeshInstance3D.new()
 		var mesh := BoxMesh.new()
-		mesh.size = Vector3(0.85,0.85,0.85)
+		mesh.size = Vector3(1.12,1.05,1.12) if is_brute else Vector3(0.78,0.78,0.78)
 		visual.mesh = mesh
 		var material := StandardMaterial3D.new()
-		material.albedo_color = Color(0.38,0.12,0.52)
+		material.albedo_color = Color(0.30,0.08,0.12) if is_brute else Color(0.38,0.12,0.52)
+		material.roughness = 0.82
 		visual.material_override = material
-		visual.position.y = 0.45
+		visual.position.y = 0.52 if is_brute else 0.42
 		mob.add_child(visual)
 		add_child(mob)
 		mobs.append(mob)
 
 func _update_mobs(delta: float) -> void:
 	for mob in mobs:
-		if not is_instance_valid(mob): continue
+		if not is_instance_valid(mob):
+			continue
+		var is_brute := String(mob.get_meta("mob_type", "cave_crawler")) == "spore_brute"
 		var offset := player.global_position - mob.global_position
 		var distance := offset.length()
-		if distance < 18.0 and distance > 1.25:
+		var detection_range := 14.0 if is_brute else 18.0
+		var move_speed := 1.55 if is_brute else 2.1
+		if distance < detection_range and distance > 1.25:
 			var direction := offset.normalized()
-			mob.velocity.x = direction.x * 2.1
-			mob.velocity.z = direction.z * 2.1
+			mob.velocity.x = direction.x * move_speed
+			mob.velocity.z = direction.z * move_speed
 			mob.look_at(Vector3(player.global_position.x,mob.global_position.y,player.global_position.z),Vector3.UP)
 		else:
 			mob.velocity.x = move_toward(mob.velocity.x,0.0,4.0*delta)
 			mob.velocity.z = move_toward(mob.velocity.z,0.0,4.0*delta)
-		if not mob.is_on_floor(): mob.velocity.y -= 18.0*delta
+		if not mob.is_on_floor():
+			mob.velocity.y -= 18.0*delta
 		mob.move_and_slide()
-		if distance < 1.35 and mob_attack_cooldown <= 0.0:
-			_apply_incoming_damage(1.0)
-			mob_attack_cooldown = 1.2
+		var attack_timer := maxf(0.0, float(mob.get_meta("attack_timer", 0.0)) - delta)
+		if distance < (1.55 if is_brute else 1.35) and attack_timer <= 0.0:
+			_apply_incoming_damage(2.0 if is_brute else 1.0)
+			mob.set_meta("attack_timer", 1.8 if is_brute else 1.2)
 
 func _attack_target() -> void:
 	var origin := camera.global_position
@@ -1282,7 +1301,13 @@ func _damage_creature(target: CharacterBody3D) -> void:
 			inventory[16] = int(inventory.get(16, 0)) + 2
 		else:
 			mobs.erase(target)
-			inventory[15] = int(inventory.get(15, 0)) + 1
+			var mob_id := String(target.get_meta("mob_id", ""))
+			if not mob_id.is_empty():
+				defeated_mobs[mob_id] = true
+			if String(target.get_meta("mob_type", "cave_crawler")) == "spore_brute":
+				inventory[28] = int(inventory.get(28, 0)) + 1
+			else:
+				inventory[15] = int(inventory.get(15, 0)) + 1
 		target.queue_free()
 	else:
 		target.set_meta("health", hp)
