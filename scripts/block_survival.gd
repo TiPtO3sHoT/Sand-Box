@@ -833,7 +833,10 @@ func _cycle_block() -> void:
 func _update_hud() -> void:
 	if not is_instance_valid(hud): return
 	hud.text = "BLOCK SURVIVAL   |   Seed %d" % world_seed
-	info_label.text = "HP %.0f/20   Hunger %.0f/20   |   %s x%d" % [health,hunger,BLOCK_NAMES[selected_block],int(inventory.get(selected_block,0))]
+	var active_pickaxe := _best_pickaxe()
+	var pickaxe_uses := int(tool_durability.get(active_pickaxe, 0)) if active_pickaxe > 0 else 0
+	var armor_text := "ARMOR" if iron_armor_equipped else "NO ARMOR"
+	info_label.text = "HP %.0f/20  Food %.0f/20  |  %s x%d  |  %s %d  |  %s" % [health,hunger,BLOCK_NAMES[selected_block],int(inventory.get(selected_block,0)),ITEM_NAMES.get(active_pickaxe,"No Pickaxe"),pickaxe_uses,armor_text]
 	for id in hotbar_buttons.keys():
 		var slot: Button = hotbar_buttons[id]
 		slot.text = "%s\\n%d" % [BLOCK_NAMES[id], int(inventory.get(id, 0))]
@@ -1017,6 +1020,7 @@ func _craft_recipe(recipe: int) -> void:
 			inventory[3] = int(inventory[3])-3
 			inventory[12] = int(inventory[12])-2
 			inventory[13] = int(inventory.get(13,0))+1
+			tool_durability[13] = 40
 		4:
 			if int(inventory.get(7,0)) < 1 or int(inventory.get(12,0)) < 1: crafting_status.text = "Need 1 coal and 1 stick."; return
 			inventory[7] = int(inventory[7])-1
@@ -1326,7 +1330,6 @@ func _update_gear_status() -> void:
 	var pickaxe_id := _best_pickaxe()
 	var pickaxe_text := "Iron Pickaxe" if pickaxe_id == 25 else "Stone Pickaxe" if pickaxe_id == 13 else "No Pickaxe"
 	var durability := int(tool_durability.get(pickaxe_id, 0)) if pickaxe_id > 0 else 0
-	info_label.text = "HP %.0f/20  Hunger %.0f/20  |  %s (%d)" % [health, hunger, pickaxe_text, durability]
 
 
 func _spawn_animals() -> void:
