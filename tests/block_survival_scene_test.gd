@@ -198,6 +198,47 @@ func _run_test() -> void:
 	if glass_material == null or glass_material.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA or glass_material.albedo_color.a >= 0.8:
 		_fail("The placed glass block material was not configured for transparency.")
 		return
+	inventory[11] = 10
+	inventory[12] = 2
+	game.call("_craft_recipe", 14)
+	if int(inventory.get(31, 0)) != 1 or int(inventory.get(11, 0)) != 4:
+		_fail("The wooden door recipe did not consume six planks and create one door.")
+		return
+	var blocked_door_position := Vector3i(53, 31, 0)
+	blocks[blocked_door_position + Vector3i.UP] = 1
+	var door_count_before_blocked_place := int(inventory.get(31, 0))
+	if bool(game.call("_place_block_at", blocked_door_position, 31)) or int(inventory.get(31, 0)) != door_count_before_blocked_place:
+		_fail("A door placed under an occupied upper cell was not rejected without consuming the item.")
+		return
+	blocks.erase(blocked_door_position + Vector3i.UP)
+	var door_position := Vector3i(50, 31, 0)
+	if not bool(game.call("_place_block_at", door_position, 31)) or int(blocks.get(door_position + Vector3i.UP, 0)) != 31:
+		_fail("A wooden door did not place its paired upper half.")
+		return
+	if not bool(game.call("_toggle_structure_at", door_position + Vector3i.UP)) or not bool(game.get("structure_open_states").get("50,31,0", false)):
+		_fail("Interacting with the upper door half did not open the complete door.")
+		return
+	var open_door_vertex: Vector3 = game.call("_structure_vertex", 31, door_position, Vector3(1, 0, 0))
+	if open_door_vertex.z < 1.0:
+		_fail("An opened wooden door did not swing clear of its closed panel position.")
+		return
+	if not bool(game.call("_toggle_structure_at", door_position)) or bool(game.get("structure_open_states").get("50,31,0", true)):
+		_fail("The wooden door could not be closed again from its lower half.")
+		return
+	game.call("_craft_recipe", 15)
+	if int(inventory.get(32, 0)) != 1 or int(inventory.get(11, 0)) != 0 or int(inventory.get(12, 0)) != 0:
+		_fail("The wooden gate recipe did not consume four planks and two sticks.")
+		return
+	var gate_position := Vector3i(52, 31, 0)
+	if not bool(game.call("_place_block_at", gate_position, 32)):
+		_fail("The wooden gate could not be placed.")
+		return
+	if not bool(game.call("_toggle_structure_at", gate_position)) or not bool(game.get("structure_open_states").get("52,31,0", false)):
+		_fail("The wooden gate could not be opened.")
+		return
+	if not bool(game.call("_toggle_structure_at", gate_position)) or bool(game.get("structure_open_states").get("52,31,0", true)):
+		_fail("The wooden gate could not be closed.")
+		return
 	game.set("health", 20.0)
 	game.call("_apply_incoming_damage", 2.0)
 	if float(game.get("health")) != 18.0:
@@ -382,6 +423,12 @@ func _run_test() -> void:
 	if int(saved_data.edits.get("49,31,0", 0)) != 30 or not saved_data.inventory.has("30"):
 		_fail("The placed glass window or glass inventory slot was not retained in the world save.")
 		return
+	if int(saved_data.edits.get("50,31,0", 0)) != 31 or int(saved_data.edits.get("50,32,0", 0)) != 31 or int(saved_data.edits.get("52,31,0", 0)) != 32:
+		_fail("Placed door and gate blocks were not retained in the world save.")
+		return
+	if bool(saved_data.structure_open_states.get("50,31,0", true)) or bool(saved_data.structure_open_states.get("52,31,0", true)):
+		_fail("Closed door and gate states were not retained in the world save.")
+		return
 	if not saved_data.has("chest_storage") or not saved_data.chest_storage.has(chest_key):
 		_fail("The save file did not preserve placed chest contents.")
 		return
@@ -398,7 +445,7 @@ func _run_test() -> void:
 		if not InputMap.has_action(action):
 			_fail("Missing player input mapping: " + action)
 			return
-	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, hostile variants, spore brute drops, craftable glowing spore lanterns, smelted transparent glass windows, passive grazers, field hares, hunting, meat, furnace smelting, cooked food, crop growth, harvesting, bread crafting, chest storage, iron tools, weapon combat, armor mitigation, equipment durability, hotbar, ocean, and persistent saves.")
+	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, hostile variants, spore brute drops, craftable glowing spore lanterns, smelted transparent glass windows, functional paired doors and gates, passive grazers, field hares, hunting, meat, furnace smelting, cooked food, crop growth, harvesting, bread crafting, chest storage, iron tools, weapon combat, armor mitigation, equipment durability, hotbar, ocean, and persistent saves.")
 	quit(0)
 
 func _fail(message: String) -> void:

@@ -285,3 +285,5 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [x] Turn spore brute loot into a craftable, placeable Spore Lantern with chunk-managed local lighting and persistent block placement.
 
 - [x] Add smelted translucent glass blocks for windows, skylights, and greenhouse walls, including save persistence and mobile-friendly material settings.
+
+- [x] Add paired, swing-open wooden doors and lower wooden gates with crafting, mobile interaction, and persistent open/closed state.
