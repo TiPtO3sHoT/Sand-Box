@@ -726,6 +726,9 @@ func get_cargo_mass_kg() -> float:
 func get_cargo_manifest() -> Dictionary:
 	return ship_cargo.duplicate(true)
 
+func get_cargo_item_mass_kg(item_id: String) -> float:
+	return float(CARGO_ITEM_MASS_KG.get(item_id, 0.0))
+
 func get_cargo_status_report() -> String:
 	var lines: Array[String] = ["CARGO HOLD  •  %.1f / %.1f TONNES" % [get_cargo_mass_kg() / 1000.0, cargo_capacity_tonnes]]
 	if ship_cargo.is_empty():
