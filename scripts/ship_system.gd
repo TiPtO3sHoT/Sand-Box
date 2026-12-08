@@ -166,6 +166,7 @@ func _build_command_stations() -> void:
 	_add_station("fabrication", "FABRICATION / MODS", Vector3(9.0, 1.4, 1.0))
 	_add_station("medical", "MEDICAL / CREW DIAGNOSTICS", Vector3(-9.0, 1.4, 1.0))
 	_add_station("life_support", "LIFE SUPPORT / ENVIRONMENT", Vector3(-9.0, 1.4, 12.0))
+	_add_station("cargo", "CARGO HOLD / MANIFEST TERMINAL", Vector3(4.0, 1.4, 12.0))
 
 func _add_station(station_id: String, station_title: String, station_position: Vector3) -> void:
 	var console := Node3D.new()
@@ -673,6 +674,11 @@ func _refresh_upgrade_visuals() -> void:
 		var row := float(index / 2)
 		_add_box(modules, "CargoPod_%d" % index, Vector3(3.8, 2.8, 4.5), Vector3(side, 1.8, 19.0 + row * 5.5), Color(0.38, 0.31, 0.20), false)
 
+func can_access_cargo_terminal() -> bool:
+	if not is_player_inside_ship():
+		return false
+	return String(get_nearby_station().get("id", "")) == "cargo"
+
 func get_cargo_mass_kg() -> float:
 	var total := 0.0
 	for item_id in ship_cargo:
@@ -692,6 +698,9 @@ func get_cargo_status_report() -> String:
 	return "\n".join(lines)
 
 func transfer_cargo_to_ship(item_id: String, amount: int) -> bool:
+	if not can_access_cargo_terminal():
+		ship_status_changed.emit("Cargo terminal access requires the crew member to be at the cargo hold console.")
+		return false
 	if amount < 1 or not CARGO_ITEM_MASS_KG.has(item_id) or not is_instance_valid(player):
 		return false
 	var survival := player.get_node_or_null("SurvivalController")
@@ -711,6 +720,9 @@ func transfer_cargo_to_ship(item_id: String, amount: int) -> bool:
 	return true
 
 func transfer_cargo_to_player(item_id: String, amount: int) -> bool:
+	if not can_access_cargo_terminal():
+		ship_status_changed.emit("Cargo terminal access requires the crew member to be at the cargo hold console.")
+		return false
 	if amount < 1 or int(ship_cargo.get(item_id, 0)) < amount or not is_instance_valid(player):
 		return false
 	var survival := player.get_node_or_null("SurvivalController")
