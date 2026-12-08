@@ -273,6 +273,8 @@ func _run_test() -> void:
 		_fail("Engineering refuel was allowed away from the engineering console")
 		return
 	player.global_position = engineering_station.global_position
+	ship_system.set("fuel_kg", 700000.0)
+	ship_system.call("save_ship")
 	var fuel_before_service := float(ship_system.get("fuel_kg"))
 	var credits_before_service := int(game.get("credits"))
 	if not bool(game.call("purchase_ship_fuel", 50000.0)):
