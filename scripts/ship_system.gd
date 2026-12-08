@@ -624,20 +624,23 @@ func set_landing_gear(deployed: bool) -> bool:
 func toggle_landing_gear() -> bool:
 	return set_landing_gear(not landing_gear_deployed)
 
-func _resolve_touchdown(impact_speed_m_s: float) -> String:
+func _resolve_touchdown(vertical_impact_m_s: float, lateral_impact_m_s: float = 0.0) -> String:
 	if landing_state != "AIRBORNE":
 		return landing_state
-	var impact := maxf(impact_speed_m_s, 0.0)
-	var safe_touchdown := landing_gear_deployed and impact <= 8.0
+	var vertical_impact := maxf(vertical_impact_m_s, 0.0)
+	var lateral_impact := maxf(lateral_impact_m_s, 0.0)
+	var vertical_excess := maxf(vertical_impact - 8.0, 0.0)
+	var lateral_excess := maxf(lateral_impact - 5.0, 0.0)
+	var safe_touchdown := landing_gear_deployed and vertical_excess <= 0.0 and lateral_excess <= 0.0
 	if safe_touchdown:
 		landing_state = "LANDED"
-		ship_status_changed.emit("Touchdown confirmed. Landing gear absorbed the contact load.")
+		ship_status_changed.emit("Touchdown confirmed. Vertical and lateral loads are within landing limits.")
 	else:
 		var damage := 12.0 if not landing_gear_deployed else 0.0
-		damage += clampf((impact - 8.0) * 1.25, 0.0, 45.0)
+		damage += clampf(vertical_excess * 1.25 + lateral_excess * 0.65, 0.0, 45.0)
 		hull_integrity = maxf(hull_integrity - maxf(damage, 4.0), 0.0)
 		landing_state = "HARD LANDING"
-		ship_status_changed.emit("Hard landing! Hull integrity reduced by %.1f%%." % maxf(damage, 4.0))
+		ship_status_changed.emit("Hard landing! Vertical %.1f m/s, lateral %.1f m/s. Hull integrity reduced by %.1f%%." % [vertical_impact, lateral_impact, maxf(damage, 4.0)])
 	return landing_state
 
 
@@ -804,7 +807,9 @@ func _physics_process(delta: float) -> void:
 	if environment_mode == "surface" and not autopilot_enabled and manual_vertical <= 0.0:
 		var floor_y := maxf(_terrain_height(ship_root.global_position.x, ship_root.global_position.z), WATER_LEVEL)
 		if landing_state == "AIRBORNE" and ship_root.global_position.y <= floor_y + 0.2 and velocity.y <= 0.0:
-			_resolve_touchdown(velocity.length() * METRES_PER_UNIT)
+			var lateral_speed_m_s := Vector2(velocity.x, velocity.z).length() * METRES_PER_UNIT
+			var vertical_speed_m_s := absf(velocity.y) * METRES_PER_UNIT
+			_resolve_touchdown(vertical_speed_m_s, lateral_speed_m_s)
 		ship_root.global_position.y = move_toward(ship_root.global_position.y, floor_y, 5.0 * delta)
 		velocity.y = 0.0
 		if landing_state != "AIRBORNE":

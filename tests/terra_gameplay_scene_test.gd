@@ -526,6 +526,25 @@ func _run_test() -> void:
 		_fail("Atmospheric retro-thrusters did not reduce forward momentum while braking")
 		return
 	ship_system.set("manual_brake", 0.0)
+	# Landing safety evaluates descent and lateral drift independently: a gentle
+	# vertical touchdown with excessive sideways speed must still be rejected.
+	var saved_landing_state: String = String(ship_system.get("landing_state"))
+	var saved_hull_integrity: float = float(ship_system.get("hull_integrity"))
+	ship_system.set("landing_state", "AIRBORNE")
+	ship_system.set("landing_gear_deployed", true)
+	ship_system.set("hull_integrity", 100.0)
+	var lateral_drift_result := String(ship_system.call("_resolve_touchdown", 3.0, 20.0))
+	if lateral_drift_result != "HARD LANDING" or float(ship_system.get("hull_integrity")) >= 100.0:
+		_fail("Landing safety ignored excessive lateral drift during a low-speed descent")
+		return
+	ship_system.set("landing_state", "AIRBORNE")
+	ship_system.set("hull_integrity", 100.0)
+	var safe_touchdown_result := String(ship_system.call("_resolve_touchdown", 3.0, 2.0))
+	if safe_touchdown_result != "LANDED":
+		_fail("Landing gear rejected a touchdown inside both vertical and lateral speed limits")
+		return
+	ship_system.set("landing_state", saved_landing_state)
+	ship_system.set("hull_integrity", saved_hull_integrity)
 	ship_root.global_position = saved_ship_position_for_flight
 	ship_root.rotation = saved_ship_rotation_for_flight
 	ship_system.set("velocity", saved_ship_velocity_for_flight)
