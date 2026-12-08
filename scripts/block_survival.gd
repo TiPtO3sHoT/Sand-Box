@@ -68,6 +68,7 @@ var sun: DirectionalLight3D
 var world_environment: WorldEnvironment
 var stream_center := Vector2i.ZERO
 var stream_queue: Array[Vector2i] = []
+var block_materials: Dictionary = {}
 
 func _ready() -> void:
 	_setup_input()
@@ -344,6 +345,7 @@ func _build_chunk(coord: Vector2i) -> void:
 	var vertices_by_id := {}
 	var normals_by_id := {}
 	var colors_by_id := {}
+	var uvs_by_id := {}
 	var indices_by_id := {}
 	var generated_face_count := 0
 	for x in range(CHUNK):
@@ -358,6 +360,7 @@ func _build_chunk(coord: Vector2i) -> void:
 						vertices_by_id[block_id] = PackedVector3Array()
 						normals_by_id[block_id] = PackedVector3Array()
 						colors_by_id[block_id] = PackedColorArray()
+						uvs_by_id[block_id] = PackedVector2Array()
 						indices_by_id[block_id] = PackedInt32Array()
 					var verts: PackedVector3Array = vertices_by_id[block_id]
 					var base := verts.size()
@@ -368,11 +371,24 @@ func _build_chunk(coord: Vector2i) -> void:
 					var n := Vector3(FACE_DIRS[face])
 					var ns: PackedVector3Array = normals_by_id[block_id]
 					var cs: PackedColorArray = colors_by_id[block_id]
+					var uvs: PackedVector2Array = uvs_by_id[block_id]
+					var face_shade := 1.12 if face == 2 else 0.58 if face == 3 else 0.88
+					var variation := 0.94 + float(posmod(p.x * 31 + p.y * 17 + p.z * 13 + block_id * 7, 17)) / 16.0 * 0.12
+					var source_color: Color = BLOCK_COLORS[block_id]
+					var face_color := Color(
+						clampf(source_color.r * face_shade * variation, 0.0, 1.0),
+						clampf(source_color.g * face_shade * variation, 0.0, 1.0),
+						clampf(source_color.b * face_shade * variation, 0.0, 1.0),
+						1.0
+					)
+					var face_uvs := [Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(1, 0)]
 					for k in range(4):
 						ns.append(n)
-						cs.append(BLOCK_COLORS[block_id])
+						cs.append(face_color)
+						uvs.append(face_uvs[k])
 					normals_by_id[block_id] = ns
 					colors_by_id[block_id] = cs
+					uvs_by_id[block_id] = uvs
 					var inds: PackedInt32Array = indices_by_id[block_id]
 					inds.append_array(PackedInt32Array([base,base+1,base+2,base,base+2,base+3]))
 					generated_face_count += 1
@@ -385,18 +401,16 @@ func _build_chunk(coord: Vector2i) -> void:
 		arrays[Mesh.ARRAY_VERTEX] = vertices_by_id[id]
 		arrays[Mesh.ARRAY_NORMAL] = normals_by_id[id]
 		arrays[Mesh.ARRAY_COLOR] = colors_by_id[id]
+		arrays[Mesh.ARRAY_TEX_UV] = uvs_by_id[id]
 		arrays[Mesh.ARRAY_INDEX] = indices_by_id[id]
 		if rendering_available:
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 1.0
+			mesh.surface_set_material(mesh.get_surface_count() - 1, _get_block_material(int(id)))
 	var visual := MeshInstance3D.new()
 	if rendering_available:
 		visual.mesh = mesh
 	visual.set_meta("generated_face_count",generated_face_count)
 	root.set_meta("generated_face_count",generated_face_count)
-	visual.material_override = material
 	root.add_child(visual)
 	if not vertices_by_id.is_empty():
 		var collision_faces := PackedVector3Array()
@@ -415,6 +429,33 @@ func _build_chunk(coord: Vector2i) -> void:
 		collision.set_faces(collision_faces)
 		shape.shape = collision
 		body.add_child(shape)
+
+## Create a small, nearest-filtered procedural pixel texture once per block type.
+## Vertex colors provide block identity and face lighting; this texture adds
+## subtle pixel-scale surface variation without external copyrighted assets.
+func _get_block_material(block_id: int) -> StandardMaterial3D:
+	if block_materials.has(block_id):
+		return block_materials[block_id] as StandardMaterial3D
+	var image := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	for y in range(16):
+		for x in range(16):
+			var pattern := posmod(x * 73 + y * 151 + block_id * 199 + x * y * 17, 29)
+			var brightness := 0.82 + float(pattern) / 28.0 * 0.28
+			if block_id == 5 and pattern % 4 == 0:
+				brightness *= 0.78
+			elif block_id == 6 and x % 4 == 0:
+				brightness *= 0.76
+			elif block_id >= 7 and block_id <= 10 and pattern % 7 == 0:
+				brightness = 1.18
+			var pixel := Color(brightness, brightness, brightness, 1.0)
+			image.set_pixel(x, y, pixel)
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = ImageTexture.create_from_image(image)
+	material.vertex_color_use_as_albedo = true
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	material.roughness = 0.96
+	block_materials[block_id] = material
+	return material
 
 func _build_water() -> void:
 	var surface := MeshInstance3D.new()
