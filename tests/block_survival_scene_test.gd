@@ -53,6 +53,24 @@ func _run_test() -> void:
 		_fail("The survival world did not spawn hostile creatures.")
 		return
 
+	var animals: Array = game.get("animals")
+	if animals.size() != 6:
+		_fail("The survival world did not spawn the six seeded passive grazers.")
+		return
+	var first_animal := animals[0] as CharacterBody3D
+	if first_animal == null or not first_animal.has_meta("animal_id"):
+		_fail("Passive wildlife is missing its persistent identity.")
+		return
+	game.call("_damage_creature", first_animal)
+	game.call("_damage_creature", first_animal)
+	game.call("_damage_creature", first_animal)
+	if int(game.get("inventory").get(16, 0)) != 2 or animals.size() != 5:
+		_fail("Hunting a grazer did not award meat and remove the animal.")
+		return
+	if not game.get("defeated_animals").has("grazer_0"):
+		_fail("Defeated wildlife was not recorded for persistent world saves.")
+		return
+
 	# Walk three chunks from the origin and verify the world streams a fresh
 	# bounded ring instead of ending at the original 5x5 starter area.
 	player.global_position = Vector3(48.0, float(game.call("_terrain_height", 48, 0)) + 3.0, 0.0)
@@ -91,6 +109,11 @@ func _run_test() -> void:
 	if int(inventory.get(15, 0)) != 0 or float(game.get("hunger")) <= 10.0:
 		_fail("Eating food did not restore hunger.")
 		return
+	game.set("hunger", 10.0)
+	game.call("_eat_food")
+	if int(inventory.get(16, 0)) != 1 or float(game.get("hunger")) < 17.0:
+		_fail("Eating gathered meat did not restore hunger.")
+		return
 	if game.find_child("Hotbar",true,false) == null:
 		_fail("The visible hotbar is missing.")
 		return
@@ -104,14 +127,17 @@ func _run_test() -> void:
 	var save_file := FileAccess.open("user://block_world.json",FileAccess.READ)
 	var saved_data: Variant = JSON.parse_string(save_file.get_as_text()) if save_file != null else null
 	if save_file != null: save_file.close()
-	if not saved_data is Dictionary or not saved_data.has("seed") or not saved_data.has("inventory") or not saved_data.has("player") or not saved_data.has("health") or not saved_data.has("hunger"):
-		_fail("The save file is missing required world, player, or survival data.")
+	if not saved_data is Dictionary or not saved_data.has("seed") or not saved_data.has("inventory") or not saved_data.has("player") or not saved_data.has("health") or not saved_data.has("hunger") or not saved_data.has("defeated_animals"):
+		_fail("The save file is missing required world, player, survival, or wildlife state.")
+		return
+	if not saved_data.defeated_animals.has("grazer_0"):
+		_fail("The save file did not preserve defeated wildlife.")
 		return
 	for action in ["move_forward","move_back","move_left","move_right","jump","sprint"]:
 		if not InputMap.has_action(action):
 			_fail("Missing player input mapping: " + action)
 			return
-	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, mobs, crafting, food, hotbar, ocean, and persistent saves.")
+	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, mobs, passive wildlife, hunting, meat, crafting, food, hotbar, ocean, and persistent saves.")
 	quit(0)
 
 func _fail(message: String) -> void:

@@ -10,7 +10,10 @@ The Android-first entry scene is `scenes/block_survival.tscn`, configured as the
 - Mine/place loop, six visible hotbar slots, extended block cycling, and backpack inventory.
 - Crafting: wood to planks, planks to sticks, stone and sticks to a stone pickaxe, coal and sticks to torches.
 - Ore mining requires a crafted stone pickaxe.
-- Hostile cube creatures pursue and damage the player; attack drops fruit.
+- Hostile cube creatures pursue and damage the player; defeating them drops fruit.
+- Seeded passive meadow grazers wander through nearby terrain, flee from the player, and can be hunted for raw meat.
+- Defeated grazer IDs persist in each world save so hunted wildlife does not respawn after reload.
+- Fruit and raw meat restore hunger and health by different amounts.
 - Health, hunger, fruit consumption, respawn, day/night lighting, ocean surface, and basic swimming.
 - Local save data includes seed, edits, inventory, player position, health, hunger, and day clock.
 
@@ -33,3 +36,7 @@ The Android workflow exports a debug APK and verifies that the project imports a
 ## Deliberate first-pass limits
 
 This is an original voxel-survival foundation, not a reproduction of Minecraft code, art, branding, or proprietary content. The current world is bounded to a 5x5 chunk starting area; it does not yet have infinite streaming, a full liquid simulation, broad animal/ecosystem AI, multiplayer, redstone-like logic, advanced structures, or the complete depth of a commercial survival sandbox.
+
+## Wildlife behavior
+
+Passive meadow grazers use deterministic world-seed spawn points and simple low-cost behavior: they wander within a local area, flee when the player approaches, and can be hunted for two raw-meat items. Their defeated IDs are written into the world save to prevent the same animal from respawning after reload. Raw meat restores more hunger and health than gathered fruit. This is a lightweight first wildlife pass; it is not yet a full ecosystem, breeding, herding, or animal animation system.
