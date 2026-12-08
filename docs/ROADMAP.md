@@ -276,3 +276,5 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Stabilize vertical movement and confirm HOLDING DEPTH.
 - [ ] Confirm the indicator hides above the water.
 - [ ] Check the added row does not overlap the oxygen warning or gear status on narrow screens.
+
+- [x] Add iron pickaxe, sword, and armor crafting; tool durability; doubled melee damage; and 50% armor mitigation with save persistence.
