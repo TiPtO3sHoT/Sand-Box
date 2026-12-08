@@ -177,6 +177,14 @@ func _run_test() -> void:
 	var inventory: Dictionary = survival_controller.get("inventory")
 	ship_system.set("ship_cargo", {})
 	inventory["stone"] = 12
+	player.global_position = ship_root.to_global(Vector3(0.0, 1.15, 0.0))
+	if bool(ship_system.call("transfer_cargo_to_ship", "stone", 1)):
+		_fail("Cargo transfer was allowed away from the cargo hold terminal")
+		return
+	player.global_position = ship_root.to_global(Vector3(4.0, 1.15, 12.0))
+	if not bool(ship_system.call("can_access_cargo_terminal")):
+		_fail("Cargo terminal did not recognize the astronaut at the cargo hold station")
+		return
 	ship_system.set("cargo_capacity_tonnes", 0.01)
 	if not bool(ship_system.call("transfer_cargo_to_ship", "stone", 4)):
 		_fail("Cargo hold could not accept a valid backpack transfer")
