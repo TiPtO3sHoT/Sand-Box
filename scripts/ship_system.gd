@@ -317,6 +317,9 @@ func _build_orbital_station() -> void:
 	_build_orbital_service_console("market", "TRADE / CARGO EXCHANGE", Vector3(-25.0, 1.5, -20.0), Color(0.18, 0.68, 0.82))
 	_build_orbital_service_console("engineering", "FUEL / HULL ENGINEERING", Vector3(-25.0, 1.5, 0.0), Color(0.92, 0.62, 0.20))
 	_build_orbital_service_console("missions", "CONTRACTS / MISSION BOARD", Vector3(-25.0, 1.5, 20.0), Color(0.45, 0.78, 0.43))
+	_build_orbital_crew_member("Quartermaster", "TRADE QUARTERMASTER", Vector3(-15.0, 0.0, -20.0))
+	_build_orbital_crew_member("Engineer", "STATION ENGINEER", Vector3(-15.0, 0.0, 0.0))
+	_build_orbital_crew_member("Dispatcher", "MISSION DISPATCH", Vector3(-15.0, 0.0, 20.0))
 	_add_box(orbital_station, "PortDockArm", Vector3(150.0, 10.0, 24.0), Vector3(-105.0, 4.0, -55.0), Color(0.22, 0.32, 0.39), false)
 	_add_box(orbital_station, "StarboardDockArm", Vector3(150.0, 10.0, 24.0), Vector3(105.0, 4.0, 55.0), Color(0.22, 0.32, 0.39), false)
 	_add_box(orbital_station, "PortLandingPad", Vector3(92.0, 5.0, 92.0), Vector3(-190.0, -3.0, -55.0), Color(0.08, 0.22, 0.29), false)
@@ -369,7 +372,27 @@ func _build_orbital_service_console(service_id: String, title: String, at: Vecto
 	label.position = Vector3(0.0, 3.0, 0.0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	console.add_child(label)
-	orbital_station_services[service_id] = console
+ 	orbital_station_services[service_id] = console
+
+func _build_orbital_crew_member(role_id: String, role_title: String, at: Vector3) -> void:
+	var astronaut_script := load("res://scripts/terra_astronaut_visual.gd") as Script
+	if astronaut_script == null:
+		push_warning("Frontier 01 could not load its station crew visual.")
+		return
+	var crew_member := astronaut_script.new() as Node3D
+	if crew_member == null:
+		return
+	crew_member.name = "StationCrew_" + role_id
+	crew_member.position = at
+	crew_member.rotation.y = PI * 0.5
+	orbital_station.add_child(crew_member)
+	var role_label := Label3D.new()
+	role_label.text = role_title
+	role_label.font_size = 18
+	role_label.modulate = Color(0.68, 0.86, 0.94)
+	role_label.position = Vector3(0.0, 3.1, 0.0)
+	role_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	crew_member.add_child(role_label)
 
 func _advance_orbital_station(delta: float) -> Transform3D:
 	if not is_instance_valid(orbital_station) or delta <= 0.0:
