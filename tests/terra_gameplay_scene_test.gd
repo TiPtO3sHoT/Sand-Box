@@ -165,7 +165,7 @@ func _run_test() -> void:
 	if not bool(ship_system.call("can_access_engineering_terminal")):
 		_fail("Frontier 01 engineering terminal did not grant repair and refuel access")
 		return
-	player.global_position = docking_ship_root.to_global(Vector3(10.5, 1.15, 0.0))
+	player.global_position = docking_ship_root.to_global(Vector3(18.5, 1.15, 0.0))
 	if String(ship_system.call("get_airlock_prompt")) != "BOARD SHIP" or not bool(ship_system.call("use_airlock")):
 		_fail("Crew could not return from the station and reseal the ship airlock")
 		return
