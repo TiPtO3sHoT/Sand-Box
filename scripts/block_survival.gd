@@ -725,12 +725,13 @@ func _toggle_structure_at_aim() -> bool:
 	if hit.is_empty():
 		info_label.text = "Aim at a wooden door or gate."
 		return false
-	var p: Vector3i = hit.position
-	var id := int(blocks.get(p, 0))
+	return _toggle_structure_at(hit.position)
+
+func _toggle_structure_at(position: Vector3i) -> bool:
+	var id := int(blocks.get(position, 0))
 	if id != 31 and id != 32:
-		info_label.text = "Aim at a wooden door or gate."
 		return false
-	var base := p if id == 32 or int(blocks.get(p + Vector3i.DOWN, 0)) != 31 else p + Vector3i.DOWN
+	var base := position if id == 32 or int(blocks.get(position + Vector3i.DOWN, 0)) != 31 else position + Vector3i.DOWN
 	var key := _coord_key(base)
 	structure_open_states[key] = not bool(structure_open_states.get(key, false))
 	_rebuild_chunk_at(base)
