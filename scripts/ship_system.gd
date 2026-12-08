@@ -81,6 +81,8 @@ func _build_ship() -> void:
 	_apply_hull_color()
 	_build_interior()
 	_build_command_stations()
+
+	_build_orbital_station()
 	_refresh_upgrade_visuals()
 
 func _build_hull() -> void:
@@ -273,6 +275,82 @@ func activate_station(station_id: String) -> bool:
 		return false
 	var title := String(nearby.get("title", station_id.to_upper()))
 	ship_status_changed.emit("Crew station accessed: " + title)
+	return true
+
+const ORBITAL_STATION_POSITION := Vector3(0.0, 20000.0, 0.0)
+const ORBITAL_STATION_DOCK_RANGE := 240.0
+const ORBITAL_STATION_RELATIVE_SPEED_LIMIT := 12.0
+var orbital_station: Node3D
+var orbital_station_docked := false
+
+func _build_orbital_station() -> void:
+	# A compact, high-contrast orbital hub on the planet's equatorial reference orbit.
+	orbital_station = Node3D.new()
+	orbital_station.name = "FrontierOrbitalStation"
+	orbital_station.position = ORBITAL_STATION_POSITION
+	add_child(orbital_station)
+	_add_box(orbital_station, "StationSpine", Vector3(28.0, 12.0, 210.0), Vector3.ZERO, Color(0.12, 0.19, 0.27), false)
+	_add_box(orbital_station, "CentralHabitat", Vector3(105.0, 30.0, 74.0), Vector3(0.0, 18.0, 0.0), Color(0.18, 0.29, 0.38), false)
+	_add_box(orbital_station, "PortDockArm", Vector3(150.0, 10.0, 24.0), Vector3(-105.0, 4.0, -55.0), Color(0.22, 0.32, 0.39), false)
+	_add_box(orbital_station, "StarboardDockArm", Vector3(150.0, 10.0, 24.0), Vector3(105.0, 4.0, 55.0), Color(0.22, 0.32, 0.39), false)
+	_add_box(orbital_station, "PortLandingPad", Vector3(92.0, 5.0, 92.0), Vector3(-190.0, -3.0, -55.0), Color(0.08, 0.22, 0.29), false)
+	_add_box(orbital_station, "StarboardLandingPad", Vector3(92.0, 5.0, 92.0), Vector3(190.0, -3.0, 55.0), Color(0.08, 0.22, 0.29), false)
+	for beacon_offset in [Vector3(-190.0, 18.0, -55.0), Vector3(190.0, 18.0, 55.0)]:
+		var beacon := MeshInstance3D.new()
+		var beacon_mesh := BoxMesh.new()
+		beacon_mesh.size = Vector3(5.0, 32.0, 5.0)
+		beacon.mesh = beacon_mesh
+		var beacon_material := StandardMaterial3D.new()
+		beacon_material.albedo_color = Color(0.12, 0.78, 0.92)
+		beacon_material.emission_enabled = true
+		beacon_material.emission = Color(0.05, 0.55, 0.82)
+		beacon.material_override = beacon_material
+		beacon.position = beacon_offset
+		orbital_station.add_child(beacon)
+	var station_label := Label3D.new()
+	station_label.name = "StationIdentity"
+	station_label.text = "FRONTIER 01  •  ORBITAL EXCHANGE"
+	station_label.font_size = 48
+	station_label.modulate = Color(0.62, 0.91, 1.0)
+	station_label.position = Vector3(0.0, 43.0, 0.0)
+	station_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	orbital_station.add_child(station_label)
+
+func get_orbital_station_status() -> Dictionary:
+	if not is_instance_valid(orbital_station) or not is_instance_valid(ship_root):
+		return {"available": false, "distance": -1.0, "relative_speed": -1.0, "can_dock": false, "docked": false}
+	var distance := ship_root.global_position.distance_to(orbital_station.global_position)
+	var radial := orbital_station.global_position - Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0)
+	var station_velocity := Vector3.FORWARD.cross(radial.normalized()) * sqrt(PLANET_MU_UNITS / maxf(radial.length(), 1.0))
+	var relative_speed := (velocity - station_velocity).length()
+	var stable_orbit := orbit_hold_enabled and environment_mode == "space"
+	return {"available": true, "distance": distance, "relative_speed": relative_speed, "can_dock": stable_orbit and distance <= ORBITAL_STATION_DOCK_RANGE and relative_speed <= ORBITAL_STATION_RELATIVE_SPEED_LIMIT and landing_state != "HARD LANDING", "docked": orbital_station_docked, "station": "FRONTIER 01"}
+
+func request_orbital_docking() -> bool:
+	var status := get_orbital_station_status()
+	if orbital_station_docked:
+		return true
+	if not bool(status.get("can_dock", false)):
+		ship_status_changed.emit("Docking denied: enter stable orbit, close to the station, and match orbital velocity.")
+		return false
+	orbital_station_docked = true
+	velocity = Vector3.ZERO
+	manual_forward = 0.0
+	manual_vertical = 0.0
+	manual_yaw = 0.0
+	manual_pitch = 0.0
+	manual_roll = 0.0
+	ship_status_changed.emit("Docking clamps engaged at FRONTIER 01. Station services are now accessible.")
+	return true
+
+func undock_from_orbital_station() -> bool:
+	if not orbital_station_docked:
+		return false
+	var radial := orbital_station.global_position - Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0)
+	var tangent := Vector3.FORWARD.cross(radial.normalized()).normalized()
+	velocity = tangent * sqrt(PLANET_MU_UNITS / maxf(radial.length(), 1.0))
+	orbital_station_docked = false
+	ship_status_changed.emit("Docking clamps released. Orbital flight controls restored.")
 	return true
 
 func _add_room_label(text_value: String, at: Vector3) -> void:
