@@ -23,16 +23,16 @@ const BLOCK_COLORS := {
 	5: Color(0.17,0.48,0.18), 6: Color(0.48,0.31,0.18),
 	7: Color(0.12,0.12,0.13), 8: Color(0.72,0.43,0.25),
 	9: Color(0.83,0.69,0.28), 10: Color(0.25,0.85,0.95),
-	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25), 17: Color(0.27,0.29,0.31), 21: Color(0.31,0.24,0.14), 22: Color(0.32,0.72,0.24), 23: Color(0.88,0.72,0.25), 24: Color(0.48,0.30,0.16), 25: Color(0.56,0.58,0.61), 26: Color(0.78,0.82,0.88), 27: Color(0.42,0.48,0.55), 29: Color(0.18,0.82,0.67)
+	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25), 17: Color(0.27,0.29,0.31), 21: Color(0.31,0.24,0.14), 22: Color(0.32,0.72,0.24), 23: Color(0.88,0.72,0.25), 24: Color(0.48,0.30,0.16), 25: Color(0.56,0.58,0.61), 26: Color(0.78,0.82,0.88), 27: Color(0.42,0.48,0.55), 29: Color(0.18,0.82,0.67), 30: Color(0.58,0.84,0.91)
 }
-const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch",17:"Furnace",21:"Farmland",22:"Wheat Crop",23:"Mature Wheat",24:"Chest",25:"Iron Pickaxe",26:"Iron Sword",27:"Iron Armor",28:"Spore Core",29:"Spore Lantern"}
-const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit",16:"Raw Meat",17:"Furnace",18:"Iron Ingot",19:"Cooked Meat",20:"Gold Ingot",21:"Seeds",22:"Wheat",23:"Bread",24:"Chest",25:"Iron Pickaxe",26:"Iron Sword",27:"Iron Armor",29:"Spore Lantern"}
+const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch",17:"Furnace",21:"Farmland",22:"Wheat Crop",23:"Mature Wheat",24:"Chest",25:"Iron Pickaxe",26:"Iron Sword",27:"Iron Armor",28:"Spore Core",29:"Spore Lantern",30:"Glass"}
+const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit",16:"Raw Meat",17:"Furnace",18:"Iron Ingot",19:"Cooked Meat",20:"Gold Ingot",21:"Seeds",22:"Wheat",23:"Bread",24:"Chest",25:"Iron Pickaxe",26:"Iron Sword",27:"Iron Armor",29:"Spore Lantern",30:"Glass"}
 
 var world_seed := 0
 var blocks: Dictionary = {}
 var chunks: Dictionary = {}
 var edits: Dictionary = {}
-var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 21: 0, 22: 0, 23: 0, 24: 0, 25: 0, 26: 0, 27: 0, 28: 0, 29: 0}
+var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 21: 0, 22: 0, 23: 0, 24: 0, 25: 0, 26: 0, 27: 0, 28: 0, 29: 0, 30: 0}
 var selected_block := 1
 var saved_player_position := Vector3.ZERO
 var last_saved_player_position := Vector3.ZERO
@@ -473,11 +473,16 @@ func _get_block_material(block_id: int) -> StandardMaterial3D:
 				brightness *= 0.76
 			elif block_id >= 7 and block_id <= 10 and pattern % 7 == 0:
 				brightness = 1.18
-			var pixel := Color(brightness, brightness, brightness, 1.0)
+			var pixel := Color(brightness, brightness, brightness, 0.38 if block_id == 30 else 1.0)
 			image.set_pixel(x, y, pixel)
 	var material := StandardMaterial3D.new()
 	material.albedo_texture = ImageTexture.create_from_image(image)
 	material.vertex_color_use_as_albedo = true
+	if block_id == 30:
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.albedo_color = Color(0.66, 0.91, 1.0, 0.42)
+		material.roughness = 0.12
+		material.metallic = 0.08
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	material.roughness = 0.96
 	block_materials[block_id] = material
@@ -838,7 +843,7 @@ func _select_block(id: int) -> void:
 	_update_hud()
 
 func _cycle_block() -> void:
-	var ids := [1,2,3,4,5,6,7,8,9,10,11,14,17,24,29]
+	var ids := [1,2,3,4,5,6,7,8,9,10,11,14,17,24,29,30]
 	var start := ids.find(selected_block)
 	selected_block = ids[(start+1)%ids.size()]
 	_update_hud()
@@ -1007,6 +1012,10 @@ func _build_crafting_panel(parent: Node) -> void:
 		["IRON ARMOR  |  8 INGOTS", 10],
 		["SPORE LANTERN  |  2 CORES + CRYSTAL + TORCH", 12]
 	]
+	var glass_hint := Label.new()
+	glass_hint.text = "WINDOW GLASS: SMELT 1 SAND + 1 COAL IN A FURNACE"
+	glass_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(glass_hint)
 	for recipe in recipes:
 		var button := Button.new()
 		button.text = recipe[0]
@@ -1214,8 +1223,10 @@ func _smelt_in_furnace() -> void:
 		_smelt_item(8, 18)
 	elif int(inventory.get(9, 0)) > 0:
 		_smelt_item(9, 20)
+	elif int(inventory.get(4, 0)) > 0:
+		_smelt_item(4, 30)
 	else:
-		info_label.text = "Furnace needs raw meat, iron ore, or gold ore."
+		info_label.text = "Furnace needs raw meat, sand, iron ore, or gold ore."
 
 func _smelt_item(input_id: int, output_id: int) -> bool:
 	if int(inventory.get(input_id, 0)) <= 0:

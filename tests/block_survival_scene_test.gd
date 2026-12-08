@@ -183,6 +183,21 @@ func _run_test() -> void:
 	if lantern_chunk == null or lantern_chunk.find_child("SporeLanternGlow", true, false) == null:
 		_fail("A placed spore lantern did not create its local green glow light.")
 		return
+	inventory[4] = 1
+	inventory[7] = 1
+	if not bool(game.call("_smelt_item", 4, 30)):
+		_fail("The furnace could not smelt sand into glass using coal.")
+		return
+	if int(inventory.get(4, 0)) != 0 or int(inventory.get(7, 0)) != 0 or int(inventory.get(30, 0)) != 1:
+		_fail("Glass smelting did not consume one sand and one coal.")
+		return
+	if not bool(game.call("_place_block_at", Vector3i(49, 31, 0), 30)):
+		_fail("A smelted glass block could not be placed as a window.")
+		return
+	var glass_material := game.call("_get_block_material", 30) as StandardMaterial3D
+	if glass_material == null or glass_material.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA or glass_material.albedo_color.a >= 0.8:
+		_fail("The placed glass block material was not configured for transparency.")
+		return
 	game.set("health", 20.0)
 	game.call("_apply_incoming_damage", 2.0)
 	if float(game.get("health")) != 18.0:
@@ -364,6 +379,9 @@ func _run_test() -> void:
 	if int(saved_data.edits.get("48,31,0", 0)) != 29:
 		_fail("The placed spore lantern was not retained in the world edit save.")
 		return
+	if int(saved_data.edits.get("49,31,0", 0)) != 30 or not saved_data.inventory.has("30"):
+		_fail("The placed glass window or glass inventory slot was not retained in the world save.")
+		return
 	if not saved_data.has("chest_storage") or not saved_data.chest_storage.has(chest_key):
 		_fail("The save file did not preserve placed chest contents.")
 		return
@@ -380,7 +398,7 @@ func _run_test() -> void:
 		if not InputMap.has_action(action):
 			_fail("Missing player input mapping: " + action)
 			return
-	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, hostile variants, spore brute drops, craftable glowing spore lanterns, passive grazers, field hares, hunting, meat, furnace smelting, cooked food, crop growth, harvesting, bread crafting, chest storage, iron tools, weapon combat, armor mitigation, equipment durability, hotbar, ocean, and persistent saves.")
+	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, hostile variants, spore brute drops, craftable glowing spore lanterns, smelted transparent glass windows, passive grazers, field hares, hunting, meat, furnace smelting, cooked food, crop growth, harvesting, bread crafting, chest storage, iron tools, weapon combat, armor mitigation, equipment durability, hotbar, ocean, and persistent saves.")
 	quit(0)
 
 func _fail(message: String) -> void:
