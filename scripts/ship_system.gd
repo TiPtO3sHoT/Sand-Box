@@ -22,6 +22,7 @@ var manual_yaw := 0.0
 var manual_pitch := 0.0
 var manual_roll := 0.0
 var landing_gear_deployed := true
+var landing_state := "LANDED"
 var autopilot_enabled := false
 var autopilot_target := Vector3.ZERO
 var engine_online := true
@@ -297,6 +298,23 @@ func set_landing_gear(deployed: bool) -> bool:
 func toggle_landing_gear() -> bool:
 	return set_landing_gear(not landing_gear_deployed)
 
+func _resolve_touchdown(impact_speed_m_s: float) -> String:
+	if landing_state != "AIRBORNE":
+		return landing_state
+	var impact := maxf(impact_speed_m_s, 0.0)
+	var safe_touchdown := landing_gear_deployed and impact <= 8.0
+	if safe_touchdown:
+		landing_state = "LANDED"
+		ship_status_changed.emit("Touchdown confirmed. Landing gear absorbed the contact load.")
+	else:
+		var damage := 12.0 if not landing_gear_deployed else 0.0
+		damage += clampf((impact - 8.0) * 1.25, 0.0, 45.0)
+		hull_integrity = maxf(hull_integrity - maxf(damage, 4.0), 0.0)
+		landing_state = "HARD LANDING"
+		ship_status_changed.emit("Hard landing! Hull integrity reduced by %.1f%%." % maxf(damage, 4.0))
+	return landing_state
+
+
 func toggle_engine() -> void:
 	engine_online = not engine_online
 	if not engine_online:
@@ -307,6 +325,8 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(ship_root):
 		return
 	var old_position := ship_root.global_position
+	if environment_mode == "surface" and manual_vertical > 0.1 and engine_online and fuel_kg > 0.0:
+		landing_state = "AIRBORNE"
 	var player_local_before := ship_root.to_local(player.global_position) if is_instance_valid(player) else Vector3.ZERO
 	var player_inside_before := is_instance_valid(player) and absf(player_local_before.x) < 12.0 and player_local_before.z > -34.0 and player_local_before.z < 34.0 and player_local_before.y > -0.5 and player_local_before.y < 5.0
 	var surface := maxf(_terrain_height(ship_root.global_position.x, ship_root.global_position.z), WATER_LEVEL)
@@ -424,8 +444,13 @@ func _physics_process(delta: float) -> void:
 	ship_root.global_position += velocity * delta
 	if environment_mode == "surface" and not autopilot_enabled and manual_vertical <= 0.0:
 		var floor_y := maxf(_terrain_height(ship_root.global_position.x, ship_root.global_position.z), WATER_LEVEL)
+		if landing_state == "AIRBORNE" and ship_root.global_position.y <= floor_y + 0.2 and velocity.y <= 0.0:
+			_resolve_touchdown(velocity.length() * METRES_PER_UNIT)
 		ship_root.global_position.y = move_toward(ship_root.global_position.y, floor_y, 5.0 * delta)
 		velocity.y = 0.0
+		if landing_state != "AIRBORNE":
+			velocity.x = move_toward(velocity.x, 0.0, 0.45 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 0.45 * delta)
 	elif environment_mode == "water" and not autopilot_enabled and absf(manual_vertical) < 0.01:
 		ship_root.global_position.y = move_toward(ship_root.global_position.y, WATER_LEVEL, 2.2 * delta)
 		if absf(ship_root.global_position.y - WATER_LEVEL) < 0.05:
@@ -466,7 +491,7 @@ func get_status_report() -> String:
 	var gravity := PLANET_MU_UNITS / pow(PLANET_RADIUS_UNITS + altitude, 2.0)
 	var orbital_speed := sqrt(PLANET_MU_UNITS / (PLANET_RADIUS_UNITS + altitude))
 	var density := 1.225 * exp(-(altitude * METRES_PER_UNIT) / AIR_SCALE_HEIGHT_METRES)
-	return "SHIP: %s\nMODE: %s  •  CONTROL: %s\nALTITUDE: %.1f m\nVELOCITY: %.1f m/s\nMASS: %.0f kg  •  FUEL: %.0f kg\nTHRUST: %.2f MN  •  a = F/m = %.2f m/s²\nLOCAL g: %.3f m/s²\nORBITAL SPEED ESTIMATE: %.0f m/s\nAIR DENSITY ESTIMATE: %.3f kg/m³\nHULL: %.0f%%  •  ENGINE: %s  •  GEAR: %s  •  LIFE SUPPORT: %s  •  ORBIT STATE: %s" % [ship_name, environment_mode.to_upper(), control_mode.to_upper(), altitude * METRES_PER_UNIT, velocity.length() * METRES_PER_UNIT, mass, fuel_kg, thrust_newtons / 1000000.0, acceleration, gravity * METRES_PER_UNIT, orbital_speed * METRES_PER_UNIT, density, hull_integrity, "ONLINE" if engine_online else "OFFLINE", "DOWN" if landing_gear_deployed else "UP", "ONLINE" if life_support_online else "OFFLINE", ("HOLD" if orbit_hold_enabled else ("INSERTION BURN" if orbit_insertion_active else "OFF"))]
+	return "SHIP: %s\nMODE: %s  •  CONTROL: %s\nALTITUDE: %.1f m\nVELOCITY: %.1f m/s\nMASS: %.0f kg  •  FUEL: %.0f kg\nTHRUST: %.2f MN  •  a = F/m = %.2f m/s²\nLOCAL g: %.3f m/s²\nORBITAL SPEED ESTIMATE: %.0f m/s\nAIR DENSITY ESTIMATE: %.3f kg/m³\nHULL: %.0f%%  •  ENGINE: %s  •  GEAR: %s  •  LANDING: %s  •  LIFE SUPPORT: %s  •  ORBIT STATE: %s" % [ship_name, environment_mode.to_upper(), control_mode.to_upper(), altitude * METRES_PER_UNIT, velocity.length() * METRES_PER_UNIT, mass, fuel_kg, thrust_newtons / 1000000.0, acceleration, gravity * METRES_PER_UNIT, orbital_speed * METRES_PER_UNIT, density, hull_integrity, "ONLINE" if engine_online else "OFFLINE", "DOWN" if landing_gear_deployed else "UP", landing_state, "ONLINE" if life_support_online else "OFFLINE", ("HOLD" if orbit_hold_enabled else ("INSERTION BURN" if orbit_insertion_active else "OFF"))]
 
 func scan_environment() -> String:
 	var altitude := _current_altitude() * METRES_PER_UNIT
