@@ -474,7 +474,31 @@ func _run_test() -> void:
 		_fail("Third-person camera mode did not restore")
 		return
 
-	print("TERRA GAMEPLAY SMOKE TEST PASSED: EVA astronaut, cockpit interaction, and first/third-person plus ship cameras are present.")
+	# Forward thrust must follow the ship's attitude: pitching the nose up should create climb acceleration.
+	var saved_ship_position_for_flight: Vector3 = ship_root.global_position
+	var saved_ship_rotation_for_flight: Vector3 = ship_root.rotation
+	var saved_ship_velocity_for_flight: Vector3 = ship_system.get("velocity")
+	ship_system.set_physics_process(false)
+	ship_root.global_position = Vector3(0.0, 10.0, 0.0)
+	ship_root.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	ship_system.set("velocity", Vector3.ZERO)
+	ship_system.set("manual_forward", 1.0)
+	ship_system.set("manual_vertical", 0.0)
+	ship_system.set("autopilot_enabled", false)
+	ship_system.set("orbit_hold_enabled", false)
+	ship_system.set("engine_online", true)
+	ship_system.call("_physics_process", 1.0)
+	if String(ship_system.get("environment_mode")) != "air" or float(ship_system.get("velocity").y) <= 0.0:
+		_fail("Pitching the ship upward did not convert forward thrust into atmospheric climb")
+		return
+	ship_system.set("manual_forward", 0.0)
+	ship_system.set("manual_vertical", 0.0)
+	ship_root.global_position = saved_ship_position_for_flight
+	ship_root.rotation = saved_ship_rotation_for_flight
+	ship_system.set("velocity", saved_ship_velocity_for_flight)
+	ship_system.set_physics_process(true)
+
+	print("TERRA GAMEPLAY SMOKE TEST PASSED: EVA astronaut, ship flight attitude, and first/third-person plus ship cameras are present.")
 	quit(0)
 
 func _count_meshes(node: Node) -> int:
