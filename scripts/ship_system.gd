@@ -19,6 +19,8 @@ var velocity := Vector3.ZERO
 var manual_forward := 0.0
 var manual_vertical := 0.0
 var manual_yaw := 0.0
+var manual_pitch := 0.0
+var manual_roll := 0.0
 var autopilot_enabled := false
 var autopilot_target := Vector3.ZERO
 var engine_online := true
@@ -214,6 +216,10 @@ func set_manual_input(axis: String, value: float) -> void:
 			manual_vertical = clampf(value, -1.0, 1.0)
 		"yaw":
 			manual_yaw = clampf(value, -1.0, 1.0)
+		"pitch":
+			manual_pitch = clampf(value, -1.0, 1.0)
+		"roll":
+			manual_roll = clampf(value, -1.0, 1.0)
 	if control_mode != "manual":
 		set_control_mode("manual")
 
@@ -254,6 +260,8 @@ func cancel_autopilot() -> void:
 	manual_forward = 0.0
 	manual_vertical = 0.0
 	manual_yaw = 0.0
+	manual_pitch = 0.0
+	manual_roll = 0.0
 	ship_status_changed.emit("Autopilot disengaged. Manual helm active.")
 
 func toggle_life_support() -> void:
@@ -332,6 +340,8 @@ func _physics_process(delta: float) -> void:
 			desired_direction = forward * manual_forward
 			desired_vertical = manual_vertical
 			ship_root.rotate_y(manual_yaw * 0.42 * delta)
+			ship_root.rotate_object_local(Vector3.RIGHT, manual_pitch * 0.32 * delta)
+			ship_root.rotate_object_local(Vector3.FORWARD, manual_roll * 0.42 * delta)
 		var horizontal_accel := game_acceleration
 		if environment_mode == "surface":
 			horizontal_accel *= 0.45

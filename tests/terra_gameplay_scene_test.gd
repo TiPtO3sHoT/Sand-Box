@@ -107,6 +107,13 @@ func _run_test() -> void:
 	if not bool(ship_system.call("activate_station", "helm")):
 		_fail("The player could not activate the nearby helm console")
 		return
+	ship_system.call("set_manual_input", "pitch", 1.0)
+	ship_system.call("set_manual_input", "roll", -1.0)
+	if not is_equal_approx(float(ship_system.get("manual_pitch")), 1.0) or not is_equal_approx(float(ship_system.get("manual_roll")), -1.0):
+		_fail("Helm pitch and roll controls did not accept input")
+		return
+	ship_system.call("set_manual_input", "pitch", 0.0)
+	ship_system.call("set_manual_input", "roll", 0.0)
 
 	game.call("_toggle_camera")
 	if String(game.call("get_camera_mode")) != "FIRST PERSON" or camera.position.z >= 0.0:
