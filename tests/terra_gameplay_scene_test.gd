@@ -493,6 +493,14 @@ func _run_test() -> void:
 		return
 	ship_system.set("manual_forward", 0.0)
 	ship_system.set("manual_vertical", 0.0)
+	# With engines online but no thrust input, atmospheric flight should retain momentum
+	# and let atmospheric drag slow the ship gradually rather than stopping it instantly.
+	ship_root.rotation = Vector3.ZERO
+	ship_system.set("velocity", Vector3(12.0, 0.0, 0.0))
+	ship_system.call("_physics_process", 1.0)
+	if float(ship_system.get("velocity").x) < 11.0:
+		_fail("Atmospheric coasting discarded too much horizontal momentum without a braking input")
+		return
 	ship_root.global_position = saved_ship_position_for_flight
 	ship_root.rotation = saved_ship_rotation_for_flight
 	ship_system.set("velocity", saved_ship_velocity_for_flight)
