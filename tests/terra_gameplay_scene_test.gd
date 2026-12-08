@@ -199,9 +199,11 @@ func _run_test() -> void:
 	if String(nearby_orbital_service.get("id", "")) != "missions":
 		_fail("Frontier 01 mission board did not register its physical interaction range")
 		return
+	player.global_position = (station_services["market"] as Node3D).global_position
 	if bool(game.call("accept_contract", "orbital_relic_05")):
 		_fail("Station-only orbital salvage contract was accepted away from the mission board")
 		return
+	player.global_position = (station_services["missions"] as Node3D).global_position
 	var station_contracts: Array = game.call("get_contract_board")
 	var relic_available := false
 	for contract in station_contracts:
