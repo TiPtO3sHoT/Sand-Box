@@ -173,6 +173,28 @@ func _run_test() -> void:
 		_fail("EVA suit oxygen incorrectly recharged with ship life support offline")
 		return
 	ship_system.call("toggle_life_support")
+	var survival_controller: Node = player.get_node("SurvivalController")
+	var inventory: Dictionary = survival_controller.get("inventory")
+	ship_system.set("ship_cargo", {})
+	inventory["stone"] = 12
+	ship_system.set("cargo_capacity_tonnes", 0.01)
+	if not bool(ship_system.call("transfer_cargo_to_ship", "stone", 4)):
+		_fail("Cargo hold could not accept a valid backpack transfer")
+		return
+	if int(inventory.get("stone", 0)) != 8 or int(ship_system.call("get_cargo_manifest").get("stone", 0)) != 4:
+		_fail("Cargo loading did not move items between backpack and ship manifest")
+		return
+	if not bool(ship_system.call("transfer_cargo_to_player", "stone", 2)):
+		_fail("Cargo hold could not unload resources to the backpack")
+		return
+	if int(inventory.get("stone", 0)) != 10 or int(ship_system.call("get_cargo_manifest").get("stone", 0)) != 2:
+		_fail("Cargo unloading did not restore the correct item counts")
+		return
+	ship_system.set("cargo_capacity_tonnes", 0.001)
+	if bool(ship_system.call("transfer_cargo_to_ship", "stone", 10)):
+		_fail("Cargo hold accepted a transfer beyond its mass capacity")
+		return
+	ship_system.set("cargo_capacity_tonnes", 250.0)
 
 	game.call("_toggle_camera")
 	if String(game.call("get_camera_mode")) != "FIRST PERSON" or camera.position.z >= 0.0:
