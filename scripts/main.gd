@@ -601,11 +601,42 @@ func deliver_contract(contract_id: String) -> bool:
 		return false
 	return false
 
+func get_cargo_market_price(item_id: String) -> int:
+	var prices := {"wood": 4, "stone": 3, "sand": 2, "clay": 3, "soil": 1, "iron_ore": 18, "coal": 8, "gold_ore": 45, "crystal": 55, "copper_ore": 14, "sea_glass": 22, "pearl": 65, "abyssal_crystal": 90, "glow_kelp": 12, "ancient_artifact": 180, "wood_plank": 9, "stone_brick": 7}
+	return int(prices.get(item_id, 0))
+
+func buy_cargo(item_id: String, amount: int) -> int:
+	if not is_instance_valid(ship_system) or not bool(ship_system.call("can_access_cargo_terminal")) or amount < 1:
+		return 0
+	var unit_price := get_cargo_market_price(item_id)
+	var item_mass := float(ship_system.call("get_cargo_item_mass_kg", item_id))
+	if unit_price <= 0 or item_mass <= 0.0:
+		return 0
+	var total_cost := unit_price * amount
+	if credits < total_cost:
+		return 0
+	var capacity_kg := float(ship_system.get("cargo_capacity_tonnes")) * 1000.0
+	var current_mass := float(ship_system.call("get_cargo_mass_kg"))
+	if current_mass + item_mass * amount > capacity_kg:
+		return 0
+	var manifest: Dictionary = ship_system.call("get_cargo_manifest")
+	var previous_manifest := manifest.duplicate(true)
+	manifest[item_id] = int(manifest.get(item_id, 0)) + amount
+	ship_system.set("ship_cargo", manifest)
+	credits -= total_cost
+	ship_system.call("save_ship")
+	if not save_world():
+		credits += total_cost
+		ship_system.set("ship_cargo", previous_manifest)
+		ship_system.call("save_ship")
+		return 0
+	return total_cost
+
 func sell_cargo(item_id: String, amount: int) -> int:
 	if not is_instance_valid(ship_system) or not bool(ship_system.call("can_access_cargo_terminal")) or amount < 1:
 		return 0
-	var prices := {"wood": 4, "stone": 3, "sand": 2, "clay": 3, "soil": 1, "iron_ore": 18, "coal": 8, "gold_ore": 45, "crystal": 55, "copper_ore": 14, "sea_glass": 22, "pearl": 65, "abyssal_crystal": 90, "glow_kelp": 12, "ancient_artifact": 180}
-	if not prices.has(item_id):
+	var unit_price := get_cargo_market_price(item_id)
+	if unit_price <= 0:
 		return 0
 	var manifest: Dictionary = ship_system.call("get_cargo_manifest")
 	if int(manifest.get(item_id, 0)) < amount:
@@ -614,7 +645,7 @@ func sell_cargo(item_id: String, amount: int) -> int:
 	if int(manifest[item_id]) <= 0:
 		manifest.erase(item_id)
 	ship_system.set("ship_cargo", manifest)
-	var payout := int(prices[item_id]) * amount
+	var payout := unit_price * amount
 	credits += payout
 	ship_system.call("save_ship")
 	if not save_world():
