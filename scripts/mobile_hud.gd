@@ -1603,6 +1603,8 @@ func _open_ship_command_menu() -> void:
 	telemetry_timer.timeout.connect(func():
 		if is_instance_valid(ship) and is_instance_valid(report):
 			report.text = String(ship.call("get_status_report"))
+			if is_instance_valid(landing_assist):
+				landing_assist.text = "LANDING ASSIST  •  " + String(ship.get("landing_state")) + "  •  Gear " + ("DOWN" if bool(ship.get("landing_gear_deployed")) else "UP") + "  •  Target touchdown ≤ 8 m/s"
 	)
 	window.add_child(telemetry_timer)
 	telemetry_timer.start()
@@ -1648,6 +1650,10 @@ func _open_ship_command_menu() -> void:
 			status_label.text = "Gear deployment requires low altitude and speed."
 	)
 	gear_row.add_child(gear_button)
+	var landing_assist := Label.new()
+	landing_assist.text = "LANDING ASSIST  •  Deploy gear, descend slowly, keep touchdown speed below 8 m/s."
+	landing_assist.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(landing_assist)
 	var manual_heading := Label.new()
 	manual_heading.text = "MANUAL FLIGHT  •  HOLD A CONTROL TO APPLY INPUT"
 	layout.add_child(manual_heading)
