@@ -155,6 +155,24 @@ func _run_test() -> void:
 	if not bool(ship_system.call("use_airlock")) or bool(ship_system.get("airlock_open")):
 		_fail("The astronaut could not re-board and reseal the airlock")
 		return
+	player.global_position = ship_root.to_global(Vector3(18.5, 1.15, 0.0))
+	ship_system.set("eva_oxygen_percent", 50.0)
+	ship_system.call("update_eva_oxygen", 10.0)
+	if float(ship_system.call("get_eva_oxygen_percent")) >= 50.0:
+		_fail("EVA suit oxygen did not drain while the astronaut was outside")
+		return
+	player.global_position = ship_root.to_global(Vector3(10.5, 1.15, 0.0))
+	ship_system.call("update_eva_oxygen", 100.0)
+	if float(ship_system.call("get_eva_oxygen_percent")) <= 50.0:
+		_fail("EVA suit oxygen did not recharge inside the pressurized ship")
+		return
+	ship_system.call("toggle_life_support")
+	var oxygen_before_offline := float(ship_system.call("get_eva_oxygen_percent"))
+	ship_system.call("update_eva_oxygen", 10.0)
+	if float(ship_system.call("get_eva_oxygen_percent")) >= oxygen_before_offline:
+		_fail("EVA suit oxygen incorrectly recharged with ship life support offline")
+		return
+	ship_system.call("toggle_life_support")
 
 	game.call("_toggle_camera")
 	if String(game.call("get_camera_mode")) != "FIRST PERSON" or camera.position.z >= 0.0:
