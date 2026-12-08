@@ -613,6 +613,9 @@ func _mine_block() -> void:
 	var p: Vector3i = hit.position
 	var id := int(blocks.get(p,0))
 	if id <= 0: return
+	if id == 22 or id == 23:
+		_harvest_crop(p)
+		return
 	if id >= 7 and id <= 10 and int(inventory.get(13,0)) <= 0:
 		info_label.text = "Craft a stone pickaxe before mining ore."
 		return
@@ -885,6 +888,28 @@ func _eat_food() -> void:
 	_mark_save()
 	_update_hud()
 
+
+
+
+func _harvest_crop(position: Vector3i) -> bool:
+	var crop_id := int(blocks.get(position, 0))
+	if crop_id != 22 and crop_id != 23:
+		return false
+	if crop_id == 23:
+		inventory[22] = int(inventory.get(22, 0)) + 2
+		inventory[21] = int(inventory.get(21, 0)) + 1
+		info_label.text = "Harvested mature wheat: 2 wheat and 1 seed."
+	else:
+		inventory[21] = int(inventory.get(21, 0)) + 1
+		info_label.text = "Young crop replanted as one seed."
+	blocks.erase(position)
+	var key := _coord_key(position)
+	edits[key] = 0
+	crop_growth.erase(key)
+	_rebuild_chunk_at(position)
+	_mark_save()
+	_update_hud()
+	return true
 
 
 func _farm_action() -> void:
