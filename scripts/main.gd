@@ -273,15 +273,13 @@ func _setup_player() -> void:
 	var collision := CollisionShape3D.new()
 	collision.shape = capsule
 	player.add_child(collision)
-	var visual := MeshInstance3D.new()
-	var capsule_mesh := CapsuleMesh.new()
-	capsule_mesh.radius = 0.38
-	capsule_mesh.height = 1.8
-	visual.mesh = capsule_mesh
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.72, 0.48, 0.36)
-	visual.material_override = skin
-	visual.position.y = 0.9
+	var visual := Node3D.new()
+	visual.name = "AstronautVisual"
+	var astronaut_script := load("res://scripts/terra_astronaut_visual.gd")
+	if astronaut_script == null:
+		push_error("Terra astronaut visual script could not be loaded.")
+	else:
+		visual.set_script(astronaut_script)
 	player.add_child(visual)
 	var pivot := Node3D.new()
 	pivot.name = "CameraPivot"
