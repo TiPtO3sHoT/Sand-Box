@@ -1806,7 +1806,7 @@ func _open_contract_board(ship: Node) -> void:
 	layout.add_child(note)
 	var rows: Array[Dictionary] = []
 	var refresh := func() -> void:
-		wallet.text = "AVAILABLE CREDITS: %s CR" % String.num_int64(int(main_node.get("credits")))
+		wallet.text = "AVAILABLE CREDITS: %s CR" % str(int(main_node.get("credits")))
 		var board: Array = main_node.call("get_contract_board")
 		for row in rows:
 			var contract: Dictionary = row.get("contract", {})
