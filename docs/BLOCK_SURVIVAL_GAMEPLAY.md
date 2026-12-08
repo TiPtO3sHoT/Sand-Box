@@ -18,6 +18,7 @@ The Android-first entry scene is `scenes/block_survival.tscn`, configured as the
 - Tool durability and equipped armor state persist in the world save; broken tools are removed from inventory.
 - Cave crawlers pursue quickly and deal light melee damage; defeating them drops fruit.
 - Tougher spore brutes have more health, move more slowly, hit harder, and drop collectible spore cores.
+- Craft spore cores with crystal ore and a torch into placeable Spore Lanterns that cast a soft green local light.
 - Four meadow grazers and two field hares roam seeded habitats; hares are smaller, faster, more skittish, and yield one raw meat while grazers yield two.
 - Defeated hostile IDs persist per world, preventing cleared enemies from respawning after reload.
 - Seeded meadow grazers and field hares wander through nearby terrain and flee from the player; each species has distinct movement, health, appearance, and meat yield.
@@ -76,3 +77,8 @@ Smelt iron ore into ingots using a furnace and coal. Craft an iron pickaxe from 
 The hostile roster contains four cave crawlers and two spore brutes at seeded starting locations. Crawlers have three health, pursue at higher speed, and deal one damage per hit; they drop fruit. Spore brutes have five health, move more slowly, deal two damage per hit, and drop one spore core. Hostile IDs are saved after defeat so cleared starting enemies do not respawn on reload.
 
 Passive wildlife includes four meadow grazers and two field hares. Hares are smaller, faster to flee, and have two health; they yield one raw meat. Meadow grazers retain three health and yield two raw meat. Older saves that recorded the last two animals as grazer IDs are migrated without respawning those defeated animals.
+
+
+## Spore Lantern
+
+Defeat spore brutes to collect spore cores. Craft one Spore Lantern from two spore cores, one crystal ore, and one torch. Select it in the block cycle and place it to illuminate nearby caves and builds with a soft green light. The lantern is a normal saved world block; its light is recreated when its chunk loads and removed when the block is mined or its chunk unloads. Lighting uses no dynamic shadows and only creates light nodes for placed lanterns.
