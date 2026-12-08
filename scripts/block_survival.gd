@@ -1298,7 +1298,8 @@ func _damage_creature(target: CharacterBody3D) -> void:
 			var animal_id := String(target.get_meta("animal_id"))
 			defeated_animals[animal_id] = true
 			animals.erase(target)
-			inventory[16] = int(inventory.get(16, 0)) + 2
+			var meat_yield := 1 if String(target.get_meta("animal_type", "meadow_grazer")) == "field_hare" else 2
+			inventory[16] = int(inventory.get(16, 0)) + meat_yield
 		else:
 			mobs.erase(target)
 			var mob_id := String(target.get_meta("mob_id", ""))
@@ -1362,52 +1363,64 @@ func _spawn_animals() -> void:
 	# Seeded, world-stable spawn points keep wildlife consistent between loads.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = world_seed + 918273
+	# Four meadow grazers and two faster field hares share seeded home ranges.
 	for i in range(6):
-		var animal_id := "grazer_%d" % i
-		if defeated_animals.has(animal_id):
+		var is_hare := i >= 4
+		var animal_id := "hare_%d" % i if is_hare else "grazer_%d" % i
+		if defeated_animals.has(animal_id) or (is_hare and defeated_animals.has("grazer_%d" % i)):
 			continue
 		var x := 25 + i * 9
 		var z := -22 if i % 2 == 0 else 22
 		z += rng.randi_range(-4, 4)
 		var animal := CharacterBody3D.new()
-		animal.name = "MeadowGrazer_%d" % i
+		animal.name = "FieldHare_%d" % i if is_hare else "MeadowGrazer_%d" % i
 		animal.position = Vector3(x, _terrain_height(x, z) + 1.0, z)
-		animal.set_meta("health", 3)
+		animal.set_meta("health", 2 if is_hare else 3)
 		animal.set_meta("animal_id", animal_id)
+		animal.set_meta("animal_type", "field_hare" if is_hare else "meadow_grazer")
 		animal.set_meta("wander_timer", rng.randf_range(0.5, 3.0))
 		animal.set_meta("wander_target", animal.position)
 		var shape := CollisionShape3D.new()
 		var capsule := CapsuleShape3D.new()
-		capsule.radius = 0.38
-		capsule.height = 1.0
+		capsule.radius = 0.27 if is_hare else 0.38
+		capsule.height = 0.72 if is_hare else 1.0
 		shape.shape = capsule
 		animal.add_child(shape)
 		var body_material := StandardMaterial3D.new()
-		body_material.albedo_color = Color(0.48, 0.34, 0.20)
+		body_material.albedo_color = Color(0.68, 0.55, 0.38) if is_hare else Color(0.48, 0.34, 0.20)
 		var head_material := StandardMaterial3D.new()
-		head_material.albedo_color = Color(0.58, 0.43, 0.27)
+		head_material.albedo_color = Color(0.82, 0.72, 0.57) if is_hare else Color(0.58, 0.43, 0.27)
 		var body := MeshInstance3D.new()
 		var body_mesh := BoxMesh.new()
-		body_mesh.size = Vector3(1.0, 0.58, 0.58)
+		body_mesh.size = Vector3(0.66, 0.40, 0.42) if is_hare else Vector3(1.0, 0.58, 0.58)
 		body.mesh = body_mesh
 		body.material_override = body_material
-		body.position.y = 0.42
+		body.position.y = 0.30 if is_hare else 0.42
 		animal.add_child(body)
 		var head := MeshInstance3D.new()
 		var head_mesh := BoxMesh.new()
-		head_mesh.size = Vector3(0.42, 0.42, 0.42)
+		head_mesh.size = Vector3(0.30, 0.32, 0.30) if is_hare else Vector3(0.42, 0.42, 0.42)
 		head.mesh = head_mesh
 		head.material_override = head_material
-		head.position = Vector3(0.53, 0.62, 0.0)
+		head.position = Vector3(0.37, 0.45, 0.0) if is_hare else Vector3(0.53, 0.62, 0.0)
 		animal.add_child(head)
 		for leg_index in range(4):
 			var leg := MeshInstance3D.new()
 			var leg_mesh := BoxMesh.new()
-			leg_mesh.size = Vector3(0.16, 0.42, 0.16)
+			leg_mesh.size = Vector3(0.12, 0.28, 0.12) if is_hare else Vector3(0.16, 0.42, 0.16)
 			leg.mesh = leg_mesh
 			leg.material_override = body_material
-			leg.position = Vector3(-0.28 if leg_index < 2 else 0.28, 0.18, -0.19 if leg_index % 2 == 0 else 0.19)
+			leg.position = Vector3(-0.20 if leg_index < 2 else 0.20, 0.13, -0.14 if leg_index % 2 == 0 else 0.14) if is_hare else Vector3(-0.28 if leg_index < 2 else 0.28, 0.18, -0.19 if leg_index % 2 == 0 else 0.19)
 			animal.add_child(leg)
+		if is_hare:
+			for ear_index in range(2):
+				var ear := MeshInstance3D.new()
+				var ear_mesh := BoxMesh.new()
+				ear_mesh.size = Vector3(0.09, 0.34, 0.08)
+				ear.mesh = ear_mesh
+				ear.material_override = head_material
+				ear.position = Vector3(0.43, 0.78, -0.10 if ear_index == 0 else 0.10)
+				animal.add_child(ear)
 		add_child(animal)
 		animals.append(animal)
 
@@ -1419,9 +1432,10 @@ func _update_animals(delta: float) -> void:
 		var distance := offset.length()
 		var direction := Vector3.ZERO
 		var speed := 0.0
-		if distance < 7.0 and distance > 0.1:
+		var is_hare := String(animal.get_meta("animal_type", "meadow_grazer")) == "field_hare"
+		if distance < (9.0 if is_hare else 7.0) and distance > 0.1:
 			direction = offset.normalized()
-			speed = 3.0
+			speed = 4.2 if is_hare else 3.0
 		else:
 			var timer := float(animal.get_meta("wander_timer", 0.0)) - delta
 			var target: Vector3 = animal.get_meta("wander_target", animal.global_position)
@@ -1437,7 +1451,7 @@ func _update_animals(delta: float) -> void:
 			if distance < 32.0 and animal.global_position.distance_to(target) > 1.2:
 				direction = (target - animal.global_position).normalized()
 				direction.y = 0.0
-				speed = 1.15
+				speed = 1.7 if is_hare else 1.15
 		if speed > 0.0:
 			animal.velocity.x = direction.x * speed
 			animal.velocity.z = direction.z * speed
