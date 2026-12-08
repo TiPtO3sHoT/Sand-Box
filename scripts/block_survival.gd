@@ -23,16 +23,16 @@ const BLOCK_COLORS := {
 	5: Color(0.17,0.48,0.18), 6: Color(0.48,0.31,0.18),
 	7: Color(0.12,0.12,0.13), 8: Color(0.72,0.43,0.25),
 	9: Color(0.83,0.69,0.28), 10: Color(0.25,0.85,0.95),
-	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25), 17: Color(0.27,0.29,0.31), 21: Color(0.31,0.24,0.14), 22: Color(0.32,0.72,0.24), 23: Color(0.88,0.72,0.25), 24: Color(0.48,0.30,0.16), 25: Color(0.56,0.58,0.61), 26: Color(0.78,0.82,0.88), 27: Color(0.42,0.48,0.55), 29: Color(0.18,0.82,0.67), 30: Color(0.58,0.84,0.91)
+	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25), 17: Color(0.27,0.29,0.31), 21: Color(0.31,0.24,0.14), 22: Color(0.32,0.72,0.24), 23: Color(0.88,0.72,0.25), 24: Color(0.48,0.30,0.16), 25: Color(0.56,0.58,0.61), 26: Color(0.78,0.82,0.88), 27: Color(0.42,0.48,0.55), 29: Color(0.18,0.82,0.67), 30: Color(0.58,0.84,0.91), 31: Color(0.39,0.22,0.12), 32: Color(0.54,0.34,0.18)
 }
-const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch",17:"Furnace",21:"Farmland",22:"Wheat Crop",23:"Mature Wheat",24:"Chest",25:"Iron Pickaxe",26:"Iron Sword",27:"Iron Armor",28:"Spore Core",29:"Spore Lantern",30:"Glass"}
-const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit",16:"Raw Meat",17:"Furnace",18:"Iron Ingot",19:"Cooked Meat",20:"Gold Ingot",21:"Seeds",22:"Wheat",23:"Bread",24:"Chest",25:"Iron Pickaxe",26:"Iron Sword",27:"Iron Armor",29:"Spore Lantern",30:"Glass"}
+const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch",17:"Furnace",21:"Farmland",22:"Wheat Crop",23:"Mature Wheat",24:"Chest",25:"Iron Pickaxe",26:"Iron Sword",27:"Iron Armor",28:"Spore Core",29:"Spore Lantern",30:"Glass",31:"Wooden Door",32:"Wooden Gate"}
+const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit",16:"Raw Meat",17:"Furnace",18:"Iron Ingot",19:"Cooked Meat",20:"Gold Ingot",21:"Seeds",22:"Wheat",23:"Bread",24:"Chest",25:"Iron Pickaxe",26:"Iron Sword",27:"Iron Armor",29:"Spore Lantern",30:"Glass",31:"Wooden Door",32:"Wooden Gate"}
 
 var world_seed := 0
 var blocks: Dictionary = {}
 var chunks: Dictionary = {}
 var edits: Dictionary = {}
-var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 21: 0, 22: 0, 23: 0, 24: 0, 25: 0, 26: 0, 27: 0, 28: 0, 29: 0, 30: 0}
+var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 21: 0, 22: 0, 23: 0, 24: 0, 25: 0, 26: 0, 27: 0, 28: 0, 29: 0, 30: 0, 31: 0, 32: 0}
 var selected_block := 1
 var saved_player_position := Vector3.ZERO
 var last_saved_player_position := Vector3.ZERO
@@ -61,6 +61,7 @@ var defeated_animals: Dictionary = {}
 var defeated_mobs: Dictionary = {}
 var crop_growth: Dictionary = {}
 var chest_storage: Dictionary = {}
+var structure_open_states: Dictionary = {}
 var active_chest_key := ""
 var tool_durability: Dictionary = {}
 var iron_armor_equipped := false
@@ -383,7 +384,8 @@ func _build_chunk(coord: Vector2i) -> void:
 					var base := verts.size()
 					var face_points: Array = FACE_VERTS[face]
 					for v in face_points:
-						verts.append(Vector3(x,y,z) + v)
+						var shaped_vertex := _structure_vertex(block_id, p, v)
+						verts.append(Vector3(x,y,z) + shaped_vertex)
 					vertices_by_id[block_id] = verts
 					var n := Vector3(FACE_DIRS[face])
 					var ns: PackedVector3Array = normals_by_id[block_id]
@@ -609,6 +611,8 @@ func _build_hud() -> void:
 	farm.pressed.connect(_farm_action)
 	var chest := _make_button(layer,"CHEST",Vector2(-220,-286),Vector2(96,58))
 	chest.pressed.connect(_interact_chest)
+	var interact := _make_button(layer,"OPEN / CLOSE",Vector2(-328,-286),Vector2(112,58))
+	interact.pressed.connect(_toggle_structure_at_aim)
 	_build_crafting_panel(layer)
 	_build_chest_panel(layer)
 	var place := _make_button(layer,"PLACE",Vector2(-220,-82),Vector2(96,58))
@@ -646,6 +650,22 @@ func _mine_block() -> void:
 		return
 	if id == 24:
 		_recover_chest_contents(p)
+	if id == 31:
+		var door_base := p if int(blocks.get(p + Vector3i.DOWN, 0)) != 31 else p + Vector3i.DOWN
+		var door_top := door_base + Vector3i.UP
+		blocks.erase(door_base)
+		blocks.erase(door_top)
+		edits[_coord_key(door_base)] = 0
+		edits[_coord_key(door_top)] = 0
+		structure_open_states.erase(_coord_key(door_base))
+		inventory[31] = int(inventory.get(31, 0)) + 1
+		_rebuild_chunk_at(door_base)
+		_rebuild_chunk_at(door_top)
+		_mark_save()
+		_update_hud()
+		return
+	if id == 32:
+		structure_open_states.erase(_coord_key(p))
 	if id >= 7 and id <= 10:
 		var pickaxe_id := _best_pickaxe()
 		if pickaxe_id <= 0:
@@ -677,6 +697,49 @@ func _place_block() -> void:
 		return
 	_place_block_at(position, selected_block)
 
+func _structure_vertex(block_id: int, block_position: Vector3i, vertex: Vector3) -> Vector3:
+	if block_id != 31 and block_id != 32:
+		return vertex
+	var shaped := vertex
+	if block_id == 31:
+		shaped.x = lerpf(0.08, 0.92, vertex.x)
+		shaped.z = lerpf(0.43, 0.57, vertex.z)
+	else:
+		shaped.x = lerpf(0.05, 0.95, vertex.x)
+		shaped.y = lerpf(0.0, 0.82, vertex.y)
+		shaped.z = lerpf(0.40, 0.60, vertex.z)
+	var state_position := block_position
+	if block_id == 31 and int(blocks.get(block_position + Vector3i.DOWN, 0)) == 31:
+		state_position = block_position + Vector3i.DOWN
+	var is_open := bool(structure_open_states.get(_coord_key(state_position), false))
+	if is_open:
+		var hinge_x := 0.08 if block_id == 31 else 0.05
+		var dx := shaped.x - hinge_x
+		var dz := shaped.z - 0.5
+		shaped.x = hinge_x - dz
+		shaped.z = 0.5 + dx
+	return shaped
+
+func _toggle_structure_at_aim() -> bool:
+	var hit := _raycast_block()
+	if hit.is_empty():
+		info_label.text = "Aim at a wooden door or gate."
+		return false
+	var p: Vector3i = hit.position
+	var id := int(blocks.get(p, 0))
+	if id != 31 and id != 32:
+		info_label.text = "Aim at a wooden door or gate."
+		return false
+	var base := p if id == 32 or int(blocks.get(p + Vector3i.DOWN, 0)) != 31 else p + Vector3i.DOWN
+	var key := _coord_key(base)
+	structure_open_states[key] = not bool(structure_open_states.get(key, false))
+	_rebuild_chunk_at(base)
+	if id == 31:
+		_rebuild_chunk_at(base + Vector3i.UP)
+	info_label.text = "Door opened." if bool(structure_open_states[key]) else "Door closed."
+	_mark_save()
+	return true
+
 func _place_block_at(position: Vector3i, block_id: int) -> bool:
 	if blocks.has(position) or int(inventory.get(block_id, 0)) <= 0:
 		return false
@@ -686,6 +749,14 @@ func _place_block_at(position: Vector3i, block_id: int) -> bool:
 	edits[key] = block_id
 	if block_id == 24:
 		chest_storage[key] = {}
+	if block_id == 31:
+		if blocks.has(position + Vector3i.UP):
+			return false
+		blocks[position + Vector3i.UP] = 31
+		edits[_coord_key(position + Vector3i.UP)] = 31
+		structure_open_states[key] = false
+	elif block_id == 32:
+		structure_open_states[key] = false
 	_rebuild_chunk_at(position)
 	_mark_save()
 	_update_hud()
@@ -843,7 +914,7 @@ func _select_block(id: int) -> void:
 	_update_hud()
 
 func _cycle_block() -> void:
-	var ids := [1,2,3,4,5,6,7,8,9,10,11,14,17,24,29,30]
+	var ids := [1,2,3,4,5,6,7,8,9,10,11,14,17,24,29,30,31,32]
 	var start := ids.find(selected_block)
 	selected_block = ids[(start+1)%ids.size()]
 	_update_hud()
@@ -868,7 +939,7 @@ func _mark_save() -> void:
 	save_elapsed = 0.0
 
 func _save_world() -> void:
-	var data := {"seed":world_seed,"edits":edits,"inventory":inventory,"day":day_clock,"health":health,"hunger":hunger,"player":[player.position.x,player.position.y,player.position.z] if is_instance_valid(player) else [0,12,0],"defeated_animals":defeated_animals.keys(),"defeated_mobs":defeated_mobs.keys(),"crop_growth":crop_growth,"chest_storage":chest_storage,"tool_durability":tool_durability,"iron_armor_equipped":iron_armor_equipped}
+	var data := {"seed":world_seed,"edits":edits,"inventory":inventory,"day":day_clock,"health":health,"hunger":hunger,"player":[player.position.x,player.position.y,player.position.z] if is_instance_valid(player) else [0,12,0],"defeated_animals":defeated_animals.keys(),"defeated_mobs":defeated_mobs.keys(),"structure_open_states":structure_open_states,"crop_growth":crop_growth,"chest_storage":chest_storage,"tool_durability":tool_durability,"iron_armor_equipped":iron_armor_equipped}
 	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -916,6 +987,9 @@ func _load_world() -> void:
 	var saved_crops: Variant = parsed.get("crop_growth", {})
 	if saved_crops is Dictionary:
 		crop_growth = saved_crops.duplicate(true)
+	var saved_structures: Variant = parsed.get("structure_open_states", {})
+	if saved_structures is Dictionary:
+		structure_open_states = saved_structures.duplicate(true)
 	var saved_hostiles: Variant = parsed.get("defeated_mobs", [])
 	if saved_hostiles is Array:
 		for mob_id in saved_hostiles:
@@ -1010,7 +1084,9 @@ func _build_crafting_panel(parent: Node) -> void:
 		["IRON PICKAXE  |  3 INGOTS + 2 STICKS", 8],
 		["IRON SWORD  |  2 INGOTS + 1 STICK", 9],
 		["IRON ARMOR  |  8 INGOTS", 10],
-		["SPORE LANTERN  |  2 CORES + CRYSTAL + TORCH", 12]
+		["SPORE LANTERN  |  2 CORES + CRYSTAL + TORCH", 12],
+		["WOODEN DOOR  |  6 PLANKS", 14],
+		["WOODEN GATE  |  4 PLANKS + 2 STICKS", 15]
 	]
 	var glass_hint := Label.new()
 	glass_hint.text = "WINDOW GLASS: SMELT 1 SAND + 1 COAL IN A FURNACE"
@@ -1091,6 +1167,15 @@ func _craft_recipe(recipe: int) -> void:
 			inventory[10] = int(inventory[10]) - 1
 			inventory[14] = int(inventory[14]) - 1
 			inventory[29] = int(inventory.get(29, 0)) + 1
+		14:
+			if int(inventory.get(11, 0)) < 6: crafting_status.text = "Need 6 planks to craft a wooden door."; return
+			inventory[11] = int(inventory[11]) - 6
+			inventory[31] = int(inventory.get(31, 0)) + 1
+		15:
+			if int(inventory.get(11, 0)) < 4 or int(inventory.get(12, 0)) < 2: crafting_status.text = "Need 4 planks and 2 sticks to craft a wooden gate."; return
+			inventory[11] = int(inventory[11]) - 4
+			inventory[12] = int(inventory[12]) - 2
+			inventory[32] = int(inventory.get(32, 0)) + 1
 	_update_crafting_status()
 	_mark_save()
 	_update_hud()
