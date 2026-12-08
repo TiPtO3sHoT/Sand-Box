@@ -188,11 +188,13 @@ func _run_test() -> void:
 		_fail("Could not plant a final crop for save-persistence testing.")
 		return
 	game.call("_advance_crop_growth", 30.0)
+	print("CROP DEBUG before save: ", crop_key, " -> ", game.get("crop_growth"))
 	game.call("_save_world")
 	var crop_save_file := FileAccess.open("user://block_world.json", FileAccess.READ)
 	var crop_saved_data: Variant = JSON.parse_string(crop_save_file.get_as_text()) if crop_save_file != null else null
 	if crop_save_file != null:
 		crop_save_file.close()
+	print("CROP DEBUG saved: ", crop_saved_data.get("crop_growth", {}) if crop_saved_data is Dictionary else "invalid")
 	if not crop_saved_data is Dictionary or not crop_saved_data.get("crop_growth", {}).has(crop_key):
 		_fail("The save file did not preserve an in-progress crop timer.")
 		return
