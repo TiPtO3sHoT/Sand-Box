@@ -437,6 +437,9 @@ func request_orbital_docking() -> bool:
 	orbital_station_docked = true
 	ship_root.global_transform = orbital_station.global_transform * docked_ship_local_transform
 	player.global_transform = ship_root.global_transform * docked_player_local_transform
+	var docked_gravity := player.get_node_or_null("PlanetGravity")
+	if is_instance_valid(docked_gravity):
+		docked_gravity.call("set_up_override", orbital_station.global_transform.basis.y)
 	landing_state = "LANDED"
 	orbit_hold_enabled = false
 	velocity = get_orbital_station_velocity()
@@ -456,6 +459,9 @@ func undock_from_orbital_station() -> bool:
 	orbital_station_docked = false
 	docked_player_attached = false
 	orbit_hold_enabled = true
+	var released_gravity := player.get_node_or_null("PlanetGravity")
+	if is_instance_valid(released_gravity):
+		released_gravity.call("clear_up_override")
 	environment_mode = "space"
 	landing_state = docked_previous_landing_state if docked_previous_landing_state != "LANDED" else "AIRBORNE"
 	ship_status_changed.emit("Docking clamps released. Orbital flight controls restored.")
@@ -624,6 +630,9 @@ func _physics_process(delta: float) -> void:
 				player.global_transform = ship_root.global_transform * docked_player_local_transform
 			else:
 				player.global_transform = station_delta * player.global_transform
+			var station_gravity := player.get_node_or_null("PlanetGravity")
+			if is_instance_valid(station_gravity):
+				station_gravity.call("set_up_override", orbital_station.global_transform.basis.y)
 		velocity = get_orbital_station_velocity()
 		return
 	var old_position := ship_root.global_position

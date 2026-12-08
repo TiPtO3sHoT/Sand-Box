@@ -9,6 +9,7 @@ var walk_speed := 5.0
 var air_control := 0.12
 var jump_speed := 5.2
 var enabled := true
+var up_override := Vector3.ZERO
 var last_up := Vector3.UP
 
 func configure(character: CharacterBody3D, center: Vector3 = Vector3.ZERO, gravity: float = 9.8) -> bool:
@@ -29,7 +30,20 @@ func set_enabled(value: bool) -> void:
 	if enabled:
 		prepare_character()
 
+func set_up_override(direction: Vector3) -> void:
+	if direction.length_squared() <= 0.0001:
+		clear_up_override()
+		return
+	up_override = direction.normalized()
+	prepare_character()
+
+func clear_up_override() -> void:
+	up_override = Vector3.ZERO
+	prepare_character()
+
 func radial_up() -> Vector3:
+	if up_override.length_squared() > 0.0001:
+		return up_override.normalized()
 	if not is_instance_valid(body):
 		return Vector3.UP
 	var radial := body.global_position - planet_center
