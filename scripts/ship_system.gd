@@ -720,11 +720,14 @@ func _physics_process(delta: float) -> void:
 			if environment_mode == "space":
 				var radial_vector := ship_root.global_position - Vector3(0.0, -PLANET_RADIUS_UNITS, 0.0)
 				var radial_distance := maxf(radial_vector.length(), 1.0)
-				var gravity_vector := -radial_vector.normalized() * (PLANET_MU_UNITS / pow(radial_distance, 2.0))
-				velocity += (gravity_vector + Vector3.UP * desired_vertical * game_acceleration) * delta
+				var radial_up := radial_vector.normalized()
+				var gravity_vector := -radial_up * (PLANET_MU_UNITS / pow(radial_distance, 2.0))
+				var forward_thrust_radial := forward.dot(radial_up) * manual_forward
+				velocity += (gravity_vector + radial_up * (desired_vertical + forward_thrust_radial) * game_acceleration) * delta
 			else:
 				var gravity := PLANET_MU_UNITS / pow(PLANET_RADIUS_UNITS + maxf(altitude, 0.0), 2.0)
-				velocity.y += (desired_vertical * game_acceleration - gravity) * delta
+				var forward_thrust_vertical := forward.y * manual_forward
+				velocity.y += ((desired_vertical + forward_thrust_vertical) * game_acceleration - gravity) * delta
 			if environment_mode == "air":
 				var density_ratio := exp(-altitude * METRES_PER_UNIT / AIR_SCALE_HEIGHT_METRES)
 				velocity *= 1.0 - clampf(0.035 * density_ratio * delta, 0.0, 0.2)
