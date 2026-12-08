@@ -23,16 +23,16 @@ const BLOCK_COLORS := {
 	5: Color(0.17,0.48,0.18), 6: Color(0.48,0.31,0.18),
 	7: Color(0.12,0.12,0.13), 8: Color(0.72,0.43,0.25),
 	9: Color(0.83,0.69,0.28), 10: Color(0.25,0.85,0.95),
-	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25), 17: Color(0.27,0.29,0.31), 21: Color(0.31,0.24,0.14), 22: Color(0.32,0.72,0.24), 23: Color(0.88,0.72,0.25), 24: Color(0.48,0.30,0.16), 25: Color(0.56,0.58,0.61), 26: Color(0.78,0.82,0.88), 27: Color(0.42,0.48,0.55)
+	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25), 17: Color(0.27,0.29,0.31), 21: Color(0.31,0.24,0.14), 22: Color(0.32,0.72,0.24), 23: Color(0.88,0.72,0.25), 24: Color(0.48,0.30,0.16), 25: Color(0.56,0.58,0.61), 26: Color(0.78,0.82,0.88), 27: Color(0.42,0.48,0.55), 29: Color(0.18,0.82,0.67)
 }
-const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch",17:"Furnace",21:"Farmland",22:"Wheat Crop",23:"Mature Wheat",24:"Chest",25:"Iron Pickaxe",26:"Iron Sword",27:"Iron Armor",28:"Spore Core"}
-const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit",16:"Raw Meat",17:"Furnace",18:"Iron Ingot",19:"Cooked Meat",20:"Gold Ingot",21:"Seeds",22:"Wheat",23:"Bread",24:"Chest",25:"Iron Pickaxe",26:"Iron Sword",27:"Iron Armor"}
+const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch",17:"Furnace",21:"Farmland",22:"Wheat Crop",23:"Mature Wheat",24:"Chest",25:"Iron Pickaxe",26:"Iron Sword",27:"Iron Armor",28:"Spore Core",29:"Spore Lantern"}
+const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit",16:"Raw Meat",17:"Furnace",18:"Iron Ingot",19:"Cooked Meat",20:"Gold Ingot",21:"Seeds",22:"Wheat",23:"Bread",24:"Chest",25:"Iron Pickaxe",26:"Iron Sword",27:"Iron Armor",29:"Spore Lantern"}
 
 var world_seed := 0
 var blocks: Dictionary = {}
 var chunks: Dictionary = {}
 var edits: Dictionary = {}
-var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 21: 0, 22: 0, 23: 0, 24: 0, 25: 0, 26: 0, 27: 0, 28: 0}
+var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 21: 0, 22: 0, 23: 0, 24: 0, 25: 0, 26: 0, 27: 0, 28: 0, 29: 0}
 var selected_block := 1
 var saved_player_position := Vector3.ZERO
 var last_saved_player_position := Vector3.ZERO
@@ -426,6 +426,21 @@ func _build_chunk(coord: Vector2i) -> void:
 	visual.set_meta("generated_face_count",generated_face_count)
 	root.set_meta("generated_face_count",generated_face_count)
 	root.add_child(visual)
+	if rendering_available:
+		for x in range(CHUNK):
+			for z in range(CHUNK):
+				for y in range(WORLD_HEIGHT + 6):
+					var light_position := Vector3i(coord.x * CHUNK + x, y, coord.y * CHUNK + z)
+					if int(blocks.get(light_position, 0)) != 29:
+						continue
+					var glow := OmniLight3D.new()
+					glow.name = "SporeLanternGlow"
+					glow.position = Vector3(x + 0.5, y + 0.55, z + 0.5)
+					glow.light_color = Color(0.22, 1.0, 0.72)
+					glow.light_energy = 1.35
+					glow.omni_range = 7.0
+					glow.shadow_enabled = false
+					root.add_child(glow)
 	if not vertices_by_id.is_empty():
 		var collision_faces := PackedVector3Array()
 		for id in vertices_by_id.keys():
@@ -826,7 +841,7 @@ func _select_block(id: int) -> void:
 	_update_hud()
 
 func _cycle_block() -> void:
-	var ids := [1,2,3,4,5,6,7,8,9,10,11,14,17,24]
+	var ids := [1,2,3,4,5,6,7,8,9,10,11,14,17,24,29]
 	var start := ids.find(selected_block)
 	selected_block = ids[(start+1)%ids.size()]
 	_update_hud()
@@ -955,7 +970,7 @@ func _toggle_inventory() -> void:
 func _update_inventory_panel() -> void:
 	if not is_instance_valid(inventory_label): return
 	var lines := []
-	for id in range(1,29):
+	for id in range(1,30):
 		var label := String(ITEM_NAMES.get(id,"Unknown"))
 		lines.append("%s: %d" % [label,int(inventory.get(id,0))])
 	inventory_label.text = "\n".join(lines)
@@ -992,7 +1007,8 @@ func _build_crafting_panel(parent: Node) -> void:
 		["CHEST  |  8 PLANKS", 7],
 		["IRON PICKAXE  |  3 INGOTS + 2 STICKS", 8],
 		["IRON SWORD  |  2 INGOTS + 1 STICK", 9],
-		["IRON ARMOR  |  8 INGOTS", 10]
+		["IRON ARMOR  |  8 INGOTS", 10],
+		["SPORE LANTERN  |  2 CORES + CRYSTAL + TORCH", 12]
 	]
 	for recipe in recipes:
 		var button := Button.new()
@@ -1063,6 +1079,12 @@ func _craft_recipe(recipe: int) -> void:
 			if int(inventory.get(18, 0)) < 8: crafting_status.text = "Need 8 iron ingots."; return
 			inventory[18] = int(inventory[18]) - 8
 			inventory[27] = int(inventory.get(27, 0)) + 1
+		12:
+			if int(inventory.get(28, 0)) < 2 or int(inventory.get(10, 0)) < 1 or int(inventory.get(14, 0)) < 1: crafting_status.text = "Need 2 spore cores, 1 crystal ore, and 1 torch."; return
+			inventory[28] = int(inventory[28]) - 2
+			inventory[10] = int(inventory[10]) - 1
+			inventory[14] = int(inventory[14]) - 1
+			inventory[29] = int(inventory.get(29, 0)) + 1
 	_update_crafting_status()
 	_mark_save()
 	_update_hud()
