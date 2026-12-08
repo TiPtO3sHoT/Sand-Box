@@ -95,7 +95,20 @@ func _run_test() -> void:
 		_fail("The spacecraft was not built with visible mesh geometry")
 		return
 
-	print("TERRA GAMEPLAY SMOKE TEST PASSED: player, active camera, terrain meshes, and spacecraft meshes are present.")
+	var helm_station: Node3D = ship_system.get("station_nodes").get("helm") as Node3D
+	if helm_station == null:
+		_fail("The spacecraft helm station was not constructed")
+		return
+	player.global_position = helm_station.global_position + Vector3(0.0, 0.0, 2.5)
+	var nearby_station: Dictionary = ship_system.call("get_nearby_station")
+	if String(nearby_station.get("id", "")) != "helm":
+		_fail("The player could not detect the nearby helm console")
+		return
+	if not bool(ship_system.call("activate_station", "helm")):
+		_fail("The player could not activate the nearby helm console")
+		return
+
+	print("TERRA GAMEPLAY SMOKE TEST PASSED: astronaut, player camera, terrain, spacecraft and cockpit interaction are present.")
 	quit(0)
 
 func _count_meshes(node: Node) -> int:
