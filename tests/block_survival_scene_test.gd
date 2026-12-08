@@ -52,6 +52,18 @@ func _run_test() -> void:
 	if mobs.size() < 4:
 		_fail("The survival world did not spawn hostile creatures.")
 		return
+
+	# Walk three chunks from the origin and verify the world streams a fresh
+	# bounded ring instead of ending at the original 5x5 starter area.
+	player.global_position = Vector3(48.0, float(game.call("_terrain_height", 48, 0)) + 3.0, 0.0)
+	for frame in range(45):
+		await process_frame
+	if chunks.size() != 25 or not chunks.has(Vector2i(3, 0)) or chunks.has(Vector2i(-2, 0)):
+		_fail("Chunk streaming did not maintain the 5x5 ring around the player.")
+		return
+	if not blocks.has(Vector3i(48, int(game.call("_terrain_height", 48, 0)), 0)):
+		_fail("A streamed chunk did not regenerate deterministic terrain data.")
+		return
 	if not game.has_method("_craft_recipe") or not game.has_method("_eat_food") or not game.has_method("_attack_target"):
 		_fail("Crafting, food, or combat systems are missing.")
 		return
