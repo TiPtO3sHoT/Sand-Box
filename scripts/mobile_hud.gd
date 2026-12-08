@@ -1627,6 +1627,21 @@ func _open_ship_command_menu() -> void:
 	landing_assist.text = "LANDING ASSIST  •  Deploy gear, descend slowly, keep touchdown speed below 8 m/s."
 	landing_assist.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	layout.add_child(landing_assist)
+	var orbital_status_label := Label.new()
+	orbital_status_label.text = "FRONTIER 01  •  NAVIGATION BEACON STANDBY"
+	orbital_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(orbital_status_label)
+	var docking_button := Button.new()
+	docking_button.text = "REQUEST ORBITAL DOCKING"
+	docking_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	docking_button.pressed.connect(func():
+		var station_status: Dictionary = ship.call("get_orbital_station_status")
+		var success := bool(ship.call("undock_from_orbital_station")) if bool(station_status.get("docked", false)) else bool(ship.call("request_orbital_docking"))
+		if is_instance_valid(status_label):
+			status_label.text = "Orbital station maneuver accepted." if success else "Docking denied: match orbit and approach speed first."
+		report.text = String(ship.call("get_status_report"))
+	)
+	layout.add_child(docking_button)
 	var telemetry_timer := Timer.new()
 	telemetry_timer.wait_time = 0.5
 	telemetry_timer.timeout.connect(func():
@@ -1634,6 +1649,12 @@ func _open_ship_command_menu() -> void:
 			report.text = String(ship.call("get_status_report"))
 			if is_instance_valid(landing_assist):
 				landing_assist.text = "LANDING ASSIST  •  " + String(ship.get("landing_state")) + "  •  Gear " + ("DOWN" if bool(ship.get("landing_gear_deployed")) else "UP") + "  •  Target touchdown ≤ 8 m/s"
+			if is_instance_valid(orbital_status_label):
+				var station_status: Dictionary = ship.call("get_orbital_station_status")
+				if bool(station_status.get("available", false)):
+					orbital_status_label.text = "FRONTIER 01  •  RANGE %.1f km  •  RELATIVE SPEED %.1f m/s  •  %s" % [float(station_status.get("distance", 0.0)) / 100.0, float(station_status.get("relative_speed", 0.0)) * 10.0, "DOCKED" if bool(station_status.get("docked", false)) else ("DOCKING WINDOW" if bool(station_status.get("can_dock", false)) else "APPROACH REQUIRED")]
+					if is_instance_valid(docking_button):
+						docking_button.text = "UNDOCK FROM FRONTIER 01" if bool(station_status.get("docked", false)) else "REQUEST ORBITAL DOCKING"
 	)
 	window.add_child(telemetry_timer)
 	telemetry_timer.start()
@@ -1642,6 +1663,16 @@ func _open_ship_command_menu() -> void:
 	layout.add_child(nav_heading)
 	var nav_row := HBoxContainer.new()
 	layout.add_child(nav_row)
+	var station_course_button := Button.new()
+	station_course_button.text = "AUTOPILOT: INTERCEPT FRONTIER 01"
+	station_course_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	station_course_button.pressed.connect(func():
+		var accepted := bool(ship.call("engage_orbital_station_autopilot"))
+		if is_instance_valid(status_label):
+			status_label.text = "Frontier 01 intercept plotted." if accepted else "Station navigation unavailable."
+		report.text = String(ship.call("get_status_report"))
+	)
+	layout.add_child(station_course_button)
 	var orbit_button := Button.new()
 	orbit_button.text = "AUTOPILOT: ORBIT"
 	orbit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
