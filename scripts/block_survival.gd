@@ -836,12 +836,17 @@ func _craft_recipe(recipe: int) -> void:
 	_update_hud()
 
 func _eat_food() -> void:
-	if int(inventory.get(15,0)) <= 0:
-		info_label.text = "No food. Mine leaf blocks for a chance to find fruit."
+	if int(inventory.get(15, 0)) > 0:
+		inventory[15] = int(inventory[15]) - 1
+		hunger = minf(20.0, hunger + 5.0)
+		health = minf(20.0, health + 1.0)
+	elif int(inventory.get(16, 0)) > 0:
+		inventory[16] = int(inventory[16]) - 1
+		hunger = minf(20.0, hunger + 7.0)
+		health = minf(20.0, health + 2.0)
+	else:
+		info_label.text = "No food. Gather fruit or hunt meadow grazers for raw meat."
 		return
-	inventory[15] = int(inventory[15])-1
-	hunger = minf(20.0,hunger+5.0)
-	health = minf(20.0,health+1.0)
 	_mark_save()
 	_update_hud()
 
