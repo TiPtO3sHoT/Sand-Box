@@ -1598,6 +1598,10 @@ func _open_ship_command_menu() -> void:
 	science_readout.custom_minimum_size = Vector2(620, 82)
 	science_readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	layout.add_child(science_readout)
+	var landing_assist := Label.new()
+	landing_assist.text = "LANDING ASSIST  •  Deploy gear, descend slowly, keep touchdown speed below 8 m/s."
+	landing_assist.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(landing_assist)
 	var telemetry_timer := Timer.new()
 	telemetry_timer.wait_time = 0.5
 	telemetry_timer.timeout.connect(func():
@@ -1650,10 +1654,6 @@ func _open_ship_command_menu() -> void:
 			status_label.text = "Gear deployment requires low altitude and speed."
 	)
 	gear_row.add_child(gear_button)
-	var landing_assist := Label.new()
-	landing_assist.text = "LANDING ASSIST  •  Deploy gear, descend slowly, keep touchdown speed below 8 m/s."
-	landing_assist.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	layout.add_child(landing_assist)
 	var manual_heading := Label.new()
 	manual_heading.text = "MANUAL FLIGHT  •  HOLD A CONTROL TO APPLY INPUT"
 	layout.add_child(manual_heading)
