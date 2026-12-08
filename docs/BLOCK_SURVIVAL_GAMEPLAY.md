@@ -82,3 +82,8 @@ Passive wildlife includes four meadow grazers and two field hares. Hares are sma
 ## Spore Lantern
 
 Defeat spore brutes to collect spore cores. Craft one Spore Lantern from two spore cores, one crystal ore, and one torch. Select it in the block cycle and place it to illuminate nearby caves and builds with a soft green light. The lantern is a normal saved world block; its light is recreated when its chunk loads and removed when the block is mined or its chunk unloads. Lighting uses no dynamic shadows and only creates light nodes for placed lanterns.
+
+
+## Glass windows and transparent building blocks
+
+Smelt one sand block with one coal in a furnace to produce one Glass block. Select Glass in the block cycle and place it like other building blocks. Glass uses a translucent blue-tinted material so players can build windows, skylights, greenhouses, and viewing panels. Glass is saved as an ordinary world edit and remains in place after reload.
