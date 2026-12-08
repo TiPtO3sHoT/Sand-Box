@@ -124,6 +124,19 @@ func _run_test() -> void:
 	if not String(ship_system.call("get_status_report")).contains("GEAR: DOWN"):
 		_fail("Flight telemetry did not report landing gear state")
 		return
+	ship_system.set("landing_state", "AIRBORNE")
+	var hull_before_safe_landing := float(ship_system.get("hull_integrity"))
+	if String(ship_system.call("_resolve_touchdown", 5.0)) != "LANDED" or not is_equal_approx(float(ship_system.get("hull_integrity")), hull_before_safe_landing):
+		_fail("Safe touchdown with deployed gear should land without hull damage")
+		return
+	ship_system.set("landing_state", "AIRBORNE")
+	ship_system.call("set_landing_gear", false)
+	var hull_before_hard_landing := float(ship_system.get("hull_integrity"))
+	if String(ship_system.call("_resolve_touchdown", 18.0)) != "HARD LANDING" or float(ship_system.get("hull_integrity")) >= hull_before_hard_landing:
+		_fail("Unsafe touchdown without landing gear should damage the hull")
+		return
+	ship_system.call("set_landing_gear", true)
+	ship_system.set("landing_state", "LANDED")
 
 	game.call("_toggle_camera")
 	if String(game.call("get_camera_mode")) != "FIRST PERSON" or camera.position.z >= 0.0:
