@@ -107,8 +107,8 @@ func _run_test() -> void:
 	var station_radial := station_position - Vector3(0.0, -637100.0, 0.0)
 	var station_tangent := Vector3.FORWARD.cross(station_radial.normalized()).normalized()
 	var station_speed := sqrt(3.986004418e11 / station_radial.length())
-	var ship_root := ship_system.get("ship_root") as Node3D
-	ship_root.global_position = station_position + Vector3(0.0, 0.0, 40.0)
+	var docking_ship_root := ship_system.get("ship_root") as Node3D
+	docking_ship_root.global_position = station_position + Vector3(0.0, 0.0, 40.0)
 	ship_system.set("velocity", station_tangent * station_speed)
 	ship_system.set("orbit_hold_enabled", true)
 	ship_system.set("environment_mode", "space")
