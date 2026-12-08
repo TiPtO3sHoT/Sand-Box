@@ -232,6 +232,17 @@ func _run_test() -> void:
 	if int(saved_economy.get("credits", 0)) != int(game.get("credits")) or not saved_economy.get("completed_contract_ids", []).has("ore_survey_01"):
 		_fail("Credits and completed contract records were not persisted to the world save")
 		return
+	var credits_before_sale := int(game.get("credits"))
+	if int(game.call("sell_cargo", "stone", 2)) != 6 or int(game.get("credits")) != credits_before_sale + 6:
+		_fail("Cargo market did not sell the selected shipment at its listed unit price")
+		return
+	if int(ship_system.call("get_cargo_manifest").get("stone", 0)) != 0:
+		_fail("Cargo market sale did not remove sold items from the ship manifest")
+		return
+	var sale_save: Dictionary = game.get("save_manager").call("load_world_data", String(game.get("world_id")))
+	if int(sale_save.get("economy", {}).get("credits", 0)) != int(game.get("credits")):
+		_fail("Cargo market credits were not saved to the world economy")
+		return
 	var survey_report := String(game.call("scan_planetary_surface", 180.0))
 	if not survey_report.contains("PLANETARY SURVEY") or not survey_report.contains("RESOURCE DEPOSITS"):
 		_fail("Planetary survey scanner did not return a structured surface report")
