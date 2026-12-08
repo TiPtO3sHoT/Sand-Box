@@ -39,6 +39,8 @@ var thrust_newtons := 50000000.0
 var hull_integrity := 100.0
 var sensor_range_km := 120.0
 var cargo_capacity_tonnes := 250.0
+var ship_cargo: Dictionary = {}
+const CARGO_ITEM_MASS_KG := {"wood": 0.8, "stone": 2.5, "sand": 1.6, "clay": 2.0, "soil": 1.4, "iron_ore": 3.5, "coal": 1.2, "gold_ore": 4.0, "crystal": 0.3, "copper_ore": 3.2, "sea_glass": 0.5, "pearl": 0.1, "abyssal_crystal": 0.4, "glow_kelp": 0.2, "ancient_artifact": 2.0, "wood_plank": 1.0, "stone_brick": 3.0}
 var upgrade_levels := {"engine": 0, "hull": 0, "sensors": 0, "cargo": 0}
 var ship_config := ConfigFile.new()
 var status_elapsed := 0.0
@@ -671,6 +673,60 @@ func _refresh_upgrade_visuals() -> void:
 		var row := float(index / 2)
 		_add_box(modules, "CargoPod_%d" % index, Vector3(3.8, 2.8, 4.5), Vector3(side, 1.8, 19.0 + row * 5.5), Color(0.38, 0.31, 0.20), false)
 
+func get_cargo_mass_kg() -> float:
+	var total := 0.0
+	for item_id in ship_cargo:
+		total += float(CARGO_ITEM_MASS_KG.get(String(item_id), 1.0)) * float(ship_cargo[item_id])
+	return total
+
+func get_cargo_manifest() -> Dictionary:
+	return ship_cargo.duplicate(true)
+
+func get_cargo_status_report() -> String:
+	var lines: Array[String] = ["CARGO HOLD  •  %.1f / %.1f TONNES" % [get_cargo_mass_kg() / 1000.0, cargo_capacity_tonnes]]
+	if ship_cargo.is_empty():
+		lines.append("Manifest empty.")
+	else:
+		for item_id in ship_cargo.keys():
+			lines.append("%s  ×%d" % [String(item_id).replace("_", " ").to_upper(), int(ship_cargo[item_id])])
+	return "\n".join(lines)
+
+func transfer_cargo_to_ship(item_id: String, amount: int) -> bool:
+	if amount < 1 or not CARGO_ITEM_MASS_KG.has(item_id) or not is_instance_valid(player):
+		return false
+	var survival := player.get_node_or_null("SurvivalController")
+	if not is_instance_valid(survival):
+		return false
+	var inventory: Dictionary = survival.get("inventory")
+	if int(inventory.get(item_id, 0)) < amount:
+		return false
+	var added_mass := float(CARGO_ITEM_MASS_KG[item_id]) * float(amount)
+	if get_cargo_mass_kg() + added_mass > cargo_capacity_tonnes * 1000.0:
+		ship_status_changed.emit("Cargo transfer blocked: hold capacity exceeded.")
+		return false
+	inventory[item_id] = int(inventory[item_id]) - amount
+	ship_cargo[item_id] = int(ship_cargo.get(item_id, 0)) + amount
+	survival.emit_signal("inventory_changed", inventory, "Loaded %s ×%d into ship cargo." % [item_id.replace("_", " "), amount])
+	_save_ship_config()
+	return true
+
+func transfer_cargo_to_player(item_id: String, amount: int) -> bool:
+	if amount < 1 or int(ship_cargo.get(item_id, 0)) < amount or not is_instance_valid(player):
+		return false
+	var survival := player.get_node_or_null("SurvivalController")
+	if not is_instance_valid(survival):
+		return false
+	var inventory: Dictionary = survival.get("inventory")
+	if not inventory.has(item_id):
+		return false
+	ship_cargo[item_id] = int(ship_cargo[item_id]) - amount
+	if int(ship_cargo[item_id]) <= 0:
+		ship_cargo.erase(item_id)
+	inventory[item_id] = int(inventory.get(item_id, 0)) + amount
+	survival.emit_signal("inventory_changed", inventory, "Unloaded %s ×%d from ship cargo." % [item_id.replace("_", " "), amount])
+	_save_ship_config()
+	return true
+
 func rename_ship(next_name: String) -> bool:
 	var clean_name := next_name.strip_edges()
 	if clean_name.is_empty():
@@ -692,6 +748,9 @@ func _load_ship_config() -> void:
 	sensor_range_km = float(ship_config.get_value("ship", "sensor_range_km", sensor_range_km))
 	cargo_capacity_tonnes = float(ship_config.get_value("ship", "cargo_capacity_tonnes", cargo_capacity_tonnes))
 	upgrade_levels = ship_config.get_value("ship", "upgrade_levels", upgrade_levels)
+	var saved_cargo: Variant = ship_config.get_value("ship", "cargo_manifest", {})
+	if saved_cargo is Dictionary:
+		ship_cargo = saved_cargo.duplicate(true)
 	life_support_online = bool(ship_config.get_value("ship", "life_support_online", life_support_online))
 	cabin_oxygen_percent = float(ship_config.get_value("ship", "cabin_oxygen_percent", cabin_oxygen_percent))
 	engine_online = bool(ship_config.get_value("ship", "engine_online", engine_online))
@@ -716,6 +775,7 @@ func _save_ship_config() -> void:
 	ship_config.set_value("ship", "sensor_range_km", sensor_range_km)
 	ship_config.set_value("ship", "cargo_capacity_tonnes", cargo_capacity_tonnes)
 	ship_config.set_value("ship", "upgrade_levels", upgrade_levels)
+	ship_config.set_value("ship", "cargo_manifest", ship_cargo)
 	ship_config.set_value("ship", "life_support_online", life_support_online)
 	ship_config.set_value("ship", "cabin_oxygen_percent", cabin_oxygen_percent)
 	ship_config.set_value("ship", "engine_online", engine_online)
