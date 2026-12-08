@@ -311,6 +311,22 @@ func _run_test() -> void:
 	if int(inventory.get("iron_ore", 0)) != 0:
 		_fail("Fabrication upgrade did not consume the required construction material")
 		return
+	inventory["iron_ore"] = 240
+	if not String(ship_system.call("upgrade_system", "engine")).contains("upgrade installed") or int(ship_system.get("upgrade_levels").get("engine", 0)) != 2:
+		_fail("Second engine upgrade did not require and consume the scaled material cost")
+		return
+	if int(inventory.get("iron_ore", 0)) != 0:
+		_fail("Second engine upgrade did not consume 240 construction materials")
+		return
+	inventory["iron_ore"] = 360
+	if not String(ship_system.call("upgrade_system", "engine")).contains("upgrade installed") or int(ship_system.get("upgrade_levels").get("engine", 0)) != 3:
+		_fail("Third engine upgrade did not install at the maximum supported level")
+		return
+	inventory["iron_ore"] = 999
+	var max_level_result := String(ship_system.call("upgrade_system", "engine"))
+	if not max_level_result.contains("maximum level 3") or int(inventory.get("iron_ore", 0)) != 999:
+		_fail("Engine upgrade exceeded the level cap or consumed materials after reaching maximum level")
+		return
 
 	game.call("_toggle_camera")
 	if String(game.call("get_camera_mode")) != "FIRST PERSON" or camera.position.z >= 0.0:
