@@ -108,7 +108,21 @@ func _run_test() -> void:
 		_fail("The player could not activate the nearby helm console")
 		return
 
-	print("TERRA GAMEPLAY SMOKE TEST PASSED: astronaut, player camera, terrain, spacecraft and cockpit interaction are present.")
+	game.call("_toggle_camera")
+	if String(game.call("get_camera_mode")) != "FIRST PERSON" or camera.position.z >= 0.0:
+		_fail("First-person camera mode did not activate")
+		return
+	game.call("_toggle_camera")
+	var ship_camera := game.get("ship_external_camera") as Camera3D
+	if String(game.call("get_camera_mode")) != "SHIP EXTERIOR" or ship_camera == null or not ship_camera.current:
+		_fail("External ship camera mode did not activate")
+		return
+	game.call("_toggle_camera")
+	if String(game.call("get_camera_mode")) != "THIRD PERSON" or not camera.current or camera.position.z <= 0.0:
+		_fail("Third-person camera mode did not restore")
+		return
+
+	print("TERRA GAMEPLAY SMOKE TEST PASSED: EVA astronaut, cockpit interaction, and first/third-person plus ship cameras are present.")
 	quit(0)
 
 func _count_meshes(node: Node) -> int:
