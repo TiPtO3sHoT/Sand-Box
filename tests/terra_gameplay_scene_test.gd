@@ -144,6 +144,10 @@ func _run_test() -> void:
 	if not bool(ship_system.call("can_access_cargo_terminal")) or not bool(ship_system.call("can_access_engineering_terminal")):
 		_fail("Orbital station did not unlock cargo and engineering services while docked")
 		return
+	var station_gravity: Node = player.get_node_or_null("PlanetGravity")
+	if station_gravity == null or (station_gravity.call("radial_up") as Vector3).dot(orbital_station.global_transform.basis.y) < 0.99:
+		_fail("Crew gravity was not aligned with the rotating station deck")
+		return
 	if String(ship_system.call("get_airlock_prompt")) != "OPEN AIRLOCK" or not bool(ship_system.call("use_airlock")):
 		_fail("Docked ship airlock could not open to the station access deck")
 		return
@@ -196,6 +200,9 @@ func _run_test() -> void:
 		return
 	if not bool(ship_system.call("undock_from_orbital_station")) or bool(ship_system.get("orbital_station_docked")):
 		_fail("Frontier 01 failed to release docking clamps")
+		return
+	if (station_gravity.get("up_override") as Vector3).length_squared() > 0.0001:
+		_fail("Planetary gravity override was not released after undocking")
 		return
 	docking_ship_root.global_position = saved_ship_position
 	player.global_transform = saved_player_transform
