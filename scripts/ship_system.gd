@@ -624,7 +624,7 @@ func set_landing_gear(deployed: bool) -> bool:
 func toggle_landing_gear() -> bool:
 	return set_landing_gear(not landing_gear_deployed)
 
-func _resolve_touchdown(vertical_impact_m_s: float, lateral_impact_m_s: float) -> String:
+func _resolve_touchdown(vertical_impact_m_s: float, lateral_impact_m_s: float = 0.0) -> String:
 	if landing_state != "AIRBORNE":
 		return landing_state
 	var vertical_impact := maxf(vertical_impact_m_s, 0.0)
