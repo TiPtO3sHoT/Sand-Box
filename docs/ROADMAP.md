@@ -278,3 +278,6 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 - [ ] Check the added row does not overlap the oxygen warning or gear status on narrow screens.
 
 - [x] Add iron pickaxe, sword, and armor crafting; tool durability; doubled melee damage; and 50% armor mitigation with save persistence.
+
+- [x] Add distinct cave crawler and spore brute enemies with different health, speed, damage, drops, and saved defeat IDs.
+- [x] Add field hares alongside meadow grazers with distinct models, flee behavior, health, harvest yields, and backward-compatible save IDs.
