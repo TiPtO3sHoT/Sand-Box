@@ -4,6 +4,7 @@ extends Node3D
 
 const CHUNK := 16
 const WORLD_RADIUS := 2
+const STREAM_RADIUS := 2
 const WORLD_HEIGHT := 28
 const WATER_LEVEL := 5.0
 const SAVE_PATH := "user://block_world.json"
@@ -65,6 +66,9 @@ var save_dirty := false
 var save_elapsed := 0.0
 var sun: DirectionalLight3D
 var world_environment: WorldEnvironment
+var stream_center := Vector2i.ZERO
+var stream_queue: Array[Vector2i] = []
+var block_materials: Dictionary = {}
 
 func _ready() -> void:
 	_setup_input()
@@ -101,6 +105,7 @@ func _process(delta: float) -> void:
 		_update_hud()
 	if mob_attack_cooldown > 0.0:
 		mob_attack_cooldown -= delta
+	_process_chunk_streaming()
 	if save_dirty:
 		save_elapsed += delta
 		if save_elapsed > 1.5:
@@ -191,30 +196,125 @@ func _rotate_camera(relative: Vector2) -> void:
 	camera.rotation.x = pitch
 
 func _generate_terrain() -> void:
-	for x in range(-WORLD_RADIUS * CHUNK, (WORLD_RADIUS + 1) * CHUNK):
-		for z in range(-WORLD_RADIUS * CHUNK, (WORLD_RADIUS + 1) * CHUNK):
+	# Spawn the initial chunk window around the saved player location, not
+	# around world origin, so distant saves never begin over empty space.
+	var initial_center := Vector2i(
+		floori(saved_player_position.x / float(CHUNK)),
+		floori(saved_player_position.z / float(CHUNK))
+	)
+	for cx in range(initial_center.x - WORLD_RADIUS, initial_center.x + WORLD_RADIUS + 1):
+		for cz in range(initial_center.y - WORLD_RADIUS, initial_center.y + WORLD_RADIUS + 1):
+			var coord := Vector2i(cx, cz)
+			_generate_chunk_data(coord)
+			_build_chunk(coord)
+	stream_center = initial_center
+	stream_queue.clear()
+
+func _process_chunk_streaming() -> void:
+	if not is_instance_valid(player):
+		return
+	var center := Vector2i(floori(player.global_position.x / float(CHUNK)), floori(player.global_position.z / float(CHUNK)))
+	if center != stream_center:
+		stream_center = center
+		stream_queue.clear()
+		var unload: Array[Vector2i] = []
+		for coord_variant in chunks.keys():
+			var coord: Vector2i = coord_variant
+			if abs(coord.x - center.x) > STREAM_RADIUS or abs(coord.y - center.y) > STREAM_RADIUS:
+				unload.append(coord)
+		for coord in unload:
+			var old: Node = chunks.get(coord)
+			if is_instance_valid(old):
+				old.queue_free()
+			chunks.erase(coord)
+			_evict_chunk_blocks(coord)
+		for cx in range(center.x - STREAM_RADIUS, center.x + STREAM_RADIUS + 1):
+			for cz in range(center.y - STREAM_RADIUS, center.y + STREAM_RADIUS + 1):
+				var coord := Vector2i(cx, cz)
+				if not chunks.has(coord):
+					stream_queue.append(coord)
+		stream_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return a.distance_squared_to(center) < b.distance_squared_to(center)
+		)
+	if not stream_queue.is_empty():
+		var next_coord: Vector2i = stream_queue.pop_front()
+		if not chunks.has(next_coord):
+			_generate_chunk_data(next_coord)
+			_build_chunk(next_coord)
+
+func _evict_chunk_blocks(coord: Vector2i) -> void:
+	var min_x := coord.x * CHUNK
+	var min_z := coord.y * CHUNK
+	var remove_keys: Array[Vector3i] = []
+	for position_variant in blocks.keys():
+		var position: Vector3i = position_variant
+		if position.x >= min_x and position.x < min_x + CHUNK and position.z >= min_z and position.z < min_z + CHUNK:
+			remove_keys.append(position)
+	for position in remove_keys:
+		blocks.erase(position)
+
+func _generate_chunk_data(coord: Vector2i) -> void:
+	var min_x := coord.x * CHUNK
+	var min_z := coord.y * CHUNK
+	var max_x := min_x + CHUNK
+	var max_z := min_z + CHUNK
+	for x in range(min_x, max_x):
+		for z in range(min_z, max_z):
 			var height := _terrain_height(x, z)
 			for y in range(height + 1):
 				var block_id := 3
-				if y == height: block_id = 1
-				elif y >= height - 3: block_id = 2
-				if height < 5 and y >= height - 1: block_id = 4
-				if biome_noise.get_noise_2d(x,z) < -0.25 and y >= height - 2: block_id = 4
+				if y == height:
+					block_id = 1
+				elif y >= height - 3:
+					block_id = 2
+				if height < 5 and y >= height - 1:
+					block_id = 4
+				if biome_noise.get_noise_2d(x, z) < -0.25 and y >= height - 2:
+					block_id = 4
 				if y > 3 and y < height - 4 and cave_noise.get_noise_3d(x, y, z) > 0.48:
 					continue
 				if y < height - 3:
 					var ore := ore_noise.get_noise_3d(x, y, z)
-					if ore > 0.78: block_id = 10 if y < 5 else 9 if y < 9 else 8 if y < 14 else 7 if ore > 0.86 else 3
-				blocks[Vector3i(x,y,z)] = block_id
-	_add_trees()
-	for key in edits.keys():
-		var p := _parse_coord(String(key))
-		var value: int = int(edits[key])
-		if value <= 0: blocks.erase(p)
-		else: blocks[p] = value
-	for cx in range(-WORLD_RADIUS, WORLD_RADIUS + 1):
-		for cz in range(-WORLD_RADIUS, WORLD_RADIUS + 1):
-			_build_chunk(Vector2i(cx,cz))
+					if ore > 0.78:
+						block_id = 10 if y < 5 else 9 if y < 9 else 8 if y < 14 else 7 if ore > 0.86 else 3
+				blocks[Vector3i(x, y, z)] = block_id
+	# Trees use a world-anchored seven-block grid. Neighboring chunks evaluate
+	# nearby tree roots too, but only write leaves/trunks owned by this chunk.
+	for tree_x in range(min_x - 2, max_x + 2):
+		if posmod(tree_x + 29, 7) != 0:
+			continue
+		for tree_z in range(min_z - 2, max_z + 2):
+			if posmod(tree_z + 29, 7) != 0:
+				continue
+			if biome_noise.get_noise_2d(tree_x, tree_z) < -0.25:
+				continue
+			if absf(terrain_noise.get_noise_2d(tree_x + 191, tree_z - 83)) < 0.55:
+				continue
+			var tree_y := _terrain_height(tree_x, tree_z) + 1
+			for trunk in range(4):
+				var trunk_pos := Vector3i(tree_x, tree_y + trunk, tree_z)
+				if trunk_pos.x >= min_x and trunk_pos.x < max_x and trunk_pos.z >= min_z and trunk_pos.z < max_z:
+					blocks[trunk_pos] = 6
+			for ox in range(-2, 3):
+				for oz in range(-2, 3):
+					for oy in range(2, 5):
+						if abs(ox) + abs(oz) + abs(oy - 3) > 4:
+							continue
+						var leaf_pos := Vector3i(tree_x + ox, tree_y + oy, tree_z + oz)
+						if leaf_pos.x < min_x or leaf_pos.x >= max_x or leaf_pos.z < min_z or leaf_pos.z >= max_z:
+							continue
+						if not blocks.has(leaf_pos):
+							blocks[leaf_pos] = 5
+	# Sparse player edits override the deterministic generated terrain on reload.
+	for edit_key in edits.keys():
+		var edit_pos := _parse_coord(String(edit_key))
+		if edit_pos.x < min_x or edit_pos.x >= max_x or edit_pos.z < min_z or edit_pos.z >= max_z:
+			continue
+		var edit_value := int(edits[edit_key])
+		if edit_value <= 0:
+			blocks.erase(edit_pos)
+		else:
+			blocks[edit_pos] = edit_value
 
 func _terrain_height(x: int, z: int) -> int:
 	var broad := biome_noise.get_noise_2d(x, z)
@@ -245,6 +345,7 @@ func _build_chunk(coord: Vector2i) -> void:
 	var vertices_by_id := {}
 	var normals_by_id := {}
 	var colors_by_id := {}
+	var uvs_by_id := {}
 	var indices_by_id := {}
 	var generated_face_count := 0
 	for x in range(CHUNK):
@@ -259,6 +360,7 @@ func _build_chunk(coord: Vector2i) -> void:
 						vertices_by_id[block_id] = PackedVector3Array()
 						normals_by_id[block_id] = PackedVector3Array()
 						colors_by_id[block_id] = PackedColorArray()
+						uvs_by_id[block_id] = PackedVector2Array()
 						indices_by_id[block_id] = PackedInt32Array()
 					var verts: PackedVector3Array = vertices_by_id[block_id]
 					var base := verts.size()
@@ -269,11 +371,24 @@ func _build_chunk(coord: Vector2i) -> void:
 					var n := Vector3(FACE_DIRS[face])
 					var ns: PackedVector3Array = normals_by_id[block_id]
 					var cs: PackedColorArray = colors_by_id[block_id]
+					var uvs: PackedVector2Array = uvs_by_id[block_id]
+					var face_shade := 1.12 if face == 2 else 0.58 if face == 3 else 0.88
+					var variation := 0.94 + float(posmod(p.x * 31 + p.y * 17 + p.z * 13 + block_id * 7, 17)) / 16.0 * 0.12
+					var source_color: Color = BLOCK_COLORS[block_id]
+					var face_color := Color(
+						clampf(source_color.r * face_shade * variation, 0.0, 1.0),
+						clampf(source_color.g * face_shade * variation, 0.0, 1.0),
+						clampf(source_color.b * face_shade * variation, 0.0, 1.0),
+						1.0
+					)
+					var face_uvs := [Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(1, 0)]
 					for k in range(4):
 						ns.append(n)
-						cs.append(BLOCK_COLORS[block_id])
+						cs.append(face_color)
+						uvs.append(face_uvs[k])
 					normals_by_id[block_id] = ns
 					colors_by_id[block_id] = cs
+					uvs_by_id[block_id] = uvs
 					var inds: PackedInt32Array = indices_by_id[block_id]
 					inds.append_array(PackedInt32Array([base,base+1,base+2,base,base+2,base+3]))
 					generated_face_count += 1
@@ -286,18 +401,16 @@ func _build_chunk(coord: Vector2i) -> void:
 		arrays[Mesh.ARRAY_VERTEX] = vertices_by_id[id]
 		arrays[Mesh.ARRAY_NORMAL] = normals_by_id[id]
 		arrays[Mesh.ARRAY_COLOR] = colors_by_id[id]
+		arrays[Mesh.ARRAY_TEX_UV] = uvs_by_id[id]
 		arrays[Mesh.ARRAY_INDEX] = indices_by_id[id]
 		if rendering_available:
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 1.0
+			mesh.surface_set_material(mesh.get_surface_count() - 1, _get_block_material(int(id)))
 	var visual := MeshInstance3D.new()
 	if rendering_available:
 		visual.mesh = mesh
 	visual.set_meta("generated_face_count",generated_face_count)
 	root.set_meta("generated_face_count",generated_face_count)
-	visual.material_override = material
 	root.add_child(visual)
 	if not vertices_by_id.is_empty():
 		var collision_faces := PackedVector3Array()
@@ -316,6 +429,33 @@ func _build_chunk(coord: Vector2i) -> void:
 		collision.set_faces(collision_faces)
 		shape.shape = collision
 		body.add_child(shape)
+
+## Create a small, nearest-filtered procedural pixel texture once per block type.
+## Vertex colors provide block identity and face lighting; this texture adds
+## subtle pixel-scale surface variation without external copyrighted assets.
+func _get_block_material(block_id: int) -> StandardMaterial3D:
+	if block_materials.has(block_id):
+		return block_materials[block_id] as StandardMaterial3D
+	var image := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	for y in range(16):
+		for x in range(16):
+			var pattern := posmod(x * 73 + y * 151 + block_id * 199 + x * y * 17, 29)
+			var brightness := 0.82 + float(pattern) / 28.0 * 0.28
+			if block_id == 5 and pattern % 4 == 0:
+				brightness *= 0.78
+			elif block_id == 6 and x % 4 == 0:
+				brightness *= 0.76
+			elif block_id >= 7 and block_id <= 10 and pattern % 7 == 0:
+				brightness = 1.18
+			var pixel := Color(brightness, brightness, brightness, 1.0)
+			image.set_pixel(x, y, pixel)
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = ImageTexture.create_from_image(image)
+	material.vertex_color_use_as_albedo = true
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	material.roughness = 0.96
+	block_materials[block_id] = material
+	return material
 
 func _build_water() -> void:
 	var surface := MeshInstance3D.new()
