@@ -624,13 +624,7 @@ func _mine_block() -> void:
 	if id == 5 and randf() < 0.12: drop_id = 15
 	if id == 1 and randf() < 0.25:
 		inventory[21] = int(inventory.get(21, 0)) + 1
-	if id == 22:
-		inventory[21] = int(inventory.get(21, 0)) + 1
-	elif id == 23:
-		inventory[22] = int(inventory.get(22, 0)) + 2
-		inventory[21] = int(inventory.get(21, 0)) + 1
-	else:
-		inventory[drop_id] = int(inventory.get(drop_id,0)) + 1
+	inventory[drop_id] = int(inventory.get(drop_id,0)) + 1
 	edits[_coord_key(p)] = 0
 	_rebuild_chunk_at(p)
 	_mark_save()
