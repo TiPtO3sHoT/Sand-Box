@@ -281,3 +281,5 @@ Keep high-frequency detail near the player, use chunked geometry and LOD at dist
 
 - [x] Add distinct cave crawler and spore brute enemies with different health, speed, damage, drops, and saved defeat IDs.
 - [x] Add field hares alongside meadow grazers with distinct models, flee behavior, health, harvest yields, and backward-compatible save IDs.
+
+- [x] Turn spore brute loot into a craftable, placeable Spore Lantern with chunk-managed local lighting and persistent block placement.
