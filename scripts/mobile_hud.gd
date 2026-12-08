@@ -1679,6 +1679,11 @@ func _open_ship_command_menu() -> void:
 			status_label.text = "Gear deployment requires low altitude and speed."
 	)
 	gear_row.add_child(gear_button)
+	var cargo_button := Button.new()
+	cargo_button.text = "CARGO HOLD"
+	cargo_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cargo_button.pressed.connect(_open_ship_cargo_menu.bind(ship))
+	gear_row.add_child(cargo_button)
 	var manual_heading := Label.new()
 	manual_heading.text = "MANUAL FLIGHT  •  HOLD A CONTROL TO APPLY INPUT"
 	layout.add_child(manual_heading)
@@ -1770,6 +1775,74 @@ func _open_ship_command_menu() -> void:
 	window.popup_centered()
 	call_deferred("_focus_first_window_control", window)
 
+
+func _open_ship_cargo_menu(ship: Node) -> void:
+	var survival_node := player.get_node_or_null("SurvivalController") if is_instance_valid(player) else null
+	if not is_instance_valid(survival_node):
+		return
+	var window := Window.new()
+	window.title = "TERRA EXPLORER  •  CARGO HOLD"
+	window.size = Vector2i(560, 500)
+	window.min_size = Vector2i(440, 380)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 10)
+	window.add_child(layout)
+	var heading := Label.new()
+	heading.text = "CARGO MANIFEST  /  TRANSFER"
+	heading.add_theme_font_size_override("font_size", 20)
+	layout.add_child(heading)
+	var manifest := Label.new()
+	manifest.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	manifest.custom_minimum_size = Vector2(0, 150)
+	layout.add_child(manifest)
+	var item_picker := OptionButton.new()
+	item_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var inventory: Dictionary = survival_node.get("inventory")
+	var cargo_items := ["wood", "stone", "sand", "clay", "soil", "iron_ore", "coal", "gold_ore", "crystal", "copper_ore", "sea_glass", "pearl", "abyssal_crystal", "glow_kelp", "ancient_artifact", "wood_plank", "stone_brick"]
+	for item_id in cargo_items:
+		if inventory.has(item_id):
+			item_picker.add_item(String(item_id).replace("_", " ").to_upper())
+			item_picker.set_item_metadata(item_picker.item_count - 1, item_id)
+	layout.add_child(item_picker)
+	var amount := SpinBox.new()
+	amount.min_value = 1
+	amount.max_value = 9999
+	amount.value = 10
+	amount.step = 1
+	layout.add_child(amount)
+	var actions := HBoxContainer.new()
+	layout.add_child(actions)
+	var refresh_manifest := func() -> void:
+		manifest.text = String(ship.call("get_cargo_status_report"))
+	var load_button := Button.new()
+	load_button.text = "LOAD TO SHIP"
+	load_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	load_button.pressed.connect(func():
+		var item_id := String(item_picker.get_item_metadata(item_picker.selected))
+		var success := bool(ship.call("transfer_cargo_to_ship", item_id, int(amount.value)))
+		if is_instance_valid(status_label):
+			status_label.text = "Cargo loaded." if success else "Cargo load blocked. Check inventory and hold capacity."
+		refresh_manifest.call()
+	)
+	actions.add_child(load_button)
+	var unload_button := Button.new()
+	unload_button.text = "UNLOAD TO BACKPACK"
+	unload_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	unload_button.pressed.connect(func():
+		var item_id := String(item_picker.get_item_metadata(item_picker.selected))
+		var success := bool(ship.call("transfer_cargo_to_player", item_id, int(amount.value)))
+		if is_instance_valid(status_label):
+			status_label.text = "Cargo unloaded." if success else "Cargo unload blocked. Check the manifest."
+		refresh_manifest.call()
+	)
+	actions.add_child(unload_button)
+	var close_button := Button.new()
+	close_button.text = "CLOSE CARGO HOLD"
+	close_button.pressed.connect(func(): window.queue_free())
+	layout.add_child(close_button)
+	refresh_manifest.call()
+	add_child(window)
+	window.popup_centered()
 
 func _add_ship_hold_button(parent: GridContainer, ship: Node, title: String, axis: String, value: float) -> void:
 	var control := Button.new()
