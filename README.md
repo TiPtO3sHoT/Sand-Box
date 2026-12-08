@@ -9,6 +9,7 @@ Terra is an Android-first realistic 3D open-world survival and creation sandbox,
 - Procedural biome color variation, seeded ground cover and rock scatter, and a translucent sea-level water surface.
 - A continuous day/night lighting cycle with changing sun warmth and ambient illumination.
 - Placeholder player capsule and first-/third-person camera toggle.
+- Bounded 5×5 voxel chunk streaming around the player; deterministic terrain, caves, ore, and tree placement regenerate as the player explores, while sparse edits remain persistent.
 - Touch movement/look input, jump and camera controls.
 - GL Compatibility renderer selected for mobile.
 - Expandable backpack with starter crafting recipes, equipable torches with view-following light, and persistent placeable campfires.
@@ -245,3 +246,10 @@ The mapping remains configurable because Android gamepad drivers can expose diff
 
 ## Final Android build validation
 GitHub Actions now runs a Godot 4.3 headless project import and main-scene startup smoke test for pull requests and main-branch pushes. This validates script/resource loading but does not export an Android APK or replace physical-device testing. See [docs/FINAL_BUILD_TEST_PLAN.md](docs/FINAL_BUILD_TEST_PLAN.md) for the final controller, world, save, performance, and Android acceptance checklist.
+
+
+## Streamed block-survival world
+
+The block-survival mode now maintains a bounded 5×5 chunk window around the player. As the player crosses chunk boundaries, distant chunks are unloaded and new chunks are generated one per frame. Terrain, caves, ore placement, and tree placement are deterministic from the world seed; sparse block edits are reapplied when a chunk returns. This keeps active world geometry bounded for mobile devices rather than growing memory use without limit.
+
+The automated block-survival smoke test moves the player beyond the original starter area and verifies that the chunk window follows, retains exactly 25 loaded chunks, and regenerates the expected seeded terrain. See `docs/CHUNK_STREAMING_TEST_PLAN.md`.
