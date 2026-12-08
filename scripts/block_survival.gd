@@ -23,16 +23,16 @@ const BLOCK_COLORS := {
 	5: Color(0.17,0.48,0.18), 6: Color(0.48,0.31,0.18),
 	7: Color(0.12,0.12,0.13), 8: Color(0.72,0.43,0.25),
 	9: Color(0.83,0.69,0.28), 10: Color(0.25,0.85,0.95),
-	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25), 17: Color(0.27,0.29,0.31), 21: Color(0.31,0.24,0.14), 22: Color(0.32,0.72,0.24), 23: Color(0.88,0.72,0.25), 24: Color(0.48,0.30,0.16)
+	11: Color(0.63,0.43,0.25), 14: Color(1.0,0.72,0.25), 17: Color(0.27,0.29,0.31), 21: Color(0.31,0.24,0.14), 22: Color(0.32,0.72,0.24), 23: Color(0.88,0.72,0.25), 24: Color(0.48,0.30,0.16), 25: Color(0.56,0.58,0.61), 26: Color(0.78,0.82,0.88), 27: Color(0.42,0.48,0.55)
 }
-const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch",17:"Furnace",21:"Farmland",22:"Wheat Crop",23:"Mature Wheat",24:"Chest"}
-const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit",16:"Raw Meat",17:"Furnace",18:"Iron Ingot",19:"Cooked Meat",20:"Gold Ingot",21:"Seeds",22:"Wheat",23:"Bread",24:"Chest"}
+const BLOCK_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",14:"Torch",17:"Furnace",21:"Farmland",22:"Wheat Crop",23:"Mature Wheat",24:"Chest",25:"Iron Pickaxe",26:"Iron Sword",27:"Iron Armor"}
+const ITEM_NAMES := {1:"Grass",2:"Dirt",3:"Stone",4:"Sand",5:"Leaves",6:"Wood",7:"Coal Ore",8:"Iron Ore",9:"Gold Ore",10:"Crystal Ore",11:"Planks",12:"Sticks",13:"Stone Pickaxe",14:"Torches",15:"Fruit",16:"Raw Meat",17:"Furnace",18:"Iron Ingot",19:"Cooked Meat",20:"Gold Ingot",21:"Seeds",22:"Wheat",23:"Bread",24:"Chest",25:"Iron Pickaxe",26:"Iron Sword",27:"Iron Armor"}
 
 var world_seed := 0
 var blocks: Dictionary = {}
 var chunks: Dictionary = {}
 var edits: Dictionary = {}
-var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 21: 0, 22: 0, 23: 0, 24: 0}
+var inventory := {1: 24, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 21: 0, 22: 0, 23: 0, 24: 0, 25: 0, 26: 0, 27: 0}
 var selected_block := 1
 var saved_player_position := Vector3.ZERO
 var last_saved_player_position := Vector3.ZERO
@@ -61,6 +61,9 @@ var defeated_animals: Dictionary = {}
 var crop_growth: Dictionary = {}
 var chest_storage: Dictionary = {}
 var active_chest_key := ""
+var tool_durability: Dictionary = {}
+var iron_armor_equipped := false
+var gear_button: Button
 var touch_move := Vector2.ZERO
 var move_origin := Vector2.ZERO
 var look_finger := -1
@@ -625,9 +628,12 @@ func _mine_block() -> void:
 		return
 	if id == 24:
 		_recover_chest_contents(p)
-	if id >= 7 and id <= 10 and int(inventory.get(13,0)) <= 0:
-		info_label.text = "Craft a stone pickaxe before mining ore."
-		return
+	if id >= 7 and id <= 10:
+		var pickaxe_id := _best_pickaxe()
+		if pickaxe_id <= 0:
+			info_label.text = "Craft a stone pickaxe before mining ore."
+			return
+		_use_tool_durability(pickaxe_id)
 	blocks.erase(p)
 	var drop_id := id
 	if id == 5 and randf() < 0.12: drop_id = 15
@@ -827,20 +833,24 @@ func _cycle_block() -> void:
 func _update_hud() -> void:
 	if not is_instance_valid(hud): return
 	hud.text = "BLOCK SURVIVAL   |   Seed %d" % world_seed
-	info_label.text = "HP %.0f/20   Hunger %.0f/20   |   %s x%d" % [health,hunger,BLOCK_NAMES[selected_block],int(inventory.get(selected_block,0))]
+	var active_pickaxe := _best_pickaxe()
+	var pickaxe_uses := int(tool_durability.get(active_pickaxe, 0)) if active_pickaxe > 0 else 0
+	var armor_text := "ARMOR" if iron_armor_equipped else "NO ARMOR"
+	info_label.text = "HP %.0f/20  Food %.0f/20  |  %s x%d  |  %s %d  |  %s" % [health,hunger,BLOCK_NAMES[selected_block],int(inventory.get(selected_block,0)),ITEM_NAMES.get(active_pickaxe,"No Pickaxe"),pickaxe_uses,armor_text]
 	for id in hotbar_buttons.keys():
 		var slot: Button = hotbar_buttons[id]
 		slot.text = "%s\\n%d" % [BLOCK_NAMES[id], int(inventory.get(id, 0))]
 		slot.button_pressed = int(id) == selected_block
 	_update_inventory_panel()
 	_update_chest_status()
+	_update_gear_status()
 
 func _mark_save() -> void:
 	save_dirty = true
 	save_elapsed = 0.0
 
 func _save_world() -> void:
-	var data := {"seed":world_seed,"edits":edits,"inventory":inventory,"day":day_clock,"health":health,"hunger":hunger,"player":[player.position.x,player.position.y,player.position.z] if is_instance_valid(player) else [0,12,0],"defeated_animals":defeated_animals.keys(),"crop_growth":crop_growth,"chest_storage":chest_storage}
+	var data := {"seed":world_seed,"edits":edits,"inventory":inventory,"day":day_clock,"health":health,"hunger":hunger,"player":[player.position.x,player.position.y,player.position.z] if is_instance_valid(player) else [0,12,0],"defeated_animals":defeated_animals.keys(),"crop_growth":crop_growth,"chest_storage":chest_storage,"tool_durability":tool_durability,"iron_armor_equipped":iron_armor_equipped}
 	var file := FileAccess.open(SAVE_PATH,FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data))
@@ -866,6 +876,15 @@ func _load_world() -> void:
 	var saved_inventory: Variant = parsed.get("inventory",{})
 	if saved_inventory is Dictionary:
 		for key in saved_inventory.keys(): inventory[int(key)] = int(saved_inventory[key])
+	if int(inventory.get(13, 0)) > 0 and not tool_durability.has(13): tool_durability[13] = 40
+	if int(inventory.get(25, 0)) > 0 and not tool_durability.has(25): tool_durability[25] = 120
+	if int(inventory.get(26, 0)) > 0 and not tool_durability.has(26): tool_durability[26] = 80
+	if iron_armor_equipped and int(inventory.get(27, 0)) <= 0: iron_armor_equipped = false
+	var saved_durability: Variant = parsed.get("tool_durability", {})
+	if saved_durability is Dictionary:
+		for tool_key in saved_durability.keys():
+			tool_durability[int(tool_key)] = int(saved_durability[tool_key])
+	iron_armor_equipped = bool(parsed.get("iron_armor_equipped", false))
 	var saved_chests: Variant = parsed.get("chest_storage", {})
 	if saved_chests is Dictionary:
 		for chest_key_variant in saved_chests.keys():
@@ -907,9 +926,17 @@ func _build_inventory_panel(parent: Node) -> void:
 	heading.text = "BACKPACK"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(heading)
+	gear_button = Button.new()
+	gear_button.text = "EQUIP IRON ARMOR"
+	gear_button.pressed.connect(_toggle_iron_armor)
+	column.add_child(gear_button)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 220)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(scroll)
 	inventory_label = Label.new()
 	inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(inventory_label)
+	scroll.add_child(inventory_label)
 	var close := Button.new()
 	close.text = "CLOSE"
 	close.pressed.connect(func(): inventory_panel.hide())
@@ -923,7 +950,7 @@ func _toggle_inventory() -> void:
 func _update_inventory_panel() -> void:
 	if not is_instance_valid(inventory_label): return
 	var lines := []
-	for id in range(1,25):
+	for id in range(1,28):
 		var label := String(ITEM_NAMES.get(id,"Unknown"))
 		lines.append("%s: %d" % [label,int(inventory.get(id,0))])
 	inventory_label.text = "\n".join(lines)
@@ -957,7 +984,10 @@ func _build_crafting_panel(parent: Node) -> void:
 		["4 TORCHES  |  1 COAL + 1 STICK", 4],
 		["FURNACE  |  8 STONE", 5],
 		["BREAD  |  3 WHEAT", 6],
-		["CHEST  |  8 PLANKS", 7]
+		["CHEST  |  8 PLANKS", 7],
+		["IRON PICKAXE  |  3 INGOTS + 2 STICKS", 8],
+		["IRON SWORD  |  2 INGOTS + 1 STICK", 9],
+		["IRON ARMOR  |  8 INGOTS", 10]
 	]
 	for recipe in recipes:
 		var button := Button.new()
@@ -994,6 +1024,7 @@ func _craft_recipe(recipe: int) -> void:
 			inventory[3] = int(inventory[3])-3
 			inventory[12] = int(inventory[12])-2
 			inventory[13] = int(inventory.get(13,0))+1
+			tool_durability[13] = 40
 		4:
 			if int(inventory.get(7,0)) < 1 or int(inventory.get(12,0)) < 1: crafting_status.text = "Need 1 coal and 1 stick."; return
 			inventory[7] = int(inventory[7])-1
@@ -1011,6 +1042,22 @@ func _craft_recipe(recipe: int) -> void:
 			if int(inventory.get(11, 0)) < 8: crafting_status.text = "Need 8 planks to craft a chest."; return
 			inventory[11] = int(inventory[11]) - 8
 			inventory[24] = int(inventory.get(24, 0)) + 1
+		8:
+			if int(inventory.get(18, 0)) < 3 or int(inventory.get(12, 0)) < 2: crafting_status.text = "Need 3 iron ingots and 2 sticks."; return
+			inventory[18] = int(inventory[18]) - 3
+			inventory[12] = int(inventory[12]) - 2
+			inventory[25] = int(inventory.get(25, 0)) + 1
+			tool_durability[25] = 120
+		9:
+			if int(inventory.get(18, 0)) < 2 or int(inventory.get(12, 0)) < 1: crafting_status.text = "Need 2 iron ingots and 1 stick."; return
+			inventory[18] = int(inventory[18]) - 2
+			inventory[12] = int(inventory[12]) - 1
+			inventory[26] = int(inventory.get(26, 0)) + 1
+			tool_durability[26] = 80
+		10:
+			if int(inventory.get(18, 0)) < 8: crafting_status.text = "Need 8 iron ingots."; return
+			inventory[18] = int(inventory[18]) - 8
+			inventory[27] = int(inventory.get(27, 0)) + 1
 	_update_crafting_status()
 	_mark_save()
 	_update_hud()
@@ -1205,9 +1252,8 @@ func _update_mobs(delta: float) -> void:
 		if not mob.is_on_floor(): mob.velocity.y -= 18.0*delta
 		mob.move_and_slide()
 		if distance < 1.35 and mob_attack_cooldown <= 0.0:
-			health = maxf(0.0,health-1.0)
+			_apply_incoming_damage(1.0)
 			mob_attack_cooldown = 1.2
-			_update_hud()
 
 func _attack_target() -> void:
 	var origin := camera.global_position
@@ -1223,7 +1269,11 @@ func _attack_target() -> void:
 func _damage_creature(target: CharacterBody3D) -> void:
 	if not is_instance_valid(target) or not target.has_meta("health"):
 		return
-	var hp := int(target.get_meta("health")) - 1
+	var weapon_id := 26 if _tool_is_usable(26) else 0
+	var damage := 2 if weapon_id == 26 else 1
+	if weapon_id > 0:
+		_use_tool_durability(weapon_id)
+	var hp := int(target.get_meta("health")) - damage
 	if hp <= 0:
 		if target.has_meta("animal_id"):
 			var animal_id := String(target.get_meta("animal_id"))
@@ -1238,6 +1288,50 @@ func _damage_creature(target: CharacterBody3D) -> void:
 		target.set_meta("health", hp)
 	_mark_save()
 	_update_hud()
+
+
+func _tool_is_usable(item_id: int) -> bool:
+	return int(inventory.get(item_id, 0)) > 0 and int(tool_durability.get(item_id, 0)) > 0
+
+func _best_pickaxe() -> int:
+	if _tool_is_usable(25):
+		return 25
+	if _tool_is_usable(13):
+		return 13
+	return 0
+
+func _use_tool_durability(item_id: int) -> void:
+	if not _tool_is_usable(item_id):
+		return
+	tool_durability[item_id] = int(tool_durability[item_id]) - 1
+	if int(tool_durability[item_id]) <= 0:
+		inventory[item_id] = max(0, int(inventory.get(item_id, 0)) - 1)
+		tool_durability.erase(item_id)
+		info_label.text = "%s broke!" % ITEM_NAMES.get(item_id, "Tool")
+	_mark_save()
+	_update_hud()
+
+func _apply_incoming_damage(amount: float) -> float:
+	var actual_damage := amount * (0.5 if iron_armor_equipped else 1.0)
+	health = maxf(0.0, health - actual_damage)
+	_mark_save()
+	_update_hud()
+	return actual_damage
+
+func _toggle_iron_armor() -> void:
+	if int(inventory.get(27, 0)) <= 0 and not iron_armor_equipped:
+		info_label.text = "Craft iron armor before equipping it."
+		return
+	iron_armor_equipped = not iron_armor_equipped
+	_update_gear_status()
+	_mark_save()
+	_update_hud()
+
+func _update_gear_status() -> void:
+	if not is_instance_valid(gear_button):
+		return
+	gear_button.text = "UNEQUIP IRON ARMOR" if iron_armor_equipped else "EQUIP IRON ARMOR"
+
 
 func _spawn_animals() -> void:
 	# Seeded, world-stable spawn points keep wildlife consistent between loads.

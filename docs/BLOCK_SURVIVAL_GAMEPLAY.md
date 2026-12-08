@@ -13,7 +13,9 @@ The Android-first entry scene is `scenes/block_survival.tscn`, configured as the
 - Cooked meat restores more hunger and health than raw meat or fruit.
 - Gather seeds from grass, prepare grass/dirt into farmland, plant wheat, and let crops grow through saved growth stages.
 - Harvest mature wheat for wheat and replacement seeds; craft three wheat into bread for a compact food source.
-- Ore mining requires a crafted stone pickaxe.
+- Ore mining requires a crafted pickaxe; iron pickaxes last 120 ore strikes, while stone pickaxes last 40.
+- Craft iron pickaxes, iron swords, and iron armor from smelted iron ingots. Iron swords deal double melee damage and have 80 durability; equipped iron armor halves incoming hostile damage.
+- Tool durability and equipped armor state persist in the world save; broken tools are removed from inventory.
 - Hostile cube creatures pursue and damage the player; defeating them drops fruit.
 - Seeded passive meadow grazers wander through nearby terrain, flee from the player, and can be hunted for raw meat.
 - Defeated grazer IDs persist in each world save so hunted wildlife does not respawn after reload.
@@ -59,3 +61,8 @@ Break grass blocks for a chance to gather seeds. Aim at a grass or dirt block an
 ## Storage chests
 
 Craft a chest from eight planks, select it in the block cycle, and place it in the world. Aim at the chest and tap CHEST to open its storage panel. STORE ALL transfers backpack items into that chest; TAKE ALL retrieves them. Chest contents are saved by chest coordinate. Mining a chest returns its stored contents to the backpack before dropping the chest item, so breaking a chest does not destroy stored resources.
+
+
+## Iron equipment and durability
+
+Smelt iron ore into ingots using a furnace and coal. Craft an iron pickaxe from three iron ingots and two sticks, an iron sword from two ingots and one stick, or iron armor from eight ingots. The iron pickaxe is preferred automatically for ore mining and has 120 durability; a stone pickaxe has 40. The iron sword is used automatically in melee, deals two damage per hit, and has 80 durability. Equip or unequip iron armor from the backpack panel; equipped armor reduces hostile damage by 50%. Tool durability and armor state are saved with the world. Tools break at zero durability and are removed from inventory.

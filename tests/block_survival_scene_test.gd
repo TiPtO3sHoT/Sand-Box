@@ -97,6 +97,50 @@ func _run_test() -> void:
 	if int(inventory.get(13, 0)) != 1 or int(inventory.get(3, 0)) != 0 or int(inventory.get(12, 0)) != 0:
 		_fail("The stone pickaxe recipe did not consume materials and produce a tool.")
 		return
+
+	if int(game.get("tool_durability").get(13, 0)) != 40:
+		_fail("The stone pickaxe did not start with 40 durability.")
+		return
+	inventory[18] = 13
+	inventory[12] = 3
+	game.call("_craft_recipe", 8)
+	game.call("_craft_recipe", 9)
+	game.call("_craft_recipe", 10)
+	if int(inventory.get(25, 0)) != 1 or int(inventory.get(26, 0)) != 1 or int(inventory.get(27, 0)) != 1:
+		_fail("Iron pickaxe, sword, and armor recipes did not craft the expected equipment.")
+		return
+	if int(game.get("tool_durability").get(25, 0)) != 120 or int(game.get("tool_durability").get(26, 0)) != 80:
+		_fail("Iron tools did not receive their intended durability.")
+		return
+	var test_mob := mobs[0] as CharacterBody3D
+	test_mob.set_meta("health", 3)
+	game.call("_damage_creature", test_mob)
+	if int(test_mob.get_meta("health")) != 1 or int(game.get("tool_durability").get(26, 0)) != 79:
+		_fail("The iron sword did not deal two damage and consume one durability.")
+		return
+	game.call("_damage_creature", test_mob)
+	if mobs.has(test_mob) or int(inventory.get(15, 0)) < 1:
+		_fail("The iron sword could not defeat a three-health hostile creature in two hits.")
+		return
+	game.set("health", 20.0)
+	game.call("_apply_incoming_damage", 2.0)
+	if float(game.get("health")) != 18.0:
+		_fail("Unarmored incoming damage was not applied at full strength.")
+		return
+	game.set("health", 20.0)
+	game.call("_toggle_iron_armor")
+	var mitigated_damage: float = float(game.call("_apply_incoming_damage", 2.0))
+	if not bool(game.get("iron_armor_equipped")) or mitigated_damage != 1.0 or float(game.get("health")) != 19.0:
+		_fail("Equipped iron armor did not reduce incoming damage by 50 percent.")
+		return
+	game.call("_toggle_iron_armor")
+	if bool(game.get("iron_armor_equipped")):
+		_fail("Iron armor could not be unequipped.")
+		return
+	game.call("_use_tool_durability", 25)
+	if int(game.get("tool_durability").get(25, 0)) != 119:
+		_fail("Using the iron pickaxe did not consume one durability.")
+		return
 	inventory[7] = 1
 	inventory[12] = 1
 	game.call("_craft_recipe", 4)
@@ -250,6 +294,12 @@ func _run_test() -> void:
 	if not saved_data.inventory.has("17") or not saved_data.inventory.has("18") or not saved_data.inventory.has("19") or not saved_data.inventory.has("20"):
 		_fail("The save file did not preserve the furnace and smelting inventory slots.")
 		return
+	if not saved_data.has("tool_durability") or int(saved_data.tool_durability.get("25", 0)) != 119 or int(saved_data.tool_durability.get("26", 0)) != 78:
+		_fail("The save file did not preserve iron tool durability.")
+		return
+	if not saved_data.has("iron_armor_equipped") or bool(saved_data.iron_armor_equipped):
+		_fail("The save file did not preserve the armor equipment state.")
+		return
 	if not saved_data.has("chest_storage") or not saved_data.chest_storage.has(chest_key):
 		_fail("The save file did not preserve placed chest contents.")
 		return
@@ -263,7 +313,7 @@ func _run_test() -> void:
 		if not InputMap.has_action(action):
 			_fail("Missing player input mapping: " + action)
 			return
-	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, mobs, passive wildlife, hunting, meat, furnace smelting, cooked food, crop growth, harvesting, bread crafting, chest storage, hotbar, ocean, and persistent saves.")
+	print("BLOCK SURVIVAL SMOKE TEST PASSED: player, camera, generated terrain, chunk collision, controls, mobs, passive wildlife, hunting, meat, furnace smelting, cooked food, crop growth, harvesting, bread crafting, chest storage, iron tools, weapon combat, armor mitigation, equipment durability, hotbar, ocean, and persistent saves.")
 	quit(0)
 
 func _fail(message: String) -> void:
