@@ -1736,8 +1736,8 @@ func _open_ship_command_menu() -> void:
 	_add_ship_hold_button(control_grid, ship, "REVERSE", "forward", -1.0)
 	_add_ship_hold_button(control_grid, ship, "ASCEND", "vertical", 1.0)
 	_add_ship_hold_button(control_grid, ship, "DESCEND", "vertical", -1.0)
-	_add_ship_hold_button(control_grid, ship, "PITCH UP", "pitch", 1.0)
-	_add_ship_hold_button(control_grid, ship, "PITCH DOWN", "pitch", -1.0)
+	_add_ship_hold_button(control_grid, ship, "PITCH UP", "pitch", -1.0)
+	_add_ship_hold_button(control_grid, ship, "PITCH DOWN", "pitch", 1.0)
 	_add_ship_hold_button(control_grid, ship, "ROLL LEFT", "roll", -1.0)
 	_add_ship_hold_button(control_grid, ship, "ROLL RIGHT", "roll", 1.0)
 	var systems_heading := Label.new()
@@ -2007,6 +2007,9 @@ func _open_contract_board(ship: Node) -> void:
 			elif bool(current.get("active", false)):
 				button.text = "DELIVER SHIPMENT"
 				button.disabled = false
+			elif not bool(current.get("available", true)):
+				button.text = "VISIT FRONTIER 01"
+				button.disabled = true
 			else:
 				button.text = "ACCEPT CONTRACT"
 				button.disabled = false
@@ -2021,6 +2024,9 @@ func _open_contract_board(ship: Node) -> void:
 		var action := Button.new()
 		action.custom_minimum_size = Vector2(150, 48)
 		var contract_id := String(contract.get("id", ""))
+		action.disabled = not bool(contract.get("available", true))
+		if action.disabled:
+			action.text = "VISIT FRONTIER 01"
 		action.pressed.connect(func():
 			var current_board: Array = main_node.call("get_contract_board")
 			var is_active := false
