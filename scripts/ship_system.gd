@@ -45,6 +45,9 @@ var status_elapsed := 0.0
 var player_was_inside := true
 var previous_ship_position := Vector3.ZERO
 var station_nodes: Dictionary = {}
+var airlock_door: StaticBody3D
+var airlock_door_collision: CollisionShape3D
+var airlock_open := false
 var ship_name := "TERRA EXPLORER"
 var hull_color := Color(0.12, 0.19, 0.26)
 var intro_pending := true
@@ -84,6 +87,7 @@ func _build_hull() -> void:
 	_add_box(ship_root, "AirlockLanding", Vector3(6.0, 0.35, 5.0), Vector3(16.0, -0.28, 0.0), Color(0.20, 0.28, 0.32), true)
 	_add_box(ship_root, "AirlockFrameFore", Vector3(1.0, 4.2, 0.35), Vector3(13.0, 2.0, -2.55), Color(0.24, 0.42, 0.49), false)
 	_add_box(ship_root, "AirlockFrameAft", Vector3(1.0, 4.2, 0.35), Vector3(13.0, 2.0, 2.55), Color(0.24, 0.42, 0.49), false)
+	_build_airlock_door()
 	_add_box(ship_root, "BowHull", Vector3(26.0, 5.5, 1.2), Vector3(0.0, 2.1, -35.0), Color(0.16, 0.24, 0.32), true)
 	_add_box(ship_root, "SternHull", Vector3(26.0, 5.5, 1.2), Vector3(0.0, 2.1, 35.0), Color(0.10, 0.15, 0.22), true)
 	_add_box(ship_root, "UpperSpine", Vector3(5.0, 1.2, 56.0), Vector3(0.0, 5.0, 0.0), Color(0.12, 0.18, 0.24), false)
@@ -97,6 +101,29 @@ func _build_hull() -> void:
 		var gear_id := String(gear["id"])
 		_add_box(ship_root, "LandingGear%sStrut" % gear_id, Vector3(0.8, 3.2, 0.8), Vector3(gear_x, -2.0, gear_z), Color(0.32, 0.40, 0.46), false)
 		_add_box(ship_root, "LandingGear%sFoot" % gear_id, Vector3(2.4, 0.35, 1.8), Vector3(gear_x, -3.7, gear_z), Color(0.12, 0.15, 0.18), false)
+
+func _build_airlock_door() -> void:
+	airlock_door = StaticBody3D.new()
+	airlock_door.name = "AirlockDoor"
+	airlock_door.position = Vector3(13.0, 2.0, 0.0)
+	ship_root.add_child(airlock_door)
+	var panel := MeshInstance3D.new()
+	var panel_mesh := BoxMesh.new()
+	panel_mesh.size = Vector3(0.32, 3.8, 4.7)
+	panel.mesh = panel_mesh
+	var panel_material := StandardMaterial3D.new()
+	panel_material.albedo_color = Color(0.12, 0.30, 0.37)
+	panel_material.metallic = 0.78
+	panel_material.roughness = 0.28
+	panel_material.emission_enabled = true
+	panel_material.emission = Color(0.02, 0.16, 0.20)
+	panel.material_override = panel_material
+	airlock_door.add_child(panel)
+	airlock_door_collision = CollisionShape3D.new()
+	var door_shape := BoxShape3D.new()
+	door_shape.size = Vector3(0.4, 3.8, 4.7)
+	airlock_door_collision.shape = door_shape
+	airlock_door.add_child(airlock_door_collision)
 
 func _build_interior() -> void:
 	# The open-roof cutaway keeps the full walkable deck visible on mobile.
@@ -159,6 +186,45 @@ func _add_station(station_id: String, station_title: String, station_position: V
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	console.add_child(label)
 	station_nodes[station_id] = console
+
+func _set_airlock_open(opened: bool) -> void:
+	airlock_open = opened
+	if is_instance_valid(airlock_door_collision):
+		airlock_door_collision.disabled = opened
+	if is_instance_valid(airlock_door):
+		airlock_door.visible = not opened
+	ship_status_changed.emit("Airlock " + ("OPEN — EVA route clear." if opened else "SEALED — pressure boundary restored."))
+
+func get_airlock_prompt() -> String:
+	if not is_instance_valid(player) or not is_instance_valid(ship_root):
+		return ""
+	var local_player := ship_root.to_local(player.global_position)
+	var near_height := local_player.y > -0.5 and local_player.y < 4.8
+	if not near_height or absf(local_player.z) > 5.0:
+		return ""
+	if local_player.x >= 7.0 and local_player.x <= 12.8:
+		return "EXIT SHIP" if airlock_open else "OPEN AIRLOCK"
+	if local_player.x >= 14.0 and local_player.x <= 23.0 and airlock_open:
+		return "BOARD SHIP"
+	return ""
+
+func use_airlock() -> bool:
+	var prompt := get_airlock_prompt()
+	if prompt.is_empty():
+		return false
+	if _current_altitude() > 2.5 or velocity.length() > 1.5 or landing_state != "LANDED":
+		ship_status_changed.emit("Airlock interlock: land the ship and stop all movement first.")
+		return false
+	match prompt:
+		"OPEN AIRLOCK":
+			_set_airlock_open(true)
+		"EXIT SHIP":
+			player.global_position = ship_root.to_global(Vector3(18.5, 1.15, 0.0))
+			ship_status_changed.emit("EVA initiated. You are outside the vessel.")
+		"BOARD SHIP":
+			player.global_position = ship_root.to_global(Vector3(10.5, 1.15, 0.0))
+			_set_airlock_open(false)
+	return true
 
 func get_nearby_station(max_distance: float = 5.5) -> Dictionary:
 	if not is_instance_valid(player):
