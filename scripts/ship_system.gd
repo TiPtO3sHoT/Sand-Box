@@ -597,6 +597,10 @@ func upgrade_system(system_id: String) -> String:
 	var costs := {"engine": 120, "hull": 90, "sensors": 75, "cargo": 80}
 	if not costs.has(system_id):
 		return "Unknown ship system."
+	var current_level := int(upgrade_levels.get(system_id, 0))
+	if current_level >= 3:
+		return system_id.to_upper() + " system is already at maximum level 3."
+	var material_cost := int(costs[system_id]) * (current_level + 1)
 	if fuel_kg < 0.0:
 		return "Upgrade unavailable."
 	var inventory: Dictionary = {}
@@ -605,14 +609,14 @@ func upgrade_system(system_id: String) -> String:
 		if is_instance_valid(survival):
 			inventory = survival.get("inventory")
 	var metal := int(inventory.get("iron_ore", 0)) + int(inventory.get("stone", 0))
-	if metal < int(costs[system_id]):
-		return "Upgrade requires %d metal units (iron ore + stone)." % int(costs[system_id])
-	var remaining := int(costs[system_id])
+	if metal < material_cost:
+		return "Upgrade level %d requires %d metal units (iron ore + stone)." % [current_level + 1, material_cost]
+	var remaining := material_cost
 	var iron_used := mini(remaining, int(inventory.get("iron_ore", 0)))
 	inventory["iron_ore"] = int(inventory.get("iron_ore", 0)) - iron_used
 	remaining -= iron_used
 	inventory["stone"] = int(inventory.get("stone", 0)) - remaining
-	upgrade_levels[system_id] = int(upgrade_levels.get(system_id, 0)) + 1
+	upgrade_levels[system_id] = current_level + 1
 	_refresh_upgrade_visuals()
 	match system_id:
 		"engine":
