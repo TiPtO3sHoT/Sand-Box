@@ -213,6 +213,7 @@ func _run_test() -> void:
 	var contract_cargo: Dictionary = ship_system.call("get_cargo_manifest")
 	contract_cargo["iron_ore"] = 5
 	ship_system.set("ship_cargo", contract_cargo)
+	player.global_position = ship_root.to_global(Vector3(0.0, 1.15, 0.0))
 	if bool(game.call("deliver_contract", "ore_survey_01")):
 		_fail("A resource delivery contract was completed away from the cargo terminal")
 		return
