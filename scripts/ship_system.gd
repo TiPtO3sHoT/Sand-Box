@@ -48,6 +48,10 @@ var station_nodes: Dictionary = {}
 var airlock_door: StaticBody3D
 var airlock_door_collision: CollisionShape3D
 var airlock_open := false
+var eva_oxygen_percent := 100.0
+var eva_oxygen_depleted_announced := false
+const EVA_OXYGEN_DRAIN_PER_SECOND := 0.035
+const EVA_OXYGEN_REFILL_PER_SECOND := 0.5
 var ship_name := "TERRA EXPLORER"
 var hull_color := Color(0.12, 0.19, 0.26)
 var intro_pending := true
@@ -194,6 +198,28 @@ func _set_airlock_open(opened: bool) -> void:
 	if is_instance_valid(airlock_door):
 		airlock_door.visible = not opened
 	ship_status_changed.emit("Airlock " + ("OPEN — EVA route clear." if opened else "SEALED — pressure boundary restored."))
+
+func is_player_inside_ship() -> bool:
+	if not is_instance_valid(player) or not is_instance_valid(ship_root):
+		return false
+	var local_player := ship_root.to_local(player.global_position)
+	return absf(local_player.x) < 12.0 and local_player.z > -34.0 and local_player.z < 34.0 and local_player.y > -0.5 and local_player.y < 5.0
+
+func update_eva_oxygen(delta: float) -> void:
+	if not is_instance_valid(player) or not is_instance_valid(ship_root):
+		return
+	if is_player_inside_ship() and life_support_online:
+		eva_oxygen_percent = minf(eva_oxygen_percent + EVA_OXYGEN_REFILL_PER_SECOND * delta, 100.0)
+	else:
+		eva_oxygen_percent = maxf(eva_oxygen_percent - EVA_OXYGEN_DRAIN_PER_SECOND * delta, 0.0)
+	if eva_oxygen_percent <= 0.0 and not eva_oxygen_depleted_announced:
+		eva_oxygen_depleted_announced = true
+		ship_status_changed.emit("WARNING: EVA suit oxygen depleted. Return to a pressurized air supply.")
+	elif eva_oxygen_percent > 0.0:
+		eva_oxygen_depleted_announced = false
+
+func get_eva_oxygen_percent() -> float:
+	return eva_oxygen_percent
 
 func get_airlock_prompt() -> String:
 	if not is_instance_valid(player) or not is_instance_valid(ship_root):
@@ -523,6 +549,7 @@ func _physics_process(delta: float) -> void:
 			velocity.y = 0.0
 	if player_inside_before and is_instance_valid(player):
 		player.global_position = ship_root.to_global(player_local_before)
+	update_eva_oxygen(delta)
 	if life_support_online:
 		cabin_oxygen_percent = minf(cabin_oxygen_percent + 0.08 * delta, 100.0)
 	else:
@@ -557,7 +584,7 @@ func get_status_report() -> String:
 	var gravity := PLANET_MU_UNITS / pow(PLANET_RADIUS_UNITS + altitude, 2.0)
 	var orbital_speed := sqrt(PLANET_MU_UNITS / (PLANET_RADIUS_UNITS + altitude))
 	var density := 1.225 * exp(-(altitude * METRES_PER_UNIT) / AIR_SCALE_HEIGHT_METRES)
-	return "SHIP: %s\nMODE: %s  •  CONTROL: %s\nALTITUDE: %.1f m\nVELOCITY: %.1f m/s\nMASS: %.0f kg  •  FUEL: %.0f kg\nTHRUST: %.2f MN  •  a = F/m = %.2f m/s²\nLOCAL g: %.3f m/s²\nORBITAL SPEED ESTIMATE: %.0f m/s\nAIR DENSITY ESTIMATE: %.3f kg/m³\nHULL: %.0f%%  •  ENGINE: %s  •  GEAR: %s  •  LANDING: %s  •  LIFE SUPPORT: %s  •  ORBIT STATE: %s" % [ship_name, environment_mode.to_upper(), control_mode.to_upper(), altitude * METRES_PER_UNIT, velocity.length() * METRES_PER_UNIT, mass, fuel_kg, thrust_newtons / 1000000.0, acceleration, gravity * METRES_PER_UNIT, orbital_speed * METRES_PER_UNIT, density, hull_integrity, "ONLINE" if engine_online else "OFFLINE", "DOWN" if landing_gear_deployed else "UP", landing_state, "ONLINE" if life_support_online else "OFFLINE", ("HOLD" if orbit_hold_enabled else ("INSERTION BURN" if orbit_insertion_active else "OFF"))]
+	return "SHIP: %s\nMODE: %s  •  CONTROL: %s\nALTITUDE: %.1f m\nVELOCITY: %.1f m/s\nMASS: %.0f kg  •  FUEL: %.0f kg\nTHRUST: %.2f MN  •  a = F/m = %.2f m/s²\nLOCAL g: %.3f m/s²\nORBITAL SPEED ESTIMATE: %.0f m/s\nAIR DENSITY ESTIMATE: %.3f kg/m³\nHULL: %.0f%%  •  ENGINE: %s  •  GEAR: %s  •  LANDING: %s  •  EVA O₂: %.0f%%  •  LIFE SUPPORT: %s  •  ORBIT STATE: %s" % [ship_name, environment_mode.to_upper(), control_mode.to_upper(), altitude * METRES_PER_UNIT, velocity.length() * METRES_PER_UNIT, mass, fuel_kg, thrust_newtons / 1000000.0, acceleration, gravity * METRES_PER_UNIT, orbital_speed * METRES_PER_UNIT, density, hull_integrity, "ONLINE" if engine_online else "OFFLINE", "DOWN" if landing_gear_deployed else "UP", landing_state, eva_oxygen_percent, "ONLINE" if life_support_online else "OFFLINE", ("HOLD" if orbit_hold_enabled else ("INSERTION BURN" if orbit_insertion_active else "OFF"))]
 
 func scan_environment() -> String:
 	var altitude := _current_altitude() * METRES_PER_UNIT
