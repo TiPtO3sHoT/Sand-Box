@@ -297,6 +297,21 @@ func _run_test() -> void:
 		_fail("Engineering service charges were not persisted with the world economy")
 		return
 
+	var fabricator: Node3D = ship_system.get("station_nodes").get("fabrication") as Node3D
+	player.global_position = ship_root.to_global(Vector3(0.0, 1.15, 0.0))
+	inventory["iron_ore"] = 120
+	if not String(ship_system.call("upgrade_system", "engine")).contains("fabrication console"):
+		_fail("Ship upgrade was allowed without visiting the fabrication console")
+		return
+	player.global_position = fabricator.global_position
+	var upgrade_result := String(ship_system.call("upgrade_system", "engine"))
+	if not upgrade_result.contains("upgrade installed") or int(ship_system.get("upgrade_levels").get("engine", 0)) != 1:
+		_fail("Fabrication console failed to install a valid engine upgrade")
+		return
+	if int(inventory.get("iron_ore", 0)) != 0:
+		_fail("Fabrication upgrade did not consume the required construction material")
+		return
+
 	game.call("_toggle_camera")
 	if String(game.call("get_camera_mode")) != "FIRST PERSON" or camera.position.z >= 0.0:
 		_fail("First-person camera mode did not activate")
