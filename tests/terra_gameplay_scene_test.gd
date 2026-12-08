@@ -115,6 +115,16 @@ func _run_test() -> void:
 	ship_system.call("set_manual_input", "pitch", 0.0)
 	ship_system.call("set_manual_input", "roll", 0.0)
 
+	if not bool(ship_system.call("set_landing_gear", false)) or bool(ship_system.get("landing_gear_deployed")):
+		_fail("Landing gear did not retract on command")
+		return
+	if not bool(ship_system.call("set_landing_gear", true)) or not bool(ship_system.get("landing_gear_deployed")):
+		_fail("Landing gear did not deploy at safe landing speed and altitude")
+		return
+	if not String(ship_system.call("get_status_report")).contains("GEAR: DOWN"):
+		_fail("Flight telemetry did not report landing gear state")
+		return
+
 	game.call("_toggle_camera")
 	if String(game.call("get_camera_mode")) != "FIRST PERSON" or camera.position.z >= 0.0:
 		_fail("First-person camera mode did not activate")

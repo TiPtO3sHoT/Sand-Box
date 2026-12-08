@@ -1635,6 +1635,19 @@ func _open_ship_command_menu() -> void:
 		report.text = String(ship.call("get_status_report"))
 	)
 	nav_row.add_child(stop_button)
+	var gear_row := HBoxContainer.new()
+	layout.add_child(gear_row)
+	var gear_button := Button.new()
+	gear_button.text = "LANDING GEAR: " + ("DEPLOYED" if bool(ship.get("landing_gear_deployed")) else "RETRACTED")
+	gear_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gear_button.pressed.connect(func():
+		var accepted := bool(ship.call("toggle_landing_gear"))
+		gear_button.text = "LANDING GEAR: " + ("DEPLOYED" if bool(ship.get("landing_gear_deployed")) else "RETRACTED")
+		report.text = String(ship.call("get_status_report"))
+		if not accepted and is_instance_valid(status_label):
+			status_label.text = "Gear deployment requires low altitude and speed."
+	)
+	gear_row.add_child(gear_button)
 	var manual_heading := Label.new()
 	manual_heading.text = "MANUAL FLIGHT  •  HOLD A CONTROL TO APPLY INPUT"
 	layout.add_child(manual_heading)
