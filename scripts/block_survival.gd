@@ -195,36 +195,20 @@ func _rotate_camera(relative: Vector2) -> void:
 	camera.rotation.x = pitch
 
 func _generate_terrain() -> void:
-	for x in range(-WORLD_RADIUS * CHUNK, (WORLD_RADIUS + 1) * CHUNK):
-		for z in range(-WORLD_RADIUS * CHUNK, (WORLD_RADIUS + 1) * CHUNK):
-			var height := _terrain_height(x, z)
-			for y in range(height + 1):
-				var block_id := 3
-				if y == height: block_id = 1
-				elif y >= height - 3: block_id = 2
-				if height < 5 and y >= height - 1: block_id = 4
-				if biome_noise.get_noise_2d(x,z) < -0.25 and y >= height - 2: block_id = 4
-				if y > 3 and y < height - 4 and cave_noise.get_noise_3d(x, y, z) > 0.48:
-					continue
-				if y < height - 3:
-					var ore := ore_noise.get_noise_3d(x, y, z)
-					if ore > 0.78: block_id = 10 if y < 5 else 9 if y < 9 else 8 if y < 14 else 7 if ore > 0.86 else 3
-				blocks[Vector3i(x,y,z)] = block_id
-	_add_trees()
-	for key in edits.keys():
-		var p := _parse_coord(String(key))
-		var value: int = int(edits[key])
-		if value <= 0: blocks.erase(p)
-		else: blocks[p] = value
-	for cx in range(-WORLD_RADIUS, WORLD_RADIUS + 1):
-		for cz in range(-WORLD_RADIUS, WORLD_RADIUS + 1):
-			_build_chunk(Vector2i(cx,cz))
-	stream_center = Vector2i.ZERO
+	# Spawn the initial chunk window around the saved player location, not
+	# around world origin, so distant saves never begin over empty space.
+	var initial_center := Vector2i(
+		floori(saved_player_position.x / float(CHUNK)),
+		floori(saved_player_position.z / float(CHUNK))
+	)
+	for cx in range(initial_center.x - WORLD_RADIUS, initial_center.x + WORLD_RADIUS + 1):
+		for cz in range(initial_center.y - WORLD_RADIUS, initial_center.y + WORLD_RADIUS + 1):
+			var coord := Vector2i(cx, cz)
+			_generate_chunk_data(coord)
+			_build_chunk(coord)
+	stream_center = initial_center
 	stream_queue.clear()
 
-## Keep a fixed, bounded ring of chunks around the player. New chunks are
-## generated one per frame so crossing a chunk boundary does not create a
-## large single-frame generation spike on mobile devices.
 func _process_chunk_streaming() -> void:
 	if not is_instance_valid(player):
 		return
