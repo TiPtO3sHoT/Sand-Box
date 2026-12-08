@@ -592,6 +592,8 @@ func scan_environment() -> String:
 	return "SENSOR ARRAY\nAtmospheric density: %.4f kg/m³\nEstimated air pressure: %.0f Pa\nWater pressure at local depth: %.0f Pa\nSensor radius: %.0f km\nEnvironment: %s\nReadings are simplified local simulation estimates." % [density, pressure, water_pressure, sensor_range_km, environment_mode.to_upper()]
 
 func upgrade_system(system_id: String) -> String:
+	if not can_access_fabrication_terminal():
+		return "Upgrade denied: access the fabrication console inside the ship."
 	var costs := {"engine": 120, "hull": 90, "sensors": 75, "cargo": 80}
 	if not costs.has(system_id):
 		return "Unknown ship system."
@@ -683,6 +685,11 @@ func can_access_engineering_terminal() -> bool:
 	if not is_player_inside_ship():
 		return false
 	return String(get_nearby_station().get("id", "")) == "engineering"
+
+func can_access_fabrication_terminal() -> bool:
+	if not is_player_inside_ship():
+		return false
+	return String(get_nearby_station().get("id", "")) == "fabrication"
 
 func apply_fuel_service(amount_kg: float) -> float:
 	if not can_access_engineering_terminal() or amount_kg <= 0.0:
