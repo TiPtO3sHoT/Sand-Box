@@ -773,6 +773,16 @@ func _physics_process(delta: float) -> void:
 				velocity.y += ((desired_vertical + forward_thrust_vertical) * game_acceleration - gravity) * delta
 			if environment_mode == "air":
 				var density_ratio := exp(-altitude * METRES_PER_UNIT / AIR_SCALE_HEIGHT_METRES)
+				# Banked aerodynamic lift gives atmospheric flight real attitude response:
+				# the ship's lift axis tilts with roll, producing coordinated climb/turn forces.
+				var airspeed_m_s := velocity.length() * METRES_PER_UNIT
+				if airspeed_m_s > 8.0:
+					var air_velocity_direction := velocity.normalized()
+					var lift_axis := ship_root.global_transform.basis.y
+					var lift_direction := lift_axis - air_velocity_direction * lift_axis.dot(air_velocity_direction)
+					if lift_direction.length_squared() > 0.0001:
+						var lift_acceleration_m_s2 := minf(0.00008 * airspeed_m_s * airspeed_m_s * density_ratio, 25.0)
+						velocity += lift_direction.normalized() * (lift_acceleration_m_s2 / METRES_PER_UNIT) * delta
 				velocity *= 1.0 - clampf(0.035 * density_ratio * delta, 0.0, 0.2)
 		if manual_brake > 0.01 and not autopilot_enabled and not orbit_insertion_active:
 			# Retro-thrusters oppose current motion regardless of ship heading.
