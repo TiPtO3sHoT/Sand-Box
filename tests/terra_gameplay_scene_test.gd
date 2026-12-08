@@ -95,6 +95,33 @@ func _run_test() -> void:
 		_fail("The spacecraft was not built with visible mesh geometry")
 		return
 
+	var orbital_station: Node3D = ship_system.get("orbital_station") as Node3D
+	if orbital_station == null or orbital_station.name != "FrontierOrbitalStation":
+		_fail("Frontier 01 orbital station was not constructed")
+		return
+	var denied_docking := bool(ship_system.call("request_orbital_docking"))
+	if denied_docking:
+		_fail("Orbital station allowed docking without a stable orbital approach")
+		return
+	var station_position: Vector3 = orbital_station.global_position
+	var station_radial := station_position - Vector3(0.0, -637100.0, 0.0)
+	var station_tangent := Vector3.FORWARD.cross(station_radial.normalized()).normalized()
+	var station_speed := sqrt(3.986004418e11 / station_radial.length())
+	ship_root.global_position = station_position + Vector3(0.0, 0.0, 40.0)
+	ship_system.set("velocity", station_tangent * station_speed)
+	ship_system.set("orbit_hold_enabled", true)
+	ship_system.set("environment_mode", "space")
+	var approach_status: Dictionary = ship_system.call("get_orbital_station_status")
+	if not bool(approach_status.get("can_dock", false)):
+		_fail("A stable, velocity-matched approach inside docking range was rejected")
+		return
+	if not bool(ship_system.call("request_orbital_docking")) or not bool(ship_system.get("orbital_station_docked")):
+		_fail("Frontier 01 failed to engage docking clamps")
+		return
+	if not bool(ship_system.call("undock_from_orbital_station")) or bool(ship_system.get("orbital_station_docked")):
+		_fail("Frontier 01 failed to release docking clamps")
+		return
+
 	var helm_station: Node3D = ship_system.get("station_nodes").get("helm") as Node3D
 	if helm_station == null:
 		_fail("The spacecraft helm station was not constructed")
