@@ -195,6 +195,10 @@ func _run_test() -> void:
 		_fail("Cargo hold accepted a transfer beyond its mass capacity")
 		return
 	ship_system.set("cargo_capacity_tonnes", 250.0)
+	var survey_report := String(game.call("scan_planetary_surface", 180.0))
+	if not survey_report.contains("PLANETARY SURVEY") or not survey_report.contains("RESOURCE DEPOSITS"):
+		_fail("Planetary survey scanner did not return a structured surface report")
+		return
 
 	game.call("_toggle_camera")
 	if String(game.call("get_camera_mode")) != "FIRST PERSON" or camera.position.z >= 0.0:
