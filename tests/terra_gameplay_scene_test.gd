@@ -226,7 +226,8 @@ func _run_test() -> void:
 	if bool(game.call("accept_contract", "ore_survey_01")):
 		_fail("A completed contract could be accepted again for duplicate rewards")
 		return
-	var saved_economy: Dictionary = game.get("loaded_world_data").get("economy", {})
+	var saved_world: Dictionary = game.get("save_manager").call("load_world_data", String(game.get("world_id")))
+	var saved_economy: Dictionary = saved_world.get("economy", {})
 	if int(saved_economy.get("credits", 0)) != int(game.get("credits")) or not saved_economy.get("completed_contract_ids", []).has("ore_survey_01"):
 		_fail("Credits and completed contract records were not persisted to the world save")
 		return
